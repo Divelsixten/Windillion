@@ -1,77 +1,126 @@
 <div align="center">
-  <a href="https://divelsixten.github.io/Windillion/">
-    <img src="assets/windillion.gif" width="100%" alt="1 in a Windillion — Rare answers take you higher. A LAK-12 glides over a pine forest at sunset.">
-  </a>
 
-  <p><strong>25 seconds &nbsp; · &nbsp; One answer &nbsp; · &nbsp; 32,000 metres to the ceiling</strong></p>
+<a href="https://divelsixten.github.io/Windillion/"><img src="assets/windillion.gif" width="100%" alt="Windillion animated flight banner"></a>
 
-  <a href="https://divelsixten.github.io/Windillion/solo.html?mode=solo"><strong>Fly solo ↗</strong></a> &nbsp; / &nbsp;
-  <a href="https://divelsixten.github.io/Windillion/solo.html?mode=local"><strong>Share a screen ↗</strong></a> &nbsp; / &nbsp;
-  <a href="https://divelsixten.github.io/Windillion/"><strong>Play online ↗</strong></a>
+# 1 in a Windillion
+
+**Think beyond the obvious. Fly beyond the ordinary.**
+
+![Version](https://img.shields.io/badge/version-0.4.8-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
+
+[**START FLYING**](https://divelsixten.github.io/Windillion/) · [Solo](https://divelsixten.github.io/Windillion/solo.html?mode=solo) · [Local multiplayer](https://divelsixten.github.io/Windillion/solo.html?mode=local)
+
 </div>
 
-## Take a practice flight
+Windillion is a trivia game with a different objective: give a correct answer that few other people would think of. Every successful answer lifts your aircraft higher. The more unusual the answer, the greater the climb.
+
+| Answer time | Landscapes | Altitude ceiling | Maximum answer score |
+| :---: | :---: | :---: | :---: |
+| 10–30 seconds | 17 | 100,000 m | 100 |
+
+## Your first flight
 
 > **Name an object with a hinge.**
 
-Got one? Keep it in mind. Now imagine a hundred people answering the same question. How many of them picked yours?
+Think of one answer before opening the explanation.
 
-<details>
-<summary><strong>Open after you’ve chosen your answer</strong></summary>
+<details><summary><b>Reveal the idea behind Windillion</b></summary>
 
-Did you picture a door? Try looking a little closer. The arm of a pair of glasses folds on a hinge. So does the lid of a grand piano. Even a tiny locket counts.
-
-That moment when you trade your first answer for a more surprising one is the whole game. Just leave yourself enough time to type it.
+A door is a natural first thought. But a piano lid, a folding spectacle arm or a locket may also qualify. The goal is to find an answer that is both correct and less obvious. These examples illustrate the mechanic; they are not fixed rarity scores.
 
 </details>
 
-## How high would you fly?
+| 01 · Think | 02 · Answer | 03 · Climb |
+| :--- | :--- | :--- |
+| Read a question with many possible answers. | Submit one answer before the timer expires. | Correct answers gain altitude according to their rarity. |
 
-Every correct answer gives your LAK-12 a lift. The rarer the answer, the stronger the updraft. If you miss, you can try again while the clock is running. The timer pauses during evaluation.
+## The altitude system
 
-| Rarity | Value | Altitude gained |
+<img src="assets/readme-altitude.svg" width="100%" alt="Altitude gain chart showing the nonlinear reward from 5 to 100 points">
+
+| Rarity | Points | Altitude gain |
 | :--- | ---: | ---: |
 | Obvious | 5–20 | 100–400 m |
 | Familiar | 25–40 | 525–1,000 m |
-| Unusual | 45–60 | 1,250–2,200 m |
-| Rare | 65–80 | 2,650–4,300 m |
-| Very rare | 85–95 | 5,050–6,700 m |
-| **1 in a Windillion** | **100** | **7,800 m** |
+| Unusual | 45–60 | 1,200–1,900 m |
+| Rare | 65–80 | 2,200–3,300 m |
+| Very rare | 85–95 | 3,800–4,900 m |
+| **1 in a Windillion** | **100** | **5,500 m** |
 
-**One extraordinary answer can change the race.** Two answers worth 50 each lift you 3,000 m in total. A single 100 takes you up 7,800 m. The highest pilot wins, and pilots who finish at the same altitude share the place.
+The reward curve is nonlinear: two 50-point answers gain 2,800 m, while one 100-point answer gains 5,500 m. The highest flight wins.
 
-## Pick your route
+## A world beneath your wings
 
-Choose from **100 topics** or leave them all in play. Fly over **17 pixel-art biomes** in changing light and weather. Watch the last treetops disappear, break through the clouds and follow the stars above.
+<table>
+<tr><td width="50%"><img src="assets/rainforest.png" alt="Rainforest artwork"><br><b>Tropical rainforest</b></td><td width="50%"><img src="assets/autumn-sunset.png" alt="Autumn sunset artwork"><br><b>Autumn forest</b></td></tr>
+<tr><td><img src="assets/mixed-forest.png" alt="Mixed forest artwork"><br><b>Mixed woodland</b></td><td><img src="assets/night.png" alt="Night flight artwork"><br><b>After dark</b></td></tr>
+</table>
 
-Play in **English or German**. Pass one device between pilots or join an online room and take on the same questions together. At the end, trace each flight on a shared altitude chart and find the round where the lead changed hands.
+*Original landscape artwork from the repository.*
 
-<details>
-<summary><strong>How does the game know an answer is rare?</strong></summary>
+**New in 0.4.8: Tokyo – Sumida.** The urban landscape features pixel-art city scenery and a low-altitude flight sequence with a dynamic climb.
 
-The model first checks whether your answer fits the question. For a correct answer, it estimates two percentages.
+Explore forests, savannas, wetlands, farmland, water, snow and ice, and more. Changing light, weather, clouds and ambient air traffic accompany the flight.
 
-1. How many adults worldwide could give any correct answer in 25 seconds in a language they understand?
-2. Of those people, how many would spontaneously give your answer?
+## Choose how to play
 
-The game multiplies the two estimates and converts the result into a rarity value on a logarithmic scale. For example, if 80% could answer and 1% of those would pick yours, the estimated frequency is 0.8% overall.
+| Solo | Local multiplayer | Online multiplayer |
+| :--- | :--- | :--- |
+| Challenge your own knowledge. | Share a device with other pilots. | Join a room and compete on separate devices. |
 
-These are AI estimates. Actual player responses may differ, and the model can make mistakes.
+Choose topics, round settings and answer time. Play in English or German. Review your answers and altitude profile after the flight.
+
+## How answers are evaluated
+
+The game uses AI to assess factual validity and estimate rarity. The goal is to reward unusual but valid answers rather than obscure questions with only one solution. Equivalent names and spelling variants can be considered during evaluation.
+
+The rarity estimate is not a measured worldwide survey. AI can make mistakes, and unusual answers may require additional verification.
+
+<details><summary><b>Technical architecture</b></summary>
+
+```mermaid
+flowchart TD
+    A[GitHub Pages] --> B[Browser game]
+    B --> C[Canvas flight renderer]
+    B --> D[Cloudflare game API]
+    D --> E[Question pool and AI evaluation]
+    D -. optional evidence .-> F[Wikidata / Wikimedia]
+    B <--> G[Online room / relay]
+```
+
+- Frontend: HTML, CSS, JavaScript and Canvas.
+- Game API: Cloudflare Worker; the included worker source defines NVIDIA Nemotron and additional provider routes.
+- Online play: room networking and WebSocket relay code.
+- Experimental DeepSeek integration is present in the client; it is not advertised as the default production evaluator.
+
+The deployed backend configuration can differ from the worker source included in this repository.
 
 </details>
 
-<details>
-<summary><strong>Inside the cockpit</strong></summary>
+## Development log
 
-The browser draws the glider, landscapes and weather with JavaScript and HTML Canvas. GitHub Pages serves the game. A Cloudflare Worker handles question generation and answer checks through NVIDIA Nemotron. Online rooms use PeerJS.
+| Build | Changes |
+| :--- | :--- |
+| 0.4.8 | Tokyo – Sumida scenery and flight sequence. |
+| 0.4.8 · Traffic update 1 | Removed paragliders, high-altitude balloons, research rockets, meteors, X-15 and suborbital capsules from ambient traffic. |
 
-The rarity mechanic was inspired by <em>Pointless</em> and <em>1 in a Krillion</em>.
+### Planned improvements
 
-</details>
+- Hangar and cosmetic aircraft liveries unlocked with earned altitude kilometres.
+- Consistent player aircraft across landscapes.
+- Further refinement of ambient aircraft, parachutists and balloon movement.
+- Refined special-event appearance rules.
+
+These are planned features, not promises of current availability.
 
 ---
 
 <div align="center">
-  <strong>Still thinking about that hinge?</strong><br>
-  <a href="https://divelsixten.github.io/Windillion/"><strong>Start your flight ↗</strong></a>
+
+**How high can an unexpected answer take you?**
+
+[**Take off ↗**](https://divelsixten.github.io/Windillion/)
+
+<sub>Rarity mechanic inspired by Pointless and 1 in a Krillion.</sub>
+
 </div>
