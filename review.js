@@ -1,6 +1,6 @@
-(()=>{window.reviewButton169=(r)=>{if(!r||(!String(r.answer||'').trim()&&!r.review_attempts?.length))return null;const en=window.gameLanguage?.()==='en',b=document.createElement('button');b.type='button';b.className='review-report';b.textContent=en?'Export review':'Prüffall exportieren';b.title=en?'Save this question and score locally; nothing is sent.':'Frage und Bewertung lokal speichern; nichts wird gesendet.';b.style.cssText='font:inherit;font-size:10px;padding:4px 7px;min-height:24px;margin:6px 0 0;max-width:100%;background:transparent;border:1px solid currentColor;color:inherit;opacity:.8;cursor:pointer;';b.onclick=async()=>{const answer=String(r.corrected_answer||r.answer).trim(),category=String(r.category||'').trim(),lang=window.gameLanguage?.()==='en'?'en':'de';const report={version:'0.4.7',lang,category,answer,score:r.score,valid:r.valid,comment:String(r.comment||''),assessment:r.assessment||null,review_attempts:r.review_attempts||[]};report.timings=await window.windillionGetTimings?.(r.assessment)||null;report.cache_key=r.assessment?.cache_key||null;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='windillion-v0.4.7-review.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);};return b;};})();
+(()=>{window.reviewButton169=(r)=>{if(!r||(!String(r.answer||'').trim()&&!r.review_attempts?.length))return null;const en=window.gameLanguage?.()==='en',b=document.createElement('button');b.type='button';b.className='review-report';b.textContent=en?'Export review':'Prüffall exportieren';b.title=en?'Save this question and score locally; nothing is sent.':'Frage und Bewertung lokal speichern; nichts wird gesendet.';b.style.cssText='font:inherit;font-size:10px;padding:4px 7px;min-height:24px;margin:6px 0 0;max-width:100%;background:transparent;border:1px solid currentColor;color:inherit;opacity:.8;cursor:pointer;';b.onclick=async()=>{const answer=String(r.corrected_answer||r.answer).trim(),category=String(r.category||'').trim(),lang=window.gameLanguage?.()==='en'?'en':'de';const report={version:'0.4.11',lang,category,answer,score:r.score,valid:r.valid,comment:String(r.comment||''),assessment:r.assessment||null,review_attempts:r.review_attempts||[]};report.timings=await window.windillionGetTimings?.(r.assessment)||null;report.cache_key=r.assessment?.cache_key||null;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='windillion-v0.4.11-review.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);};return b;};})();
 
-window.v17ExportLast=()=>{const r=window.lastV17Review;if(!r){alert(window.gameLanguage?.()==='en'?'No assessment available.':'Noch keine Bewertung verfügbar.');return;}const url=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='windillion-v0.4.7-last-assessment.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);};
+window.v17ExportLast=()=>{const r=window.lastV17Review;if(!r){alert(window.gameLanguage?.()==='en'?'No assessment available.':'Noch keine Bewertung verfügbar.');return;}const url=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='windillion-v0.4.11-last-assessment.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);};
 
 (()=>{
  const css=document.createElement('style');
@@ -35,20 +35,20 @@ window.v17ExportLast=()=>{const r=window.lastV17Review;if(!r){alert(window.gameL
  };
  window.windillionExportAll=async(players)=>{
   const lang=window.gameLanguage?.()==='en'?'en':'de';
-  const report={version:'0.4.7',lang,players:players.map(p=>({name:p.name,questions:(p.results||[]).map((r,i)=>({
-   number:i+1,category:r.category||'',answer:r.corrected_answer||r.answer||'',input:r.answer||'',valid:!!r.valid,score:r.score??0,reason:r.reason||'',assessment:r.assessment||null,review_attempts:r.review_attempts||[]
+  const report={version:'0.4.11',lang,players:players.map(p=>({name:p.name,questions:(p.results||[]).map((r,i)=>({
+   number:i+1,category:r.category||'',answer:r.corrected_answer||r.answer||'',input:r.answer||'',valid:!!r.valid,score:r.score??0,reason:r.reason||'',comment:r.comment||'',assessment:r.assessment||null,review_attempts:r.review_attempts||[]
   }))}))};
   await Promise.all(report.players.flatMap(p=>p.questions.map(async q=>{q.timings=await window.windillionGetTimings(q.assessment)})));
   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
-  const a=document.createElement('a');a.href=url;a.download='windillion-v0.4.7-alle-fragen.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)
+  const a=document.createElement('a');a.href=url;a.download='windillion-v0.4.11-alle-fragen.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)
  };
  window.windillionGetTimings=async assessment=>{
   if(!assessment?.timing_id)return assessment?.timing_cache?{state:'cache'}:null;
   try{
    const response=await windillionGameFetch033({action:'timings047',id:assessment.timing_id},15000);
-   if(response.ok)return (await response.json()).timing;
+   if(response.ok){const t=(await response.json()).timing;if(t)return t}
   }catch{}
-  return {id:assessment.timing_id,state:'unavailable'}
+  return {id:assessment.timing_id,state:'unavailable',providers:assessment.timing_snapshot||null,rarity:assessment.rarity_attempts||null}
  };
  window.windillionExportButton=players=>{
   const b=document.createElement('button');b.type='button';b.className='windillion-export-all';

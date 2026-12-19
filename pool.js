@@ -103,13 +103,18 @@ window.W19=(()=>{
 
 fetch('https://glidillion-api.lalithahettipathira.workers.dev/features',{cache:'no-store'}).then(r=>r.json()).then(x=>{if(x.topicsEnabled===true)document.documentElement.classList.add('topics195')}).catch(()=>{});
 
+async function diagnosedGame0411(body,timeout){
+ const started=Date.now();let response=null,data=null;
+ try{response=await windillionGameFetch033(body,timeout);data=await response.json();
+ if(!response.ok)throw Error(data.error||('HTTP '+response.status));
+ window.windillionReport0411?.(body,started,response,data);return data;
+ }catch(e){e.report=window.windillionReport0411?.(body,started,response,data,e);throw e}
+}
 window.judgeRound196=async(category,entries,lang)=>{
  const answered=entries.filter(e=>e.answer);const answers=answered.map(e=>e.answer),proofs=answered.map(e=>e.checkProof||null);
  let results=[];
  if(answers.length){
-  const r=await windillionGameFetch033({action:'rarity197',category,answers,proofs,lang},70000);
-  const data=await r.json();
-  if(!r.ok)throw Error(data.error||'NVIDIA');
+  const data=await diagnosedGame0411({action:'rarity197',category,answers,proofs,lang},100000);
   results=data.results;
   if(!Array.isArray(results)||results.length!==answers.length||!results.every(v=>v&&typeof v.valid==='boolean'&&Number.isInteger(v.score)&&v.score<=100&&v.score>=0&&v.score%5===0))throw Error('Invalid batch')
  }
@@ -123,9 +128,8 @@ window.judgeRound196=async(category,entries,lang)=>{
 };
 
 window.checkAnswer197=async(category,answer,lang)=>{
- const r=await windillionGameFetch033({action:'check197',category,answer,lang},70000);
- const v=await r.json();
- if(!r.ok||typeof v.valid!=='boolean')throw Error(v.error||'NVIDIA');
+ const v=await diagnosedGame0411({action:'check197',category,answer,lang},70000);
+ if(typeof v.valid!=='boolean')throw Error(v.error||'Invalid verdict');
  return v
 };
 

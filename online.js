@@ -6,16 +6,26 @@ function result(p,valid=false,score=0,answer='',corrected_answer=null,comment='Z
 
 const auditing047=new WeakSet();
 async function auditResult047(p,r){
- const id=game.id;
- if(r.reason==='api-error'||r.auditDone||auditing047.has(r))return;
+ const id=game.id,answer=r.valid?r.answer:r.reason==='timeout'?r.review_attempts?.at(-1)?.answer:null;
+ if(!answer||r.auditDone||auditing047.has(r))return;
  auditing047.add(r);
  try{
-  const v=await window.windillionAuditRound049(r,game.language,touch);
-  if(!hostMode||game.id!==id||!p.results.includes(r)||r.auditDone||!v)return;
-  const change=v.score-r.score;
-  Object.assign(r,{valid:v.valid,score:v.score,answer:v.answer,corrected_answer:v.corrected_answer||null,assessment:v.assessment||r.assessment,auditDone:true});
-  r.altitude_delta=delta(r.score);p.total=alt(p);
-  if(change)game.auditNotices=[...(game.auditNotices||[]),{id:crypto.randomUUID(),name:p.name,delta:change,number:p.results.indexOf(r)+1,category:r.category,answer:r.corrected_answer||r.answer,reason:v.reason}].slice(-40);touch();
+  const v=await window.auditWindillion047(r.category,answer,game.language,r.auditId,k=>{r.auditId=k;touch()});
+  if(!hostMode||game.id!==id||![...players.values()].includes(p)||!p.results.includes(r)||r.auditDone||typeof v?.valid!=='boolean')return;
+  if(v.valid===r.valid){r.auditDone=true;touch();return}
+  let score=0;
+  if(v.valid){
+   const j=await window.auditScore047(r.auditId);if(!j?.valid)return;
+   score=j.score
+  }
+  if(!hostMode||game.id!==id||!p.results.includes(r)||r.auditDone)return;
+  const old=r.score,change=score-old;
+  r.valid=v.valid;r.score=score;r.auditDone=true;
+  if(v.valid)r.answer=answer;
+  r.altitude_delta=delta(score);
+  p.total=alt(p);
+  const notice={id:crypto.randomUUID(),name:p.name,delta:change,number:p.results.indexOf(r)+1,category:r.category,answer:r.corrected_answer||answer,reason:v.reason};
+  game.auditNotices=[...(game.auditNotices||[]),notice].slice(-40);touch()
  }catch{}finally{auditing047.delete(r)}
 }
 async function verify197(p,a){
@@ -32,7 +42,7 @@ async function verify197(p,a){
    if(p.reviewAttempts.length<20)p.reviewAttempts.push({answer:a,valid:false,score:0,comment:v.comment||""});
    p.note=game.language==='en'?'Incorrect. Try again!':'Nicht richtig – nochmals versuchen!'
   }
- }catch(e){if(!live())return;p.note=game.language==='en'?'Check failed. Submit again.':'Prüfung fehlgeschlagen. Nochmals absenden.'}
+ }catch(e){if(!live())return;if(e.report&&p.reviewAttempts.length<20)p.reviewAttempts.push({answer:a,error:e.report.error,diagnostics:e.report});p.note=game.language==='en'?'Check failed. Submit again.':'Prüfung fehlgeschlagen. Nochmals absenden.'}
  p.status='answering';p.pendingAnswer=null;p.deadline=now()+p.remaining;touch()
 }
 function submit196(p,answer='',reason=''){
@@ -60,7 +70,7 @@ async function grade196(all){
   game.phase='round-end';touch()
  }catch(e){
   if(!hostMode||epoch!==fence||game.id!==id||game.round!==r)return;
-  for(const p of all)Object.assign(p,{status:'batch-error',note:(game.language==='en'?'Answers saved. Host can retry. ':'Antworten gespeichert. Host kann erneut prüfen. ')+e.message});touch()
+  for(const p of all){if(e.report&&p.answer&&p.reviewAttempts.length<20){const {answers,...report}=e.report;p.reviewAttempts.push({answer:p.answer,error:report.error,diagnostics:{...report,answer:p.answer}})}Object.assign(p,{status:'batch-error',note:(game.language==='en'?'Answers saved. Host can retry. ':'Antworten gespeichert. Host kann erneut prüfen. ')+e.message})}touch()
  }
 }
 function state(p){return {...game,environment:V16env.snapshot(),game:game.id,categories:undefined,plan:undefined,prepared:undefined,host:p.host,name:p.name,total:p.total,scores:p.results.map(r=>r.score),altitude:alt(p),status:p.status,remaining:p.status==='answering'?Math.max(0,p.deadline-now()):p.remaining,note:p.note,suggestion:p.proposal?.answer||null,answerProvider:p.answerProvider||null,attempts:p.attempts,result:p.result,category:['playing','round-end'].includes(game.phase)?game.categories[game.round]:null,players:[...players.values()].map(v=>({name:v.name,design:v.design,total:v.total,status:v.status,result:game.phase==='round-end'?v.result:null,results:game.phase==='finish'?v.results:[]}))};}
