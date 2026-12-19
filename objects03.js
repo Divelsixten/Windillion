@@ -1,11 +1,10 @@
 /* Shared hand-drawn traffic sprites and bounded world-space effects. */
 const Objects03=(()=>{
-const catalog=[['balloon','Heissluftballon',0,2000,56],['paraglider','Gleitschirmflieger',0,2500,64],['prop','Propellerflugzeug',1500,5500,85],['c130','C-130 Hercules',2000,10000,120],['a400','A400M',5000,10000,125],['mig','MiG-21',10000,18000,100],['typhoon','Eurofighter',10000,18000,100],['concorde','Concorde',10000,18000,145],['x1','Bell X-1',13000,22000,80],['u2','U-2 Dragon Lady',18000,24000,120],['sr71','SR-71 Blackbird',22000,27000,140],['weatherballoon','Höhenballon',27000,40000,35],['rocket','Forschungsrakete',40000,100000,85],['meteor','Meteor',70000,95000,30],['x15','X-15',85000,100000,100],['capsule','Suborbitale Kapsel',85000,100000,35],['satellite','Entfernter Satellit',85000,100000,35]];
+const catalog=[['balloon','Heissluftballon',0,2000,56],['prop','Propellerflugzeug',1500,5500,85],['c130','C-130 Hercules',2000,10000,120],['a400','A400M',5000,10000,125],['mig','MiG-21',10000,18000,100],['typhoon','Eurofighter',10000,18000,100],['concorde','Concorde',10000,18000,145],['x1','Bell X-1',13000,22000,80],['u2','U-2 Dragon Lady',18000,24000,120],['sr71','SR-71 Blackbird',22000,27000,140],['satellite','Entfernter Satellit',85000,100000,35]];
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 /* Side-view aircraft geometry. x: nose, y: span, z: up. Orthographic camera tilts with relative elevation. */
 const models={
  a400:{body:[[-76,1,2,3],[-63,1,7,7],[-46,0,12,13],[42,0,13,13],[58,1,11,11],[72,0,7,8],[77,-1,.2,.2]],wing:[[25,0,13],[-15,66,14],[-26,66,14],[-25,0,13]],tail:[[-69,4],[-73,35],[-55,35],[-37,4]],stab:[[-54,0,32],[-70,25,32],[-77,25,32],[-74,0,32]],eng:[[5,23,10,19,4.7],[-4,46,11,19,4.4]],glass:[53,71,4,11],cargo:true,colors:['#8b9ca3','#c3d1d6','#4e6470']},
- x15:{body:[[-57,0,3.5,3.5],[-49,0,4.4,4.5],[-25,0,5.6,5.6],[18,0,5.6,5.6],[37,0,4.8,4.9],[48,0,3,3],[56,0,1.3,1.5],[60,0,.1,.1]],wing:[[5,0,0],[-22,26,0],[-33,26,0],[-30,0,0]],tail:[[-54,3],[-56,22],[-42,20],[-24,3]],stab:[[-37,0,0],[-52,18,0],[-59,18,0],[-57,0,0]],glass:[29,43,2,5],colors:['#30363c','#646c72','#171f29'],rocket:true,ventral:true},
  x1:{body:[[-45,0,2,2],[-35,0,5,5],[-12,0,7,7],[18,0,7,7],[35,0,4,4],[45,0,.1,.1]],wing:[[5,0,0],[0,28,0],[-13,28,0],[-18,0,0]],tail:[[-40,3],[-42,19],[-31,19],[-23,3]],stab:[[-29,0,3],[-37,13,3],[-43,13,3],[-42,0,3]],glass:[14,29,2,6],colors:['#be6c2a','#f3b05d','#81421e'],rocket:true},
  mig:{body:[[-57,0,4,4],[-43,0,5,5],[-15,0,5.8,5.8],[23,0,5.8,5.8],[43,0,5,5],[55,0,4.5,4.5]],wing:[[12,0,-1],[-28,34,-1],[-33,34,-1],[-34,0,-1]],tail:[[-50,4],[-53,25],[-40,25],[-12,4]],stab:[[-27,0,1],[-48,16,1],[-54,16,1],[-53,0,1]],glass:[18,34,3,8],colors:['#a9b7bd','#e1e8e8','#617982'],jet:1,intake:true},
  typhoon:{body:[[-55,0,4,5],[-40,0,6,6],[-8,0,6.5,6.5],[20,0,5,6],[37,0,4,4],[54,0,.1,.1]],wing:[[14,0,-1],[-34,34,-1],[-40,34,-1],[-41,0,-1]],tail:[[-49,3],[-52,24],[-39,24],[-10,3]],glass:[21,36,2,7],colors:['#9daeb7','#d1dde0','#576b78'],jet:2,canard:true},
@@ -29,10 +28,10 @@ if(m.singleprop)propeller(45,0,0,12);if(m.jet&&!m.eng){for(let i=0;i<m.jet;i++)e
 // Small surface markings on the visible side; depth-sorted with airframe.
 for(const s of [-1,1]){if(m.cargo){for(let i=-30;i<40;i+=12)face([[i,s*12.15,2],[i+3,s*12.15,2],[i+3,s*12.15,0],[i,s*12.15,0]],'#394e55',.04);face([[-49,s*10,4],[-40,s*11.8,4],[-40,s*11.8,-6],[-49,s*10,-6]],opt.door?'#263b42':'#788980',.1);}
 if(m.windows)for(let i=-35;i<50;i+=5)face([[i,s*5.05,1.5],[i+1.5,s*5.05,1.5],[i+1.5,s*5.05,0],[i,s*5.05,0]],'#36546b',.04);
-if(id==='x15'){face([[-48,s*4.2,1],[-39,s*4.8,1],[-39,s*4.8,-.8],[-48,s*4.2,-.8]],'#c9ccc4',.1);}}
+}
 if(m.intake){const x=55;face(Array.from({length:20},(_,j)=>[x,4*Math.cos(j*Math.PI/10),4*Math.sin(j*Math.PI/10)]),'#34434b',.1);}
 // Thrust rendered behind geometry, separate from condensation.
-if(opt.power&&m.rocket){for(const v of exhaust){const [x,y]=project(v),len=id==='x15'?36:23;c.fillStyle='#a86748';c.beginPath();c.moveTo(x,y-2);c.lineTo(x-len*(.9+.1*Math.sin(t*38)),y);c.lineTo(x,y+2);c.fill();c.fillStyle='#ffe2a1';c.fillRect(x-len*.55,y-1,len*.55,2);}}
+if(opt.power&&m.rocket){for(const v of exhaust){const [x,y]=project(v),len=23;c.fillStyle='#a86748';c.beginPath();c.moveTo(x,y-2);c.lineTo(x-len*(.9+.1*Math.sin(t*38)),y);c.lineTo(x,y+2);c.fill();c.fillStyle='#ffe2a1';c.fillRect(x-len*.55,y-1,len*.55,2);}}
 faces.sort((a,b)=>a.d-b.d);for(const f of faces){c.fillStyle=f.color;c.beginPath();f.v.forEach((v,i)=>{const [x,y]=project(v);i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.fill();}return exhaust.map(project);
 }
 function transport2D(c,id,t=0,opt={}){const a400=id==='a400',body=a400?'#b4c1c8':'#b9c2bd',light=a400?'#d7e2e7':'#dde5d7',dark=a400?'#627783':'#5d6f73',mid=a400?'#92a3ab':'#8e9b92',wing=a400?'#96a7af':'#8f9995',propBlur='rgba(218,233,238,.38)',propBlade='#6f848c',spinner='#dccca5';const p=(v,col)=>{c.fillStyle=col;c.beginPath();v.forEach(([x,y],i)=>i?c.lineTo(Math.round(x),Math.round(y)):c.moveTo(Math.round(x),Math.round(y)));c.closePath();c.fill()},r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)))};
@@ -60,21 +59,8 @@ if(id==='balloon'){
  r(-6,28,12,2,'#d3b77c');r(-7,30,14,8,'#9b7348');r(-6,31,12,1,'#d4b27b');r(-6,34,12,1,'#795335');r(-5,36,10,2,'#62472f');for(let x=-5;x<7;x+=3)r(x,32,1,4,'#bb945e');
  if(Math.sin(t*1.1)>.7){p([[-2,28],[0,18],[2,28]],'#f3b75c');r(-1,24,2,4,'#fff0ba');}return out;
 }
-if(id==='paraglider'){
- // Inflated ram-air canopy, continuous suspension lines, seated harness and bent legs.
- p([[-32,-22],[-29,-28],[-22,-34],[-11,-38],[0,-39],[11,-38],[22,-34],[29,-28],[32,-22],[25,-19],[15,-20],[0,-23],[-15,-20],[-25,-19]],'#ca653e');
- p([[-30,-25],[-23,-32],[-12,-36],[0,-37],[12,-36],[23,-32],[30,-25],[21,-26],[10,-30],[0,-31],[-10,-30],[-21,-26]],'#f2bd65');
- p([[-31,-23],[-25,-20],[-15,-21],[0,-24],[15,-21],[25,-20],[31,-23],[25,-18],[15,-19],[0,-21],[-15,-19],[-25,-18]],'#9e4640');
- for(let i=-24;i<=24;i+=8){const top=-37+Math.abs(i)*.37,bot=-22+Math.abs(i)*.11;l([[i,top],[i*.95,bot]],'#a65c3c',.8);l([[i,bot],[i*.16,2]],'#d4d7c9',.7);}
- // Risers terminate at hands and harness; the whole unit moves as one sprite.
- l([[-5,-1],[-4,7]],'#4b5556');l([[5,-1],[4,7]],'#4b5556');r(-2,-1,5,5,'#d9c5a1');r(-3,-2,6,3,'#536b71');p([[-4,4],[3,4],[6,9],[4,14],[-4,13],[-6,9]],'#476071');p([[-5,10],[5,10],[11,15],[9,18],[-3,16]],'#344852');l([[-4,7],[-7,3],[-5,1]],'#526368',2);l([[3,7],[6,3],[5,1]],'#526368',2);l([[5,15],[10,17],[14,17]],'#34424c',2);r(12,16,4,2,'#25353e');return out;
-}
-if(id==='weatherballoon'){const hot=id==='balloon',a=hot?23:16,b=hot?30:23;for(let j=0;j<16;j++){let f=j/15,x=Math.sin(Math.PI*f)*a,w=Math.max(2,x*2),y=-b+j*2*b/15;r(-x,y,w,Math.ceil(2*b/15),hot?'#b54c39':'#c4d1d3');for(let i=0;i<7;i++){let x1=-x+w*i/7;r(x1,y,w/7-1,Math.ceil(2*b/15),hot?['#e1ae54','#c66b43','#ead18b','#b64838','#efc467','#a84438','#d8a355'][i]:['#a6b9c5','#d4dfe1','#eaf1e8','#f2f3e9','#dce6e4','#b7c6d0','#8da4b5'][i]);}}l([[-5,b-1],[-4,b+10],[4,b+10],[5,b-1]],'#a8a499');if(hot){r(-6,b+9,12,8,'#7f5633');for(let i=-5;i<6;i+=2)r(i,b+10,1,6,'#b88c53');if(Math.sin(t*2)>.3)p([[-2,b+8],[0,b-1],[2,b+8]],'#ffd17a');}else{r(-4,b+12,8,6,'#c9c7a6');r(-3,b+13,4,2,'#496271');l([[0,b+18],[0,b+23]],'#b7cbd4');}return out;}
 if(id==='jumper'){let a=clamp(opt.open??1);c.save();if(a>.01){c.scale(Math.max(.12,a),Math.max(.25,a));p([[-20,-18],[-16,-25],[-8,-29],[0,-30],[8,-29],[16,-25],[20,-18],[10,-21],[0,-20],[-10,-21]],id==='jumper'?'#a3a77a':'#e9aa50');for(let i=-16;i<20;i+=5){l([[i,-24+Math.abs(i)*.28],[i,-20+Math.abs(i)*.1]],'#67775d');l([[i,-20],[0,0]],'#d1d9d0',.6);}}c.restore();r(-3,-4,6,6,'#46545a');r(-2,-6,4,3,'#c3a180');r(-3,2,6,7,'#6d795c');r(-5,1,2,6,'#414d42');r(3,1,2,6,'#414d42');r(-3,9,2,6,'#333d40');r(1,9,2,6,'#333d40');return out;}
 if(id==='satellite'){r(-11,-7,22,14,'#a69b79');r(-9,-6,18,3,'#ded5b0');r(-9,4,18,2,'#6f7f83');for(const s of [-1,1]){r(s===1?11:-39,-2,28,4,'#adb9ba');r(s===1?18:-51,-12,33,24,'#39597e');for(let i=0;i<5;i++)for(let j=0;j<3;j++)r((s===1?19:-50)+i*6,-11+j*8,5,7,'#597fa2');}l([[0,-7],[0,-22],[10,-30]],'#cdd7d7');p([[1,-20],[15,-27],[18,-24],[13,-17]],'#d1d5ca');return out;}
-if(id==='meteor'){p([[-45,-9],[-22,-6],[6,-2],[12,0],[6,4],[-21,5]],'#b56843');p([[-31,-3],[9,-2],[12,0],[6,3]],'#ffbe7b');r(4,-2,7,4,'#fff0c7');return out;}
-if(id==='capsule'){p([[-15,-13],[3,-15],[17,0],[3,15],[-15,13]],'#d1d7d5');p([[-15,-13],[-10,-12],[-10,12],[-15,13]],'#554b41');p([[3,-15],[17,0],[3,15],[7,0]],'#82939d');r(1,-6,6,4,'#253d50');r(-8,-7,2,14,'#acb9b9');return out;}
-if(id==='rocket'){p([[-38,-6],[20,-6],[40,0],[20,6],[-38,6]],'#d4d9d8');r(-35,-5,12,10,'#a34b3e');r(-17,-5,3,10,'#53636e');r(11,-5,3,10,'#b44f43');p([[-38,-6],[-45,-17],[-26,-6]],'#9daeb8');p([[-38,6],[-45,17],[-26,6]],'#728892');nozzle(-40,0,4,8);if(opt.power!==false)flame(-40,0,40);return out;}
 return out;
 }
 // Drop event: passengers are created only at the aircraft's cargo door.
@@ -101,16 +87,16 @@ function drawDrop(c,a,W,H,h,y,t,dt,wind,s){const jumpers=advanceDrop(a,W,H,h,y,d
 // Reconstruct the same deterministic aircraft-linked drop event for the viewer.
 function previewDrop(c,t,{wind=0}={}){const W=320,H=180,h=3000,u=t%21,scale=.8,v=22,a={id:'c130',dir:1,x:-90,v,scale,age:0,next:0,n:0,alt:h,offsetY:-H*.13,rise:0,alpha:1,fade:1,jump:true,ending:false,jumpers:[]};for(let k=0;k<u;){const dt=Math.min(1/60,u-k);moveCraft(a,dt);k+=dt;const y=ambientPosition(a,W,H,h)+Math.sin(k*1.4)*1.6;advanceDrop(a,W,H,h,y,dt,wind);}c.save();c.translate(-W/2,-H/2);const {y}=drawCraft(c,a,W,H,h,u,{night:0});for(const j of a.jumpers)paintJumper(c,j,u);c.restore();}
 // Ambient aircraft cross the scene independently of the player's screen-fixed LAK-12.
-const ambientMotion={balloon:{scale:[.16,.23],speed:[-.003,.003],rise:[.0025,.004],alpha:.52},paraglider:{scale:[.20,.28],speed:[.009,.016],rise:[-.0008,-.0015],alpha:.62}};
+const ambientMotion={balloon:{scale:[.16,.23],speed:[-.003,.003],rise:[.0025,.004],alpha:.52}};
 const rand=(a,b)=>a+Math.random()*(b-a);
 function ambientPosition(a,W,H,h){const relative=a.alt-h;return clamp(H*.43-relative/2600*H*.26,H*.15,H*.70)+a.offsetY;}
-function createCraft(id,W,H,h,wind=0,direction=270){const info=catalog.find(a=>a[0]===id),m=ambientMotion[id],unit=Math.min(W/720,H/400),dir=id==='paraglider'?(Math.random()<.5?-1:1):1,alt=clamp(h+rand(-600,1000),info[2],info[3]);const a={id,dir,x:0,v:0,scale:unit*(m?rand(...m.scale):rand(.38,.68)),age:0,next:0,n:0,alt,offsetY:0,alpha:m?.alpha??1,ending:false,fade:1,jumpers:[],jump:id==='c130'&&h>=2000&&h<=5000&&alt<=5000};
+function createCraft(id,W,H,h,wind=0,direction=270){const info=catalog.find(a=>a[0]===id),m=ambientMotion[id],unit=Math.min(W/720,H/400),dir=1,alt=clamp(h+rand(-600,1000),info[2],info[3]);const a={id,dir,x:0,v:0,scale:unit*(m?rand(...m.scale):rand(.38,.68)),age:0,next:0,n:0,alt,offsetY:0,alpha:m?.alpha??1,ending:false,fade:1,jumpers:[],jump:id==='c130'&&h>=2000&&h<=5000&&alt<=5000};
  if(id==='balloon'){a.x=W*rand(.14,.86);a.alt=clamp(h+rand(400,1000),info[2],info[3]);a.v=W*clamp(wind*Math.sin(direction*Math.PI/180)*.00013,-.003,.003);a.rise=-H*rand(...m.rise);a.lifetime=rand(35,55);}
- else {const slow=m?rand(...m.speed):['weatherballoon','satellite'].includes(id)? .035:rand(.14,.31);a.v=dir*W*(a.jump?.055:slow);a.x=dir>0?-100*a.scale-12:W+100*a.scale+12;a.rise=m?-H*rand(...m.rise):0;}
+ else {const slow=m?rand(...m.speed):id==='satellite'? .035:rand(.14,.31);a.v=dir*W*(a.jump?.055:slow);a.x=dir>0?-100*a.scale-12:W+100*a.scale+12;a.rise=m?-H*rand(...m.rise):0;}
  return a;}
 function moveCraft(a,dt){a.age+=dt;a.x+=a.v*dt;a.offsetY+=a.rise*dt;return a;}
-function drawCraft(c,a,W,H,h,t,s){const angle=a.id==='rocket'?-.95:a.id==='meteor'?.55:a.id==='x15'?-.13:0,relative=a.alt-h,elevation=0,y=ambientPosition(a,W,H,h)+Math.sin(t*(ambientMotion[a.id]?.7:1.4))*(a.id==='balloon'?.45:1.6),roll=0,drop=dropOpen(a,W,H,h,y);
- c.save();c.translate(a.x,y);c.rotate(angle);c.scale(a.scale*a.dir,a.scale);c.globalAlpha*=a.alpha*a.fade*(1-(s.night||0)*.45);const tips=sprite(c,a.id,t,{door:drop,power:['rocket','x15','x1'].includes(a.id),elevation,roll});c.restore();return {angle,elevation,y,roll,drop,tips};}
+function drawCraft(c,a,W,H,h,t,s){const angle=0,relative=a.alt-h,elevation=0,y=ambientPosition(a,W,H,h)+Math.sin(t*(ambientMotion[a.id]?.7:1.4))*(a.id==='balloon'?.45:1.6),roll=0,drop=dropOpen(a,W,H,h,y);
+ c.save();c.translate(a.x,y);c.rotate(angle);c.scale(a.scale*a.dir,a.scale);c.globalAlpha*=a.alpha*a.fade*(1-(s.night||0)*.45);const tips=sprite(c,a.id,t,{door:drop,power:a.id==='x1',elevation,roll});c.restore();return {angle,elevation,y,roll,drop,tips};}
 let craft=null,particles=[],wait=2,lastBand='',clock=0;
 function eligible(h){return catalog.filter(a=>a[0]!=='c130'&&h>=a[2]&&h<=a[3]);}
 function draw(c,W,H,h,dt,s,w,enabled){if(!enabled){craft=null;particles=[];wait=2;lastBand='';return;}dt=clamp(dt,0,.05);clock+=dt;const list=eligible(h),band=list.map(a=>a[0]).join(',');if(band!==lastBand){lastBand=band;if(!craft)wait=1.5;}wait-=dt;const humid=Number(w?.humidity??50),wind=Number(w?.wind??0),direction=Number(w?.direction??270),drift=wind*Math.sin(direction*Math.PI/180);
@@ -122,7 +108,7 @@ function draw(c,W,H,h,dt,s,w,enabled){if(!enabled){craft=null;particles=[];wait=
   if(a.ending)a.fade=Math.max(0,a.fade-dt/1.8);else if(a.id==='balloon')a.fade=Math.min(1,a.age/1.8);
   const info=drawCraft(c,a,W,H,h,clock,s),{angle,elevation,y,roll,drop,tips}=info;
   if(a.id==='c130')drawDrop(c,a,W,H,h,y,clock,dt,drift,s);
-  if(a.alt>=9000&&a.alt<25000&&humid>45&&!['x1','x15','rocket'].includes(a.id)&&a.age>=(a.emit||0)){a.emit=a.age+.1;for(const [x,z] of tips)particles.push({x:a.x+(x*Math.cos(angle)-z*Math.sin(angle))*a.scale-a.v*.1,y:y+(x*Math.sin(angle)+z*Math.cos(angle))*a.scale,age:0,ttl:2+humid*.12,len:a.v*.1+2,drift:wind*.018});}
+  if(a.alt>=9000&&a.alt<25000&&humid>45&&a.id!=='x1'&&a.age>=(a.emit||0)){a.emit=a.age+.1;for(const [x,z] of tips)particles.push({x:a.x+(x*Math.cos(angle)-z*Math.sin(angle))*a.scale-a.v*.1,y:y+(x*Math.sin(angle)+z*Math.cos(angle))*a.scale,age:0,ttl:2+humid*.12,len:a.v*.1+2,drift:wind*.018});}
   if(a.fade<=0){craft=null;wait=rand(8,19);}
  }
 }
