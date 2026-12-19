@@ -217,42 +217,95 @@ const Hercules=(()=>{
 
 const Special042=(()=>{
  const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),ease=u=>{u=clamp(u);return u*u*u*(u*(u*6-15)+10)};
- const count=6,walkTime=2.1,first=10.6,gap=1.15,modelScale=.25;
+ const defaultCount=6,walkTime=2.1,first=10.6,gap=1.15,modelScale=.18;
  const launchAt=i=>first+i*gap;
- function rampAt(t){return ease((t-5.4)/2.5)*(1-ease((t-18.7)/2.7))}
- function walking(t,i){const jump=launchAt(i),start=jump-walkTime;if(t<start||t>=jump)return null;let u=clamp((t-start)/walkTime),r=rampAt(t);const foot=u<.52?[-65-40*u/.52,0,-16]:Hercules.rampFloor((u-.52)/.48,r);return {id:i,foot};}
- // Reference scene coordinates are shared with the viewer; uniform scale keeps models undistorted.
- function planeAt(t,w,h,dir){const k=Math.min(w/760,h/430),v=w/760*17.8;return {x:dir===1?-44*k+v*t:w+44*k-v*t,y:h*88/430+1.2*k*Math.sin(t*.58),scale:modelScale*k,dir,r:rampAt(t),v};}
+ const countFor=(random=Math.random)=>3+Math.min(5,Math.floor(random()*6));
+ const closeAt=n=>launchAt(n-1)+1.6;
+ function rampAt(t,n=defaultCount){return ease((t-5.4)/2.5)*(1-ease((t-closeAt(n))/2.7))}
+ function walking(t,i,n=defaultCount){
+  if(i>=n)return null;
+  const jump=launchAt(i),start=jump-walkTime;if(t<start||t>=jump)return null;
+  let u=clamp((t-start)/walkTime),r=rampAt(t,n);
+  const foot=u<.52?[-65-40*u/.52,0,-16]:Hercules.rampFloor((u-.52)/.48,r);
+  return {id:i,foot};
+ }
+ // The whole event shares a background depth and a stable world height.
+ function planeAt(t,w,h,dir,n=defaultCount,altDelta=0){
+  const k=Math.min(w/760,h/430),v=w/760*17.8;
+  return {x:dir===1?-44*k+v*t:w+44*k-v*t,y:h*(.205+altDelta*.00010)+1.2*k*Math.sin(t*.58),scale:modelScale*k,dir,r:rampAt(t,n),v};
+ }
  function project(P,v){return [P.x+P.dir*P.scale*v[0],P.y-P.scale*v[2]]}
- function fallPath(){let a=[],x=0,y=0,vx=17.8,vy=0,dt=1/120;for(let i=0;i<=24/dt;i++){let t=i*dt,o=ease((t-.85)/1.25);a.push({x,y,vx,vy,o});vx+=(2-vx)*(1-Math.exp(-dt*(.9+1.6*o)));vy+=(3.8+24*(1-o)-vy)*(1-Math.exp(-dt*(1.3+2.2*o)));x+=vx*dt;y+=vy*dt}return a}const falls=fallPath();
+ // Vertical acceleration and canopy drag are continuous; horizontal inertia
+ // decays towards local wind minus the speed of the player's aircraft.
+ function fallPath(){let a=[],y=0,vy=0,retain=1,carry=0,dt=1/120;
+  for(let i=0;i<=28/dt;i++){let t=i*dt,o=ease((t-1.05)/1.6);
+   a.push({y,vy,o,carry,retain});
+   const terminal=47*(1-o)+5.8*o;
+   vy+=9.81*(1-(vy/terminal)**2)*dt;vy=Math.max(0,vy);
+   y+=vy*dt;carry+=retain*dt;retain*=Math.exp(-dt*(.55+1.85*o));
+  }return a;
+ }
+ const falls=fallPath();
  function fallAt(age){let u=clamp(age*120,0,falls.length-1),i=Math.floor(u),a=falls[i],b=falls[Math.min(i+1,falls.length-1)],f=u-i;return Object.fromEntries(Object.keys(a).map(k=>[k,a[k]+(b[k]-a[k])*f]))}
- function airState(t,i,w,h,dir){let age=t-launchAt(i);if(age<0||age>=24)return null;let P=planeAt(launchAt(i),w,h,dir),[x,y]=project(P,Hercules.rampFloor(1,P.r)),a=fallAt(age),k=P.scale/modelScale;return {x:x+dir*a.x*P.v/17.8,y:y+a.y*k,scale:P.scale,open:a.o,age,dir};}
+ function airState(t,i,w,h,dir,n=defaultCount,altDelta=0,windAlong=0){
+  let age=t-launchAt(i);if(i>=n||age<0||age>=28)return null;
+  let P=planeAt(launchAt(i),w,h,dir,n,altDelta),[x,y]=project(P,Hercules.rampFloor(1,P.r)),a=fallAt(age),k=P.scale/modelScale;
+  const drift=(-22+windAlong)*w/760;
+  const dx=drift*age+(dir*P.v-drift)*a.carry;
+  return {x:x+dx,y:y+a.y*k*1.15,scale:P.scale,open:a.o,age,dir};
+ }
  function builderForPerson(){const faces=[];return {faces,quad(a,b,c,d,mat,n){faces.push({pts:[a,b,c],mat,n},{pts:[a,c,d],mat,n})}}}
 function parachute(c,a,i){let {x,y,scale,open,age}=a,h=18*scale,side=Math.sin(age*1.8+i)*open*2*scale;const hx=x+side,hy=y-h,cy=hy-30*scale,w=(3+34*open)*scale,depth=(2+15*open)*scale;if(open>.008){let cx=hx+Math.sin(age*1.4+i)*open*3*scale;c.strokeStyle='#d6e0d6';c.lineWidth=Math.max(.55,scale*.7);for(let j=0;j<5;j++){let q=j/4;c.beginPath();c.moveTo(cx+(q-.5)*w,cy);c.lineTo(hx,hy+3*scale);c.stroke()}for(let j=0;j<10;j++){let l=-1+2*j/10,r=-1+2*(j+1)/10,xx=q=>cx+q*w/2,top=q=>cy-depth*Math.sqrt(Math.max(0,1-q*q));c.fillStyle=j%2?'#aab69c':'#d0d6b9';c.beginPath();c.moveTo(xx(l),top(l));c.lineTo(xx(r),top(r));c.lineTo(xx(r),cy+scale*2);c.lineTo(xx(l),cy+scale*2);c.fill()}c.fillStyle='#7d927c';c.fillRect(cx-w/2,cy,w,Math.max(.6,scale*1.3));}
  // The person is the same articulated figure as on the ramp, now in world space.
  let b=builderForPerson();Hercules.person(b,[0,0,0],age,i,true,open);let faces=b.faces.map(f=>({pts:f.pts,shade:Hercules.shade(f.mat,f.n)}));Airframe2067.draw(c,faces,(xx,yy,zz)=>[hx+a.dir*xx*scale,y-zz*scale],(xx,yy,zz)=>yy,s=>s);}
 
- function c130Event(c,t,w,h,dir=1,night=0,cut=false){const P=planeAt(t,w,h,dir),people=[];c.save();c.globalAlpha*=1-clamp(night)*.45;for(let i=0;i<count;i++){const p=walking(t,i);if(p)people.push(p);const a=airState(t,i,w,h,dir);if(a&&a.y<h+20){c.save();c.globalAlpha*=1-ease((a.age-21)/3);parachute(c,a,i);c.restore();}}if(P.x>-170*P.scale&&P.x<w+170*P.scale)Hercules.render(c,t,P.x,P.y,P.scale,dir,P.r,people,0,cut);c.restore();}
- function c130Model(c,t,dir=1){Hercules.render(c,t,0,0,.49,dir,rampAt(t%32),Array.from({length:count},(_,i)=>walking(t%32,i)).filter(Boolean),0,false);return [];}
- let blueTime=null,bluePending=false,blueCount=0,pass=null,passes=0,eligibleTime=0,nextAt=16,history=[],gameKey=null;
- function reset(key=null){gameKey=key;blueTime=null;bluePending=false;blueCount=0;pass=null;passes=0;eligibleTime=0;nextAt=12+Math.random()*18;history=[];}
+ function c130Event(c,t,w,h,dir=1,night=0,cut=false,n=defaultCount,altDelta=0,windAlong=0){
+  const P=planeAt(t,w,h,dir,n,altDelta),people=[];
+  c.save();c.globalAlpha*=.88*(1-clamp(night)*.45);
+  for(let i=0;i<n;i++){
+   const p=walking(t,i,n);if(p)people.push(p);
+   const a=airState(t,i,w,h,dir,n,altDelta,windAlong);
+   if(a&&a.y<h+20&&a.x>-25&&a.x<w+25){
+    c.save();c.globalAlpha*=1-ease((a.age-25)/3);parachute(c,a,i);c.restore();
+   }
+  }
+  if(P.x>-170*P.scale&&P.x<w+170*P.scale&&P.y>-40&&P.y<h+40)Hercules.render(c,t,P.x,P.y,P.scale,dir,P.r,people,0,cut);
+  c.restore();
+ }
+ function c130Model(c,t,dir=1){Hercules.render(c,t,0,0,.49,dir,rampAt(t%32),Array.from({length:defaultCount},(_,i)=>walking(t%32,i)).filter(Boolean),0,false);return [];}
+ let blueTime=null,bluePending=false,blueCount=0,blueDelay=0,blueStable=0,pass=null,passes=0,eligibleTime=0,nextAt=16,history=[],gameKey=null;
+ function reset(key=null){gameKey=key;blueTime=null;bluePending=false;blueCount=0;blueDelay=blueStable=0;pass=null;passes=0;eligibleTime=0;nextAt=12+Math.random()*18;history=[];}
  function setGame(key){if(gameKey!==key)reset(key);}
  function award(score,h,round=0,random=Math.random){
   if(blueCount||bluePending||blueTime!==null||!Number.isFinite(h)||h<1000||!Number.isFinite(score)||score<60||score>100)return false;
   const probability=score===100?.25:score>=90?.10:score>=80?.05:.03;
   if(random()>=probability)return false;
-  blueCount++;bluePending=true;history=[];return true;
+  blueCount++;bluePending=true;blueDelay=1+2*clamp(random());blueStable=0;history=[];return true;
  }
  function sample(at){if(!history.length)return {x:0,y:0};if(at<=history[0].t)return history[0];for(let i=history.length-1;i>0;i--){const a=history[i-1],b=history[i];if(at>=a.t){let u=clamp((at-a.t)/Math.max(.001,b.t-a.t));return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u}}}return history[0];}
- function step(c,w,h,alt,dt,player,body,humidity,night,enabled){if(!enabled){blueTime=null;bluePending=false;pass=null;history=[];return;}dt=clamp(dt,0,.05);
-  // Score uses the awarded target altitude, but the display waits until the actual climb reaches it.
-  if(bluePending&&!pass&&alt>=1000){bluePending=false;blueTime=0;history=[];}
+ function step(c,w,h,alt,dt,player,body,humidity,night,enabled,settled=false,weather={}){
+  if(!enabled){blueTime=null;bluePending=false;blueStable=0;pass=null;history=[];return;}
+  dt=clamp(dt,0,.05);
+  // Count only uninterrupted cruise time after climb + recovery, never during the climb.
+  if(bluePending){
+   if(!pass&&alt>=1000&&settled)blueStable+=dt;else blueStable=0;
+   if(blueStable>=blueDelay){bluePending=false;blueTime=0;history=[];}
+  }
   if(blueTime!==null){blueTime+=dt;history.push({t:blueTime,x:player.x,y:player.y});while(history.length>2&&history[1].t<blueTime-3)history.shift();if(blueTime>=15){blueTime=null;history=[];}return;}
-  if(pass){pass.t+=dt;const p=planeAt(pass.t,w,h,pass.dir);if(pass.t>40.5&&(p.x>w+170*p.scale||p.x<-170*p.scale)){pass=null;nextAt=eligibleTime+18+Math.random()*20;}else c130Event(c,pass.t,w,h,pass.dir,night);return;}
-  if(alt>=2000&&alt<=5000&&passes<2){eligibleTime+=dt;if(eligibleTime>=nextAt){pass={t:0,dir:Math.random()<.5?-1:1};passes++;}}
+  if(pass){
+   pass.t+=dt;const altDelta=alt-pass.alt,p=planeAt(pass.t,w,h,pass.dir,pass.count,altDelta);
+   const end=launchAt(pass.count-1)+28,planeOff=p.x>w+170*p.scale||p.x<-170*p.scale;
+   if(pass.t>=end&&planeOff){pass=null;nextAt=eligibleTime+18+Math.random()*20;}
+   else c130Event(c,pass.t,w,h,pass.dir,night,false,pass.count,altDelta,pass.wind);
+   return;
+  }
+  if(!bluePending&&alt>=2000&&alt<=5000&&passes<2){
+   eligibleTime+=dt;
+   if(eligibleTime>=nextAt){pass={t:0,dir:Math.random()<.5?-1:1,count:countFor(),alt,wind:-Math.sin((weather?.direction??270)*Math.PI/180)*(weather?.wind??0)/3.6};passes++;}
+  }
  }
  function drawBlue(c,body,humidity,night){if(blueTime===null||!history.length)return;c.save();c.globalAlpha*=1-clamp(night)*.35;BlueAngelsPreview.render(c,blueTime,sample,body*.65,1,clamp(humidity/100));c.restore();}
  function bluePreview(c,t,w,h,humidity=85){const body=73*Math.min(w*.0032,h*.0057)*.65;const p=u=>({x:w*.5,y:h*.5-h*.10*Math.sin(Math.PI*clamp((u-1.25)/3.6))});BlueAngelsPreview.render(c,t%15,p,body,1,humidity/100);const a=p(t%15);paint195(a.x,a.y,t,0,0,0,.18,1,false);}
- function status(){return {blueCount,passes,blueTime,bluePending,pass:pass?{...pass}:null};}
- return {version:'0.4.2.1',revision:'0.4.9',setGame,reset,award,step,drawBlue,c130Event,c130Model,bluePreview,status,planeAt,walking,airState,rampAt,launchAt};
+ function status(){return {blueCount,passes,blueTime,bluePending,blueDelay,blueStable,pass:pass?{...pass}:null};}
+ return {version:'0.4.2.1',revision:'0.4.10',setGame,reset,award,step,drawBlue,c130Event,c130Model,bluePreview,status,planeAt,walking,airState,rampAt,launchAt,countFor,fallAt};
 })();

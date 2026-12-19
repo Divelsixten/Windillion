@@ -101,34 +101,76 @@ function advanceDrop(a,W,H,h,y,dt,wind){
 }
 function drawDrop(c,a,W,H,h,y,t,dt,wind,s){const jumpers=advanceDrop(a,W,H,h,y,dt,wind);c.save();c.globalAlpha*=a.alpha*a.fade*(1-(s.night||0)*.45);for(const j of jumpers)paintJumper(c,j,t);c.restore();}
 // Reconstruct the same deterministic aircraft-linked drop event for the viewer.
-function previewDrop(c,t,{wind=0}={}){const W=320,H=180,h=3000,u=t%21,scale=.8,v=22,a={id:'c130',dir:1,x:-90,v,scale,age:0,next:0,n:0,alt:h,offsetY:-H*.13,rise:0,alpha:1,fade:1,jump:true,ending:false,jumpers:[]};for(let k=0;k<u;){const dt=Math.min(1/60,u-k);moveCraft(a,dt);k+=dt;const y=ambientPosition(a,W,H,h)+Math.sin(k*1.4)*1.6;advanceDrop(a,W,H,h,y,dt,wind);}c.save();c.translate(-W/2,-H/2);const {y}=drawCraft(c,a,W,H,h,u,{night:0});for(const j of a.jumpers)paintJumper(c,j,u);c.restore();}
+function previewDrop(c,t,{wind=0}={}){
+ const W=320,H=180,n=3+(Math.floor(t/52)*5+1)%6;c.save();c.translate(-W/2,-H/2);
+ Special042.c130Event(c,t%52,W,H,1,0,false,n,0,wind/3.6);c.restore();
+}
 // Ambient aircraft cross the scene independently of the player's screen-fixed LAK-12.
-const ambientMotion={balloon:{scale:[.16,.23],speed:[-.003,.003],rise:[.0025,.004],alpha:.52},paraglider:{scale:[.20,.28],speed:[.009,.016],rise:[-.0008,-.0015],alpha:.62}};
+const ambientMotion={balloon:{scale:[.16,.23],alpha:.78},satellite:{scale:[.11,.16],alpha:.78}};
 const rand=(a,b)=>a+Math.random()*(b-a);
-function ambientPosition(a,W,H,h){const relative=a.alt-h;return clamp(H*.43-relative/2600*H*.26,H*.15,H*.70)+a.offsetY;}
-function createCraft(id,W,H,h,wind=0,direction=270){if(!enabledObjects.has(id))return null;const info=catalog.find(a=>a[0]===id),m=ambientMotion[id],unit=Math.min(W/720,H/400),dir=id==='paraglider'?(Math.random()<.5?-1:1):1,alt=clamp(h+rand(-600,1000),info[2],info[3]);const a={id,dir,x:0,v:0,scale:unit*(m?rand(...m.scale):rand(.38,.68)),age:0,next:0,n:0,alt,offsetY:0,alpha:m?.alpha??1,ending:false,fade:1,jumpers:[],jump:id==='c130'&&h>=2000&&h<=5000&&alt<=5000};
- if(id==='balloon'){a.x=W*rand(.14,.86);a.alt=clamp(h+rand(400,1000),info[2],info[3]);a.v=W*clamp(wind*Math.sin(direction*Math.PI/180)*.00013,-.003,.003);a.rise=-H*rand(...m.rise);a.lifetime=rand(35,55);}
- else {const slow=m?rand(...m.speed):['weatherballoon','satellite'].includes(id)? .035:rand(.14,.31);a.v=dir*W*(a.jump?.055:slow);a.x=dir>0?-100*a.scale-12:W+100*a.scale+12;a.rise=m?-H*rand(...m.rise):0;}
- return a;}
-function moveCraft(a,dt){a.age+=dt;a.x+=a.v*dt;a.offsetY+=a.rise*dt;return a;}
+const forwardSpeed=24; // illustrative world metres/s, expressed relative to the camera
+function windAlong(wind,direction){return -Math.sin(direction*Math.PI/180)*Math.max(0,wind)/3.6;}
+function balloonWeather(s={},w={}){
+ const wind=Number(w.wind??0),gust=Math.max(wind,Number(w.gust??wind));
+ return ['clear','cloudy'].includes(s.kind||'clear')&&(s.day??1)>.5&&(s.cover??0)<.66&&wind<=18&&gust<=25&&(w.rain??0)<.01&&(w.snow??0)<.01;
+}
+function ambientPosition(a,W,H,h){
+ if(a.id==='satellite')return H*.16+(h-a.originAlt)*H/35000;
+ return H*.43+(h-a.alt)/2600*H*.26;
+}
+function createCraft(id,W,H,h,wind=0,direction=270,random=Math.random){
+ if(id!=='balloon'&&id!=='satellite')return null;
+ const info=catalog.find(a=>a[0]===id),m=ambientMotion[id],unit=Math.min(W/720,H/400),r=(lo,hi)=>lo+(hi-lo)*random();
+ const altitude=id==='balloon'?clamp(h+r(-260,330),Math.max(120,info[2]),info[3]):h+r(400,1200);
+ const a={id,dir:1,x:0,v:0,scale:unit*r(...m.scale),age:0,next:0,n:0,alt:altitude,originAlt:h,offsetY:0,alpha:m.alpha,ending:false,fade:0,jumpers:[],jump:false,wind,direction,climbRate:id==='balloon'?r(-.15,.55):0};
+ a.x=id==='balloon'?W+60*a.scale+8:(random()<.5?-60*a.scale-8:W+60*a.scale+8);
+ a.v=id==='balloon'?(windAlong(wind,direction)-forwardSpeed)*W*.0022:(a.x<0?1:-1)*W*.011;
+ a.lifetime=id==='balloon'?r(32,55):r(90,115);
+ return a;
+}
+function moveCraft(a,dt,W,wind=a.wind,direction=a.direction){
+ a.age+=dt;
+ if(a.id==='balloon'&&Number.isFinite(W)){
+  const target=(windAlong(wind,direction)-forwardSpeed)*W*.0022;
+  a.v+=(target-a.v)*(1-Math.exp(-dt*1.8));
+ }
+ a.x+=a.v*dt;a.alt+=a.climbRate*dt;return a;
+}
 function drawCraft(c,a,W,H,h,t,s){const angle=a.id==='rocket'?-.95:a.id==='meteor'?.55:a.id==='x15'?-.13:0,relative=a.alt-h,elevation=0,y=ambientPosition(a,W,H,h)+Math.sin(t*(ambientMotion[a.id]?.7:1.4))*(a.id==='balloon'?.45:1.6),roll=0,drop=dropOpen(a,W,H,h,y);
  c.save();c.translate(a.x,y);c.rotate(angle);c.scale(a.scale*a.dir,a.scale);c.globalAlpha*=a.alpha*a.fade*(1-(s.night||0)*.45);const tips=sprite(c,a.id,t,{door:drop,power:['rocket','x15','x1'].includes(a.id),elevation,roll});c.restore();return {angle,elevation,y,roll,drop,tips};}
-let craft=null,particles=[],wait=2,lastBand='',clock=0;
-function eligible(h){return catalog.filter(a=>a[0]!=='c130'&&h>=a[2]&&h<=a[3]);}
-function draw(c,W,H,h,dt,s,w,enabled){if(!enabled){craft=null;particles=[];wait=2;lastBand='';return;}dt=clamp(dt,0,.05);clock+=dt;const list=eligible(h),band=list.map(a=>a[0]).join(',');if(band!==lastBand){lastBand=band;if(!craft)wait=1.5;}wait-=dt;const humid=Number(w?.humidity??50),wind=Number(w?.wind??0),direction=Number(w?.direction??270),drift=wind*Math.sin(direction*Math.PI/180);
- if(!craft&&list.length&&wait<=0){const a=list[Math.floor(Math.random()*list.length)];craft=createCraft(a[0],W,H,h,wind,direction);}
- for(const p of particles){p.age+=dt;p.x-=W*.045*dt;p.y+=p.drift*dt;const f=p.age/p.ttl;c.save();c.globalAlpha=(1-f)*.55;c.fillStyle='#dce9ee';c.fillRect(p.x,p.y-f*2,p.len,1+f*4);c.restore();}particles=particles.filter(p=>p.age<p.ttl&&p.x+p.len>0).slice(-400);
- if(craft){const a=craft;moveCraft(a,dt);const bound=100*a.scale+12,off=a.dir>0?a.x>W+bound:a.x<-bound;
-  // Low-altitude objects fade out if the flight climbs beyond their actual range.
-  if(!list.some(v=>v[0]===a.id)||(a.lifetime&&a.age>a.lifetime)||off)a.ending=true;
-  if(a.ending)a.fade=Math.max(0,a.fade-dt/1.8);else if(a.id==='balloon')a.fade=Math.min(1,a.age/1.8);
-  const info=drawCraft(c,a,W,H,h,clock,s),{angle,elevation,y,roll,drop,tips}=info;
-  if(a.id==='c130')drawDrop(c,a,W,H,h,y,clock,dt,drift,s);
-  if(a.alt>=9000&&a.alt<25000&&humid>45&&!['x1','x15','rocket'].includes(a.id)&&a.age>=(a.emit||0)){a.emit=a.age+.1;for(const [x,z] of tips)particles.push({x:a.x+(x*Math.cos(angle)-z*Math.sin(angle))*a.scale-a.v*.1,y:y+(x*Math.sin(angle)+z*Math.cos(angle))*a.scale,age:0,ttl:2+humid*.12,len:a.v*.1+2,drift:wind*.018});}
-  if(a.fade<=0){craft=null;wait=rand(8,19);}
+let craft=null,wait=12,lastBand='',clock=0;
+function eligible(h,s,w){return catalog.filter(a=>a[0]!=='c130'&&h>=a[2]&&h<=a[3]&&(a[0]!=='balloon'||!s||balloonWeather(s,w)));}
+function draw(c,W,H,h,dt,s,w,enabled){
+ if(!enabled){craft=null;wait=12;lastBand='';return;}
+ dt=clamp(dt,0,.05);clock+=dt;
+ const list=eligible(h,s,w),band=list.map(a=>a[0]).join(',');
+ if(band!==lastBand){lastBand=band;if(!craft)wait=rand(9,23);}
+ if(!craft&&list.length){
+  wait-=dt;
+  if(wait<=0){
+   const info=list[Math.floor(Math.random()*list.length)];
+   const chance=info[0]==='balloon'?(s.kind==='cloudy'?.22:.45):.34;
+   if(Math.random()<chance)craft=createCraft(info[0],W,H,h,w?.wind??0,w?.direction??270);
+   wait=rand(11,26);
+  }
  }
+ if(!craft)return;
+ const a=craft;moveCraft(a,dt,W,w?.wind??0,w?.direction??270);
+ const bound=100*a.scale+18,y=ambientPosition(a,W,H,h);
+ const off=(a.v<0?a.x<-bound:a.x>W+bound)||y>H+bound||y<-bound;
+ if(!list.some(v=>v[0]===a.id)||a.age>a.lifetime||off)a.ending=true;
+ a.fade=a.ending?Math.max(0,a.fade-dt/1.8):Math.min(1,a.fade+dt/1.5);
+ if(a.fade>0)drawCraft(c,a,W,H,h,clock,s);
+ if(a.ending&&a.fade<=0){craft=null;wait=rand(15,35);}
 }
-// Motion preview uses the same simulation step and draw function as gameplay.
-function previewAmbient(c,id,t,{direction=1,wind=15,heading=270,W=800,H=420}={}){const m=ambientMotion[id];if(!m||!enabledObjects.has(id))return;const info=catalog.find(a=>a[0]===id),h=(info[2]+info[3])*.5,unit=Math.min(W/720,H/400),v=id==='balloon'?W*clamp(wind*Math.sin(heading*Math.PI/180)*.00013,-.003,.003):direction*W*(m.speed[0]+m.speed[1])*.5,dur=id==='balloon'?44:(W+150)/Math.abs(v),a={id,dir:id==='balloon'?1:direction,scale:unit*(m.scale[0]+m.scale[1])*.5,v,age:0,n:0,alt:h+300,offsetY:0,rise:-H*(m.rise[0]+m.rise[1])*.5,fade:1,alpha:m.alpha};a.x=id==='balloon'?W*.52:direction>0?-75:W+75;moveCraft(a,t%dur);drawCraft(c,a,W,H,h,t,{night:0});}
+// Preview overflies a fixed balloon or observes a distant satellite using identical movement.
+function previewAmbient(c,id,t,{direction=1,wind=15,heading=270,W=800,H=420}={}){
+ if(!ambientMotion[id])return;
+ const h=id==='balloon'?600:92000,a=createCraft(id,W,H,h,wind,heading,()=>.5);
+ if(id==='satellite'){a.x=direction>0?-60*a.scale-8:W+60*a.scale+8;a.v=direction*W*.011;}
+ const duration=id==='balloon'?Math.min(40,(W+130)/Math.abs(a.v)): (W+80)/Math.abs(a.v);
+ const age=t%duration;moveCraft(a,age,W,wind,heading);a.fade=Math.min(1,age/1.5);
+ drawCraft(c,a,W,H,h,t,{night:0});
+}
 function upper(c,W,H,h,t,s){if(h<40000)return;const f=clamp((h-40000)/55000),y=H*(.93-.12*f);c.save();const g=c.createLinearGradient(0,y-H*.15,0,H);g.addColorStop(0,'rgba(42,91,150,0)');g.addColorStop(.75,'rgba(84,157,215,.55)');g.addColorStop(1,'rgba(13,40,78,.95)');c.fillStyle=g;c.beginPath();c.moveTo(0,H);c.quadraticCurveTo(W/2,y-H*.26,W,H);c.closePath();c.fill();c.strokeStyle='rgba(130,195,237,.42)';c.stroke();if(h>=70000&&h<=85000&&(s.night||s.dusk||s.dawn)){for(let j=0;j<5;j++){c.strokeStyle='rgba(159,199,236,.16)';c.beginPath();for(let x=0;x<W;x+=5){const yy=H*.64+j*5+Math.sin(x*.026+t*.13+j)*5;x?c.lineTo(x,yy):c.moveTo(x,yy);}c.stroke();}}c.restore();}
-return {version:'0.4.2.1',revision:'0.4.9',catalog,sprite,rendererFor,draw,upper,eligible,models,releaseJumper,stepJumper,previewDrop,previewAmbient,ambientMotion,createCraft,moveCraft,dropVisible,dropOpen,advanceDrop};})();
+return {version:'0.4.2.1',revision:'0.4.10',catalog,sprite,rendererFor,draw,upper,eligible,models,releaseJumper,stepJumper,previewDrop,previewAmbient,ambientMotion,createCraft,moveCraft,ambientPosition,balloonWeather,windAlong,dropVisible,dropOpen,advanceDrop};})();

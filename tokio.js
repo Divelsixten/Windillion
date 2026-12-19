@@ -5,7 +5,7 @@
  */
 window.Tokio048 = (() => {
   'use strict';
-  const version = '0.4.8', base = 2.4;
+  const version = '0.4.8', revision='0.4.10', base = 2.4;
   const {min,max,sin,cos,abs,round,floor,ceil,exp}=Math;
   const mod=(x,n)=>((x%n)+n)%n;
   const sat=x=>min(1,max(0,x));
@@ -116,7 +116,7 @@ window.Tokio048 = (() => {
     // empty water. The line of pedestrians then sits below the question.
     const unit=min(h/486,max(w/556,h/626));
     ox=w/2; F=(750-70*pull-111*climb)*unit;
-    D=11.8+43*pull+31*climb;
+    D=11.8+5.5*(1-pull)+43*pull+31*climb;
     X=20.7*clock+9*(1-cos(.38*clock))+6*smooth(2,5,clock);
     range=width/(2*F);
     Y=10.67+.15*sin(2.08*clock)+10.4*pull+55*smooth(130,640,alt);
@@ -527,7 +527,7 @@ window.Tokio048 = (() => {
   function close(alt){return 1-smooth(0,640,alt)}
   let cardObserver=null,cardTop=.45,currentScale=0;
   function framing(near,playing,dt){
-    if(!playing)return {zoom:1+1.37*near,centre:.275};
+    if(!playing)return {zoom:1+1.03*near,centre:.31};
     if(!cardObserver&&window.ResizeObserver){
       const card=document.querySelector('#game .question-card');
       if(card){
@@ -540,9 +540,9 @@ window.Tokio048 = (() => {
     }
     const top=(max(12,min(36,innerHeight*.04))+68)/innerHeight;
     const gap=max(.08,cardTop-top-.012);
-    const fit=max(1,min(2.37,gap/(25*min(W/H*.0032,.0057))));
+    const fit=max(1,min(2.03,gap/(25*min(W/H*.0032,.0057))));
     currentScale=currentScale?currentScale+(fit-currentScale)*min(1,dt*8):fit;
-    const centre=min(.34,max(.25,top+gap*.55));
+    const centre=min(.37,max(.25,top+gap*.57));
     return {zoom:1+(currentScale-1)*near,centre};
   }
   function preview(c,t,w,h,s,alt){
@@ -563,14 +563,13 @@ window.Tokio048 = (() => {
 
   const planeCanvas=document.createElement('canvas'),edgeCanvas=document.createElement('canvas');
   const pc=planeCanvas.getContext('2d'),ec=edgeCanvas.getContext('2d');
-  function plane(c,x,y,t,near,pitch,roll,yaw,force,profile,pulse,zoom=1+1.37*near){
+  function plane(c,x,y,t,near,pitch,roll,yaw,force,profile,pulse,zoom=1+1.03*near){
     // Ease into the close-up. In the game, the visible horizon for banking
     // ends at the HUD above and at the question card below.
-    const playing=document.body.dataset.screen==='game';
-    const closeBank=playing?.039*Math.tanh(5*roll)-.05-.05*pulse:roll*.42-.085-.051*pulse;
-    const bank=roll*(1-near)+near*closeBank;
-    const nose=pitch+.029*near+.063*pulse*near;
-    const angle=yaw*(1-profile*.85)+near*(.36+.08*pulse);
+    const localProfile=1-(1-profile)*(1-.92*near);
+    const bank=roll*(1-.85*near);
+    const nose=pitch*(1-.78*near)+near*(.014+.09*pulse);
+    const angle=yaw*(1-.90*near)*(1-profile*.85);
     if(planeCanvas.width!==W||planeCanvas.height!==H){
       planeCanvas.width=edgeCanvas.width=W;planeCanvas.height=edgeCanvas.height=H;
       pc.imageSmoothingEnabled=ec.imageSmoothingEnabled=false;
@@ -579,7 +578,7 @@ window.Tokio048 = (() => {
     pc.clearRect(0,0,W,H);pc.save();
     try{
       ctx=pc;
-      glider(round(x),round(y),t,nose,bank,angle,force,profile,zoom,true);
+      glider(round(x),round(y),t,nose,bank,angle,force,localProfile,zoom,true);
     }finally{ctx=saved;pc.restore()}
     // One native pixel of outline for the white wings against bright windows.
     ec.clearRect(0,0,W,H);ec.drawImage(planeCanvas,0,0);
@@ -596,9 +595,9 @@ window.Tokio048 = (() => {
     if(auto)alt=640*(smooth(2.5,12.5,q)-smooth(14,18,q));
     const near=close(alt),rise=auto?sin(Math.PI*smooth(2.2,12.3,q)):0;
     preview(c,t,w,h,s,alt);
-    plane(c,w*(.49-.05*(1-near)),h*(.343+.11*near)-h*.026*rise,t,
+    plane(c,w*.5,h*(.343+.06*near)-h*.026*rise,t,
           near,.018*sin(1.87*q)+.17*rise,.082*sin(q*1.94)-.085*rise,
           .04*sin(q*1.95),.21+.5*rise,0,rise);
   }
-  return {version,update,scene,render,preview,close,framing,ready,sky,plane,showFlight};
+  return {version,revision,update,scene,render,preview,close,framing,ready,sky,plane,showFlight};
 })();
