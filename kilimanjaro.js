@@ -1,4 +1,4 @@
-/* Windillion · Kilimandscharo 0.4.13.1
+/* Windillion · Kilimandscharo 0.4.14
  * All artwork is rasterised locally from paths, palettes and deterministic noise.
  * Distances are in landscape units. The near track travels past a stationary
  * observer in the air, so movement is independent of the frame rate and zoom.
@@ -397,8 +397,13 @@ window.Kilimanjaro = (() => {
  const density={herds:.75,water:.75,jeeps:.25};
  const distance=t=>groundSpeed*t;
  function project(base,k,offset=0){
+  // The pasture is a single terrain plane. k controls sprite size and
+  // spacing, not the movement of the earth beneath the herds.
   const scale=unit*k*focal;
-  return {s:scale,base:round(horizon+(base+offset)*hh/360*(1+sm(100,680,alt)*.38)),x:world=>ww*.5+(world-distance(clock))*scale}
+  const meadow=base>=9&&base<=72;
+  const shift=meadow?round(distance(clock)*unit*.58*focal):base<=120?round(distance(clock)*scale):distance(clock)*scale;
+  const camera=shift/scale;
+  return {s:scale,camera,base:round(horizon+(base+offset)*hh/360*(1+sm(100,680,alt)*.38)),x:world=>ww*.5+world*scale-shift}
  }
  function draw(img,x,y,width,height,flip=false){
   const x0=round(x),x1=round(x+width),y0=round(y),y1=round(y+height);
@@ -479,7 +484,7 @@ window.Kilimanjaro = (() => {
   finish(out,true)
  }
  function stream(row,interval,offset,extra,fn,velocity=0){
-  const center=distance(clock)-clock*velocity-offset,span=ww*.5/row.s+extra;
+  const center=row.camera-clock*velocity-offset,span=ww*.5/row.s+extra;
   for(let i=ceil((center-span)/interval);i<=floor((center+span)/interval);i++){
    const world=i*interval+offset+clock*velocity;fn(world,row.x(world),i)
   }
@@ -530,7 +535,7 @@ window.Kilimanjaro = (() => {
   })
  }
  function jeepTraffic(row){
-  const travel=distance(clock);
+  const travel=round(distance(clock)*row.s)/row.s;
   for(let lane=0;lane<2;lane++){
    const dir=lane?1:-1,velocity=lane?27:-23,offset=lane?3570:1030;
    const span=.5*ww/row.s+175,step=1440/density.jeeps;
@@ -604,6 +609,12 @@ window.Kilimanjaro = (() => {
   strip(ridgeTile(2),-distance(clock)*.019*unit,horizon-48*unit,unit);
   const far=project(9,.12),stretch=hh/360;
   strip(field(0),far.x(-800),far.base-6*stretch,far.s*4.4,stretch*1.4);
+  const road=project(98,.93),sc=road.s;
+  if(road.base-100*sc<hh){
+   // Keep the faster sandy track below the last row of feet.
+   c.save();c.beginPath();c.rect(0,road.base-18*sc,ww,hh);c.clip();
+   strip(field(1),road.x(-800),road.base-48*sc,sc,sc);c.restore()
+  }
   treeLine(15,.12,194,-350,96,127,6);
   treeLine(27,.22,346,97,104,38,6);
   water();
@@ -611,12 +622,7 @@ window.Kilimanjaro = (() => {
   treeLine(45,.41,541,-355,114,429,8);
   herd(53,.58,841,368,778,[1,3,0,2]);
   herd(72,.73,950,-405,434,[0,2,3,1]);
-  const road=project(98,.93),sc=road.s;
-  if(road.base-100*sc<hh){
-   // Anchor the trail and tyres to the same repeating ground coordinate.
-   strip(field(1),road.x(-800),road.base-48*sc,sc,sc);
-   jeepTraffic(road)
-  }
+  if(road.base-100*sc<hh)jeepTraffic(road);
   const verge=project(119,1.13);
   strip(grassBand(1),verge.x(-90),verge.base-49*verge.s,verge.s,verge.s);
   treeLine(120,1.13,637,-173,134,2802,10);
@@ -649,7 +655,7 @@ window.Kilimanjaro = (() => {
   sky(out,w,h,s,z);backdrop(out,w,h,z,t,s);scene(out,w,h,z,t,s,false,windSpeed);
   plane(out,w*.474,h*(.265+.075*f-.05*rise),t,f,.021*sin(1.36*t)+.11*rise,.029*sin(2.21*t),.02*cos(t),.13+.5*rise,rise*(1-.83*f),rise,1+.66*f)
  }
- return {revision:'0.4.13.1',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
+ return {revision:'0.4.14',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
   get time(){return tick},get airborne(){return flocks.size},
   jeep,acacia,bird,walker}
 })();
