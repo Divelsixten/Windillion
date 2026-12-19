@@ -6,26 +6,16 @@ function result(p,valid=false,score=0,answer='',corrected_answer=null,comment='Z
 
 const auditing047=new WeakSet();
 async function auditResult047(p,r){
- const id=game.id,answer=r.valid?r.answer:r.reason==='timeout'?r.review_attempts?.at(-1)?.answer:null;
- if(!answer||r.auditDone||auditing047.has(r))return;
+ const id=game.id;
+ if(r.reason==='api-error'||r.auditDone||auditing047.has(r))return;
  auditing047.add(r);
  try{
-  const v=await window.auditWindillion047(r.category,answer,game.language,r.auditId,k=>{r.auditId=k;touch()});
-  if(!hostMode||game.id!==id||![...players.values()].includes(p)||!p.results.includes(r)||r.auditDone||typeof v?.valid!=='boolean')return;
-  if(v.valid===r.valid){r.auditDone=true;touch();return}
-  let score=0;
-  if(v.valid){
-   const j=await window.auditScore047(r.auditId);if(!j?.valid)return;
-   score=j.score
-  }
-  if(!hostMode||game.id!==id||!p.results.includes(r)||r.auditDone)return;
-  const old=r.score,change=score-old;
-  r.valid=v.valid;r.score=score;r.auditDone=true;
-  if(v.valid)r.answer=answer;
-  r.altitude_delta=delta(score);
-  p.total=alt(p);
-  const notice={id:crypto.randomUUID(),name:p.name,delta:change,number:p.results.indexOf(r)+1,category:r.category,answer:r.corrected_answer||answer,reason:v.reason};
-  game.auditNotices=[...(game.auditNotices||[]),notice].slice(-40);touch()
+  const v=await window.windillionAuditRound049(r,game.language,touch);
+  if(!hostMode||game.id!==id||!p.results.includes(r)||r.auditDone||!v)return;
+  const change=v.score-r.score;
+  Object.assign(r,{valid:v.valid,score:v.score,answer:v.answer,corrected_answer:v.corrected_answer||null,assessment:v.assessment||r.assessment,auditDone:true});
+  r.altitude_delta=delta(r.score);p.total=alt(p);
+  if(change)game.auditNotices=[...(game.auditNotices||[]),{id:crypto.randomUUID(),name:p.name,delta:change,number:p.results.indexOf(r)+1,category:r.category,answer:r.corrected_answer||r.answer,reason:v.reason}].slice(-40);touch();
  }catch{}finally{auditing047.delete(r)}
 }
 async function verify197(p,a){
