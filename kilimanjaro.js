@@ -1,4 +1,4 @@
-/* Windillion · Kilimandscharo 0.4.12
+/* Windillion · Kilimandscharo 0.4.13.1
  * All artwork is rasterised locally from paths, palettes and deterministic noise.
  * Distances are in landscape units. The near track travels past a stationary
  * observer in the air, so movement is independent of the frame rate and zoom.
@@ -56,12 +56,12 @@ window.Kilimanjaro = (() => {
  // A lossless copy of the costliest layers saves the first flight a long
  // drawing pause. Missing or unfinished images use the same drawing code.
  const baked={kibo:[0,0],mawenzi:[1190,0],field0:[0,224],field1:[0,352],
-  ridge0:[0,480],ridge1:[0,600],ridge2:[0,720],grass0:[0,840],grass1:[0,918],grass2:[0,996]};
+  ridge0:[0,480],ridge1:[0,600],ridge2:[0,720],grass1:[0,918],grass2:[0,996]};
  let sheet=null;
  if(typeof Image!=='undefined'){
   const img=new Image();
   img.onload=()=>{if(img.naturalWidth===1600&&img.naturalHeight===1074)sheet=img};
-  img.src='kilimanjaro-pixel.png?v=0.4.12'
+  img.src='kilimanjaro-pixel.png?v=0.4.13.1'
  }
  function sprite(id,w,h,fn){
   let r=atlas.get(id);
@@ -207,6 +207,16 @@ window.Kilimanjaro = (() => {
     }
    }
    for(let i=0;i<5200;i++){const x=r()*w,y=7+r()*121;box(x,y,r()*12+1,1,p[floor(1+r()*7)])}
+   if(!near){
+    // Tufts share the ground texture and always sit behind the wildlife.
+    for(let i=0;i<440;i++){
+     const x=r()*w,y=13+r()*108;
+     for(let j=-2;j<=2;j++){
+      const length=1+r()*2.6;
+      line(j<0?p[2]:p[5],x+j*.6,y,x+j*1.5,y-length);
+     }
+    }
+   }
    if(near){
     const sand=palette('ad673d c88048 dd985c e9a967 f2b575 f6c689 f8d49f');
     for(let x=0;x<w;x++){
@@ -382,10 +392,13 @@ window.Kilimanjaro = (() => {
  const close=alt=>1-sm(20,640,alt);
  const surface=cv(1,1),layer=surface.getContext('2d');
  let c,ww,hh,alt,clock,state,unit,horizon,focal,altFade,near,wind;
- const groundSpeed=109;
+ // All distances use the same camera displacement. Density is per unit of ground.
+ const groundSpeed=109*2.5;
+ const density={herds:.75,water:.75,jeeps:.25};
+ const distance=t=>groundSpeed*t;
  function project(base,k,offset=0){
   const scale=unit*k*focal;
-  return {s:scale,base:round(horizon+(base+offset)*hh/360*(1+sm(100,680,alt)*.38)),x:world=>ww*.5+(world-groundSpeed*clock)*scale}
+  return {s:scale,base:round(horizon+(base+offset)*hh/360*(1+sm(100,680,alt)*.38)),x:world=>ww*.5+(world-distance(clock))*scale}
  }
  function draw(img,x,y,width,height,flip=false){
   const x0=round(x),x1=round(x+width),y0=round(y),y1=round(y+height);
@@ -438,7 +451,7 @@ window.Kilimanjaro = (() => {
   if(z>=2130)return;
   begin(w,h,z,t,s,0);
   const m=massif(),height=h*(.46-.071*sm(0,1550,z)),k=height/202;
-  const cx=w*(.64-.085*sm(0,750,z))-.053*t*unit;
+  const cx=w*(.64-.085*sm(0,750,z))-.00019*distance(t)*unit;
   // The smaller, jagged flank lies behind the main massif.
   const side=sprite('mawenzi',410,104,({pt,w,h})=>{
    const ridge=[0,92,42,79,87,61,119,45,144,25,151,29,158,21,171,19,177,10,181,13,187,3,190,8,194,5,203,18,211,20,221,36,238,40,265,58,308,67,410,95];
@@ -461,12 +474,12 @@ window.Kilimanjaro = (() => {
   bank(3,cx+127*k+drift,horizon-k*139,208*k,.69);
   for(let i=0;i<2;i++){
    const sc=unit*(.89-i*.1);
-   strip(ridgeTile(i),-t*(1+1.4*i)*sc,horizon-(80-i*24)*sc,sc)
+   strip(ridgeTile(i),-distance(t)*(.0037+.0051*i)*sc,horizon-(80-i*24)*sc,sc)
   }
   finish(out,true)
  }
  function stream(row,interval,offset,extra,fn,velocity=0){
-  const center=clock*(groundSpeed-velocity)-offset,span=ww*.5/row.s+extra;
+  const center=distance(clock)-clock*velocity-offset,span=ww*.5/row.s+extra;
   for(let i=ceil((center-span)/interval);i<=floor((center+span)/interval);i++){
    const world=i*interval+offset+clock*velocity;fn(world,row.x(world),i)
   }
@@ -474,9 +487,10 @@ window.Kilimanjaro = (() => {
  function treeLine(y,k,spacing,off,size,seed,n){
   const r=project(y,k);
   if(r.base-r.s*size*1.4>hh)return;
-  stream(r,spacing,off,2*size+spacing*.27,(wx,x,i)=>{
+  stream(r,spacing,off,2*size+spacing*.29,(wx,x,i)=>{
+   if(mod(i+seed,7)===2||mod(i+seed,7)===3)return;
    const j=seed+i*14,hp=size*(.7+.58*hash(j+2))*r.s,b=round(r.base+r.s*(hash(j-10)*9-4));
-   x=round(x+r.s*(hash(j+9)-.5)*spacing*.38);
+   x=round(x+r.s*(hash(j+9)-.5)*spacing*.53);
    if(x+hp<0||x-hp>ww)return;
    shadow(x+hp*.18,b,hp*.56,hp*.044,.24);
    const tex=acacia(floor(hash(j)*n));
@@ -486,7 +500,7 @@ window.Kilimanjaro = (() => {
  function herd(y,k,spacing,off,seed,order){
   const row=project(y,k),dir=seed%3===0?-1:1;
   if(row.base-95*row.s>hh)return;
-  stream(row,spacing,off,335,(wx,x,i)=>{
+  stream(row,spacing/density.herds,off,335,(wx,x,i)=>{
    const kind=order[mod(i,order.length)];
    const num=(kind===0?2:kind===1?2:3)+floor(hash(i*13+seed)*3),group=kind===1?41:kind===0?58:47;
    for(let j=0;j<num;j++){
@@ -502,7 +516,7 @@ window.Kilimanjaro = (() => {
  }
  function water(){
   const row=project(34,.29);
-  stream(row,1730,-468,485,(wx,x,i)=>{
+  stream(row,1730/density.water,-468,730,(wx,x,i)=>{
    if(mod(i,4)===2)return;
    x+=row.s*(hash(i+401)-.5)*350;
    const k=row.s*(1.6+hash(i+43)*.75),y=row.base+round((hash(i+38)-.5)*23*row.s);
@@ -516,11 +530,11 @@ window.Kilimanjaro = (() => {
   })
  }
  function jeepTraffic(row){
-  const travel=groundSpeed*clock;
+  const travel=distance(clock);
   for(let lane=0;lane<2;lane++){
-   const dir=lane?1:-1,velocity=lane?27:-23,offset=lane?1105:503;
-   const span=.5*ww/row.s+175,step=1440;
-   const shift=offset+(velocity-groundSpeed)*clock;
+   const dir=lane?1:-1,velocity=lane?27:-23,offset=lane?3570:1030;
+   const span=.5*ww/row.s+175,step=1440/density.jeeps;
+   const shift=offset+velocity*clock-travel;
    for(let i=ceil((-span-shift)/step);i<=floor((span-shift)/step);i++){
     const xx=i*step+shift,x=round(ww*.5+xx*row.s),s=row.s*(lane?1.05:.95);
     const baseline=row.base+round((track(mod(xx+travel+800,1600))+(lane?4:-3))*row.s);
@@ -554,20 +568,20 @@ window.Kilimanjaro = (() => {
   prevTime=clock;
   for(const [i,b] of flocks)if(clock-b.at>5.9)flocks.delete(i);
   const canFly=!still&&state.kind!=='storm'&&state.kind!=='rain'&&state.night<.53;
-  stream(row,1220,242,760,(wx,x,i)=>{
-   const key=i*1241+87,delta=wx-groundSpeed*clock;
-   if(x>ww+row.s*155||x<-row.s*600)return;
+  stream(row,5050,410,850,(wx,x,i)=>{
+   const key=i*1241+87,delta=wx-distance(clock);
+   if(x>ww+row.s*155||x<-row.s*830)return;
    const n=16+floor(9*hash(key));
    const reach=min(188,ww*.29/row.s)+hash(key+32)*23;
    const lift=min(2.38,hh/(360*unit));
-   if(!flocks.has(i)&&canFly&&alt<=72&&delta<=reach&&wx-groundSpeed*previous>reach){
+   if(!flocks.has(i)&&canFly&&alt<=72&&delta<=reach&&wx-distance(previous)>reach){
     flocks.set(i,{at:clock-(reach-delta)/groundSpeed})
    }
    const event=flocks.get(i);
    if(!event&&(!canFly||row.base-20*row.s>hh))return;
    for(let j=0;j<n;j++){
     const id=key+j*29,f=hash(id+72),h0=clock-(event?event.at:clock)-.47*hash(id+2)-j*.01;
-    const dt=max(0,h0),v=hash(id+5),bank=hash(id+8),speed=43+v*36;
+    const dt=max(0,h0),v=hash(id+5),bank=hash(id+8),speed=67+v*42;
     const phase=mod(floor((dt*(5.1+1.9*bank)+f)*8),8);
     const yaw=hash(key+444)>.14?1:-1;
     const arc=(1-Math.exp(-dt*1.52))*(113+93*bank)+dt*(17+f*15)+14*sin(dt*2.5+id)*min(1,dt);
@@ -587,26 +601,25 @@ window.Kilimanjaro = (() => {
   begin(w,h,z,t,s,windSpeed);
   if(horizon>hh+80*unit)return;
   c.fillStyle='#cdb067';c.fillRect(0,round(horizon),ww,max(0,hh-round(horizon)));
-  strip(ridgeTile(2),-clock*5*unit,horizon-48*unit,unit);
-  const far=project(9,.14),stretch=hh/360;
-  strip(field(0),far.x(-800),far.base-6*stretch,max(.35,far.s*4.4),stretch*1.4);
+  strip(ridgeTile(2),-distance(clock)*.019*unit,horizon-48*unit,unit);
+  const far=project(9,.12),stretch=hh/360;
+  strip(field(0),far.x(-800),far.base-6*stretch,far.s*4.4,stretch*1.4);
   treeLine(15,.12,194,-350,96,127,6);
   treeLine(27,.22,346,97,104,38,6);
   water();
   herd(28,.31,1630,535,326,[3,2,0,3,1]);
   treeLine(45,.41,541,-355,114,429,8);
-  herd(53,.58,841,246,778,[1,3,0,2]);
-  herd(72,.73,950,-245,434,[0,2,3,1]);
-  strip(grassBand(0),-clock*groundSpeed*.52*unit*focal,horizon+42*stretch,unit*focal*.85,unit*focal*.76);
+  herd(53,.58,841,368,778,[1,3,0,2]);
+  herd(72,.73,950,-405,434,[0,2,3,1]);
   const road=project(98,.93),sc=road.s;
   if(road.base-100*sc<hh){
    // Anchor the trail and tyres to the same repeating ground coordinate.
    strip(field(1),road.x(-800),road.base-48*sc,sc,sc);
    jeepTraffic(road)
   }
-  const verge=project(119,1.06);
+  const verge=project(119,1.13);
   strip(grassBand(1),verge.x(-90),verge.base-49*verge.s,verge.s,verge.s);
-  treeLine(120,1.13,637,-10,134,2802,10);
+  treeLine(120,1.13,637,-173,134,2802,10);
   const birdsRow=project(132-15*sm(1,2.2,hh/(360*unit)),1.12);
   birds(birdsRow,still);
   const front=project(163,1.53);
@@ -636,7 +649,7 @@ window.Kilimanjaro = (() => {
   sky(out,w,h,s,z);backdrop(out,w,h,z,t,s);scene(out,w,h,z,t,s,false,windSpeed);
   plane(out,w*.474,h*(.265+.075*f-.05*rise),t,f,.021*sin(1.36*t)+.11*rise,.029*sin(2.21*t),.02*cos(t),.13+.5*rise,rise*(1-.83*f),rise,1+.66*f)
  }
- return {revision:'0.4.12',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
+ return {revision:'0.4.13.1',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
   get time(){return tick},get airborne(){return flocks.size},
   jeep,acacia,bird,walker}
 })();
