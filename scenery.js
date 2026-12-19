@@ -1,4 +1,4 @@
-const sceneryBuild2067="0.4.10";
+const sceneryBuild2067="0.4.12";
 const rarityColors=['#657080','#C5D2DE','#50F5B0','#57B9FF','#FF4055','#A58AFF','#FFD45C'];
 function rarityHUD(value){
  const el=document.getElementById('total');
@@ -143,6 +143,11 @@ function outback047(ground,travel,t){
 }
 
 function v16Biome(b,ground,travel,t){const id=b.id,p=ART[id]||ART.enf,kind=biomeStyle().plants,unit=Math.max(.65,H/340);
+ if(id==='sav'&&window.Kilimanjaro){
+  const k=window.Kilimanjaro;
+  k.scene(ctx,W,H,depth,k.time,v16Scene,reduce,weather206?.wind||0);
+  return;
+ }
  if(id==='osh'){outback047(ground,travel,t);return;}
  if(id==='snow'){antarctic69(ground,travel,t);return;}if(id==='mix'){MixedForest.draw(ground,travel,t);return;}if(id==='ebf'){RF.draw(ground,travel,t);return;}if(id==='dbf'){AutumnForest.draw(ground,travel,t);return;}if(id==='barren'){v16Canyon(ground,travel,t);return;}if(id==='water'){v16Islands(ground,travel,t,p);return;}if(id==='urban'){urban10(ground,travel,t,p);return;}if(id==='crop'||id==='mosaic'){farmland13(ground,travel,t,p,id==='mosaic');return;}
  const cfg=V16land[id]||V16land.mix,n=cfg.y.length,forest=['enf','ebf','dnf','dbf','mix'].includes(id),sav=['sav','wsav'].includes(id);
@@ -196,8 +201,10 @@ function v16Clouds(s,shift,t,ground,frontPass=false){
 function v164CloudFront(){if(!v164Volumes.length)return;ctx.save();ctx.beginPath();ctx.rect(0,0,W,v18611CloudClip);ctx.clip();for(const b of v164Volumes)v164Paint(b,true);ctx.restore();}
 function v164Density(x,y){let overlap=0;for(const b of v164Volumes){const u=(x-b.x)/b.w;if(u<0||u>1)continue;const span=v164Span(b,u);if(!span)continue;const [lo,hi]=span,v=(y-b.y)/b.h;if(v<lo||v>hi)continue;overlap=Math.max(overlap,b.a*ease(Math.min(v-lo,hi-v)/.09));}return overlap;}
 function v176Crescent(x,y,r){const radius=Math.max(3,Math.round(r)),offset=radius*.48,inner=radius*.94;for(let j=-radius;j<=radius;j++){let outer=Math.sqrt(Math.max(0,radius*radius-j*j)),left=-outer,right=outer,dy=j+radius*.13;if(Math.abs(dy)<inner){const q=Math.sqrt(inner*inner-dy*dy),a=offset-q,b=offset+q;if(a>left)rect(x+left,y+j,Math.min(right,a)-left,1,'#e6e9da');if(b<right)rect(x+Math.max(left,b),y+j,right-Math.max(left,b),1,'#e6e9da');}else if(right>left)rect(x+left,y+j,right-left,1,'#e6e9da');}}
-function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v16Light=null;v18611Sky(s,t);if(activeBiome.id==='urban'&&depth<1650)window.Tokio048?.sky(ctx,W,H,s,depth);const e=V16env.state(),solar=clamp((e.minute-e.rise)/Math.max(1,e.set-e.rise)),sunY=H*(.48-.92*Math.sin(solar*Math.PI)),sunX=W*(.43+.14*solar),sunWarm=Math.pow(1-Math.sin(solar*Math.PI),1.5),sunColor=rgb(mix([255,250,224],[255,139,43],sunWarm));if(e.minute>=e.rise-8&&e.minute<=e.set+8&&s.day>.04&&s.cover<.82&&sunY+H*.04>0){ctx.save();ctx.globalAlpha=(1-s.cover)*ease((e.minute-e.rise+8)/12)*ease((e.set+8-e.minute)/12);pixelOval(sunX,sunY,H*.035,H*.035,sunColor);ctx.restore();}const star=Math.max(s.night*(1-s.cover),ease((depth-14500)/11500));for(let i=0;i<115&&star>.01;i++){ctx.globalAlpha=star*(.22+rand(i+9)*.65);rect(rand(i+300)*W,rand(i+210)*H*.75,i%17===0?2:1,1,'#dceaff');}ctx.globalAlpha=1;if(s.night>.6&&s.cover<.7){ctx.save();ctx.globalAlpha=s.night*(1-s.cover);v176Crescent(W*.78,H*.15,H*.027);ctx.restore();}
- const ground=H*.59+depth/1500*H*.68+(activeBiome.id==='ebf'?H*.10:activeBiome.id==='dbf'?H*.015:shift);v16Clouds(s,shift,t,ground);Objects03.draw(ctx,W,H,depth,dt,s,weather206,!reduce&&document.body.dataset.screen==='game');if(activeBiome.id==='urban'?depth<2050:ground-H*(activeBiome.id==='ebf'?.85:.45)<H){v16GroundLight(s);v16Biome(activeBiome,ground,flightDistance,t);v16Light=null;}if(s.kind==='fog')v18611Fog(s,ground,t);
+function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v16Light=null;v18611Sky(s,t);if(activeBiome.id==='sav')window.Kilimanjaro?.sky(ctx,W,H,s,depth);if(activeBiome.id==='urban'&&depth<1650)window.Tokio048?.sky(ctx,W,H,s,depth);const e=V16env.state(),solar=clamp((e.minute-e.rise)/Math.max(1,e.set-e.rise)),sunY=H*(.48-.92*Math.sin(solar*Math.PI)),sunX=W*(.43+.14*solar),sunWarm=Math.pow(1-Math.sin(solar*Math.PI),1.5),sunColor=rgb(mix([255,250,224],[255,139,43],sunWarm));if(e.minute>=e.rise-8&&e.minute<=e.set+8&&s.day>.04&&s.cover<.82&&sunY+H*.04>0){ctx.save();ctx.globalAlpha=(1-s.cover)*ease((e.minute-e.rise+8)/12)*ease((e.set+8-e.minute)/12);pixelOval(sunX,sunY,H*.035,H*.035,sunColor);ctx.restore();}const star=Math.max(s.night*(1-s.cover),ease((depth-14500)/11500));for(let i=0;i<115&&star>.01;i++){ctx.globalAlpha=star*(.22+rand(i+9)*.65);rect(rand(i+300)*W,rand(i+210)*H*.75,i%17===0?2:1,1,'#dceaff');}ctx.globalAlpha=1;if(s.night>.6&&s.cover<.7){ctx.save();ctx.globalAlpha=s.night*(1-s.cover);v176Crescent(W*.78,H*.15,H*.027);ctx.restore();}
+ const ground=H*.59+depth/1500*H*.68+(activeBiome.id==='ebf'?H*.10:activeBiome.id==='dbf'?H*.015:shift);
+ if(activeBiome.id==='sav'&&window.Kilimanjaro){const k=window.Kilimanjaro;k.backdrop(ctx,W,H,depth,k.time,s);}
+ v16Clouds(s,shift,t,ground);Objects03.draw(ctx,W,H,depth,dt,s,weather206,!reduce&&document.body.dataset.screen==='game');if(activeBiome.id==='urban'?depth<2050:activeBiome.id==='sav'?depth<2130:ground-H*(activeBiome.id==='ebf'?.85:.45)<H){v16GroundLight(s);v16Biome(activeBiome,ground,flightDistance,t);v16Light=null;}if(s.kind==='fog')v18611Fog(s,ground,t);
  Objects03.upper(ctx,W,H,depth,t,s);
  V184Traffic.draw(ctx,W,H,depth,dt,s,!reduce&&document.body.dataset.screen==='game');
 
@@ -337,6 +344,20 @@ for(const i of RF.macawTypes)add('Tiere','macaw'+i,'Papagei · Variante '+(i+1),
 for(let i=0;i<RF.types.length;i++)add('Vegetation','rf'+i,'Regenwald · '+RF.types[i],(c,t)=>{c.translate(0,70);RF.tree(i,0,0,125,90,7,t,4);});for(const i of AutumnForest.types)add('Vegetation','aut'+i,'Herbstwald · '+(i+1),(c,t)=>AutumnForest.tree(i,0,65,125,90,7,t,4));for(const id of ['pine','larch','mixed','broad','autumn','jungle'])add('Vegetation',id,id,(c,t)=>tree10(0,65,125,id,t,3,'#527b50',3));add('Vegetation','acacia','Akazie',(c,t)=>acacia10(0,65,110,t,3,'#587b43'));
 add('Gebäude / Verkehr','barn','Scheune',(c,t)=>barn9(-35,35,2));add('Gebäude / Verkehr','windmill','Windmühle',(c,t)=>windmill9(0,50,2,t));add('Gebäude / Verkehr','tokio','Tokio · Sumida',(c,t)=>Tokio048.showFlight(c,t,W,H,v16Scene,options.height,false),'Höhe in Metern · Seitenflug',0);
 add('Gebäude / Verkehr','tokio-flight','Tokio · Aufstieg',(c,t)=>Tokio048.showFlight(c,t,W,H,v16Scene,0,true),'Tiefflug und Aufstieg · 1×',0);
+if(window.Kilimanjaro){
+ const k=window.Kilimanjaro;
+ add('Landschaften','kilimanjaro','Kilimandscharo · Tiefflug',(c,t)=>k.showFlight(c,t,W,H,v16Scene,options.height,false,options.wind),'Höhe in Metern · Seitenflug',0);
+ add('Landschaften','kilimanjaro-flight','Kilimandscharo · Aufstieg',(c,t)=>k.showFlight(c,t,W,H,v16Scene,0,true,options.wind),'Tiefflug und Aufstieg bis 1’000 m · 1×',0);
+ const detail=(cat,id,name,frame,scale=1)=>add(cat,'kili-'+id,name+' · Kilimandscharo',(c,t)=>{
+  c.imageSmoothingEnabled=false;
+  const img=frame(t);c.drawImage(img,-img.width/2,-Math.floor(img.height/2))
+ },'Originalgrafik',scale);
+ ['Elefant','Giraffe','Zebra','Gnu'].forEach((name,i)=>detail('Tiere',['elephant','giraffe','zebra','gnu'][i],name,t=>k.walker(i,Math.floor(t*10)%12)));
+ detail('Tiere','bird','Vogel im Flug',t=>k.bird(Math.floor(t*44)%8,0),2);
+ detail('Tiere','bird-rest','Vogel im Gras',()=>k.bird(8,1),2);
+ detail('Vegetation','acacia','Schirmakazie',()=>k.acacia(3),.75);
+ detail('Gebäude / Verkehr','jeep','Safari-Jeep',t=>k.jeep(Math.floor(t*19)%4,0));
+}
 for(const id of ['rain','snow','screenrain','screensnow'])add('Wettereffekte',id,id,(c,t)=>{weather206={wind:options.wind,direction:270,humidity:options.humid,rain:id.includes('rain')?1:0,snow:id.includes('snow')?1:0,screen:'full'};if(id.startsWith('screen'))screenWeather206(1/60);else v16Weather(t,1/60);},'Originaleffekt',0);
 
 for(const i of MixedForest.treeTypes)add('Vegetation','mixed-tree-'+i,'Mischwald · Variante '+(i+1),(c,t)=>MixedForest.tree(0,65,125,i,7,t,3));
