@@ -34,6 +34,8 @@ const prodInit205=new WeakMap();
 async function ensureProd205(db){if(!prodInit205.has(db))prodInit205.set(db,initProd205(db).catch(e=>{prodInit205.delete(db);throw e}));await prodInit205.get(db)}
 const GEMINI_PRICING0414={
  'gemini-helium':{input:1.50,output:7.50,cached:0.15},
+ 'gemini-decision-2':{input:0.10,output:0.00,cached:0.01},
+ 'gemini-decision-1':{input:0.10,output:0.00,cached:0.01},
  'gemini-3.5-flash-lite':{input:0.30,output:2.50,cached:0.03},
  'gemini-3-flash':{input:0.50,output:3.00,cached:0.05},
  'gemini-3-flash-preview':{input:0.50,output:3.00,cached:0.05},

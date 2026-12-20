@@ -339,14 +339,11 @@ function provValleyStrip(tier){
 }
 function provBedSprite(){
  const w=1024,h=128;
- return stamp('provBed0420',w,h,()=>{
-  box(0,0,w,h,'#4d6d24');
+ return stamp('provBed0421',w,h,()=>{
+  box(0,0,w,h,'#3a571e');
   for(let j=0;j<h;j+=2)for(let x=0;x<w;x+=3){
    const n=rand(x*19+j*2129);
-   const rowWave=sin(j*.38+sin(x*.025)*1.4);
-   box(x,j,3,2,n<.32?'#3b5a20':n<.68?'#5e7e25':'#7d982c');
-   if(rowWave>-.1&&n>.62)box(x,j,2,2,n>.82?'#ffdb1f':'#e5b31e');
-   if(rowWave>0&&n>.91)box(x+1,j+1,1,1,'#5a301c');
+   box(x,j,3,2,n<.22?'#2c4619':n<.54?'#3d5c20':n<.82?'#4f7024':n<.93?'#5d7e29':'#473a24');
   }
  });
 }
@@ -558,35 +555,54 @@ function sunShadow(s){
  g.globalAlpha=1
 }
 function meadow(s,sc){
- // Continuous sunflower rows anchored to the sunflower sea below; extra rows cover
- // all the way to the bottom edge as altitude rises so the field never cuts off.
- const wakeScale=1-sm(0,24,z);
- for(let j=13;j>=-6;j--){
-  const u=j/13; // 1 = back row merging into sunflower sea, 0..-0.46 = near foreground extending to bottom
-  const depthCurve=max(0,(1-u)*(1-min(1,u)*.28));
+ // Continuous sunflower rows anchored over dark leafy soil; rows extend smoothly
+ // past the bottom edge as altitude rises, and bend in a wide slow-recovering downwash wake.
+ const wakeScale=1-sm(0,52,z);
+ const planeX=W*(attitude?.x??.48);
+ const leadPx=max(48,125*sc),trailSpan=max(130,380*sc);
+ for(let j=13;j>=-20;j--){
+  const u=j/13; // 1 = back row merging into sunflower sea, <=0 = near foreground rows
+  const depthCurve=min(1.65,max(0,(1-u)*(1-min(1,u)*.28)));
   const yBase=hy+R((80+(1-u)*112)*sc);
   const maxH=(12+66*depthCurve)*sc;
-  if(yBase-maxH>H+4||yBase<hy+1||maxH<3.2)continue;
+  if(yBase-maxH>H+8)break;
+  if(yBase<hy+1||maxH<3.2)continue;
   const rowAlpha=sm(3.2,7.2,maxH);
   g.globalAlpha=rowAlpha;
   const step=(9+21*depthCurve)*sc;
   const speed=(6.2+13.5*depthCurve)*sc;
   const scroll=cam*speed;
   const useMini=maxH<11.5;
-  const i0=F((scroll-W*.5-44)/step)-1,i1=F((scroll+W*.5+44)/step)+1;
+  const rowWake=wakeScale*(.48+.52*sm(.95,.12,u));
+  const i0=F((scroll-W*.5-48)/step)-1,i1=F((scroll+W*.5+48)/step)+1;
   for(let i=i0;i<=i1;i++){
-   const n=i+519*(j+10),phase=rand(n+120);
+   const n=i+519*(j+24),phase=rand(n+120);
    const x=W*.5+(i+.72*rand(n))*step-scroll;
-   if(x<-44||x>W+44)continue;
+   if(x<-48||x>W+48)continue;
    const height=maxH*(.72+.34*phase);
    if(useMini){provMiniFlower(x,yBase,height,n);continue;}
-   const age=(W*.48-x)/max(24,180*sc);
    const gust=sin(i*.42+j*.74-t*3.1)+.5*sin(t*4+phase*6);
    const wave=(1+min(2,wind/11))*gust;
-   const wake=wakeScale>0&&age>0&&age<2.4?min(1,age*7)*Math.exp(-age*2.2)*sin(age*10+.19)*22*wakeScale:0;
-   const bend=R(max(-12,min(12,wave+1.8*phase+wake)));
-   const h=R(height*(1-.016*abs(wake))),w=R(h*.82);
-   draw(flower(n&3,bend),x-w*.5,yBase-h,w,h+1);
+   // Broad downwash wake: gently bows ahead of the wing, folds flowers down across a wide
+   // swath beneath the aircraft, then lets them rise back up slowly across a long wake.
+   let wakeBend=0,squash=0,dip=0;
+   if(rowWake>.01){
+    const dx=planeX-x;
+    if(dx>-leadPx){
+     const trail=(dx+leadPx)/trailSpan;
+     const frontBow=dx<0?(1-sm(0,leadPx,-dx))*3.4:0;
+     const press=sm(0,.28,trail);
+     const recovery=Math.exp(-max(0,trail-.32)*.56);
+     const rebound=1-.14*sin(max(0,trail-.36)*2.6);
+     const downwash=press*recovery*rowWake;
+     wakeBend=(frontBow*rowWake)-12.4*downwash*rebound;
+     squash=.34*downwash;
+     dip=R(height*.12*downwash);
+    }
+   }
+   const bend=R(max(-12,min(12,wave+1.8*phase+wakeBend)));
+   const h=R(height*(1-squash)),w=R(height*.82*(1-squash*.22));
+   draw(flower(n&3,bend),x-w*.5,yBase-h+dip,w,h+1);
   }
  }
  g.globalAlpha=1;
