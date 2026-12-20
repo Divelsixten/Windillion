@@ -1,4 +1,4 @@
-/* Windillion 0.4.24 · Malediven · Lagune und Spiegelung */
+/* Windillion 0.4.26 · Malediven · Lagune und Spiegelung */
 window.Maldives=(()=>{
 'use strict';
 const {sin,cos,min,max,round:R,floor:F,ceil:C,abs,sqrt,pow,PI}=Math;
@@ -473,28 +473,6 @@ function drawOceanBase(hyI,sc,s,cam){
  g.globalAlpha=1;
 }
 
-function drawAerialAtolls(hyI,sc,cam,night){
- const alpha=sm(150,480,z);
- if(alpha<=.02)return;
- const step=220,camFar=cam*.42,aScale=sc;
- const span=(W*.5+120)/aScale;
- const i0=F((camFar-span)/step)-1,i1=F((camFar+span)/step)+1;
- for(let wi=i0;wi<=i1;wi++){
-  const ax=W*.5+((wi+hash(wi*31+7)*.55)*step-camFar)*aScale;
-  const ay=hyI+(24+hash(wi*17+3)*68)*sc+sm(150,950,z)*hash(wi*41)*42;
-  if(ay>H+20)continue;
-  const rx=R((24+hash(wi*13+9)*26)*(.62+.38*sc));
-  const ry=max(3,R(rx*(.20+sm(160,1150,z)*.18)));
-  g.globalAlpha=alpha*(.76-night*.35);
-  foval(ax,ay,rx+5,ry+2,'#1e9ec2');
-  foval(ax,ay,rx,ry,'#52e0dc');
-  foval(ax,ay,max(2,R(rx*.68)),max(1,R(ry*.62)),'#187ca8');
-  foval(ax-rx*.3,ay-ry*.15,max(2,R(rx*.24)),max(1,R(ry*.26)),'#f5edd6');
-  foval(ax-rx*.3,ay-ry*.18,max(1,R(rx*.15)),max(1,R(ry*.15)),'#2e7a36');
- }
- g.globalAlpha=1;
-}
-
 // The 73-unit fuselage represents about 7.3 metres. Calculate the water
 // footprint in the same pixel space as the current aircraft, including zoom.
 const air=make(1,1),ac=air.getContext('2d');
@@ -515,7 +493,7 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
  if(seaY<h+40*k){
   const env=window.V16env?.state?.();
   const sun=env?sat((env.minute-env.rise)/max(1,env.set-env.rise)):0.5;
-  const sx=-.50-.75*sun;
+  const sx=1.92*cos(PI*sun);
   if(typeof window.paint195==='function'&&night<.98){
    shadeCtx.clearRect(0,0,350,154);
    shadeCtx.fillStyle='#042f47';
@@ -526,7 +504,7 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
     shadeCtx.closePath();shadeCtx.fill();
    };
    window.paint195(0,0,time,pitch*(1-.71*f)+(.017+.093*pulse)*f,roll*(1-.83*f),yaw*(1-.91*f)*(1-profile*.85),force,1-(1-profile)*(1-.72*f),false,1,false,{project,face});
-   out.globalAlpha=.22*(1-night)*(1-.82*cover)*(1-sm(0,16,z));
+   out.globalAlpha=.087*(1-night)*pow(1-sat(cover),2)*(.54+.46*sin(PI*sun))*(1-sm(0,12,z));
    const size=k/3;
    out.drawImage(shadeBuf,R(x+sx*(seaY-y)-175*size),R(seaY-77*size),R(350*size),R(154*size));
   }
@@ -534,15 +512,17 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
   // with greater scatter towards the lower edge of the reflection.
   const squeeze=.61-.08*chop,centre=seaY+(seaY-y)*squeeze;
   const left=max(0,F(x-k*46)),right=min(w,C(x+k*42));
-  const opacity=(.68-.14*chop)*(1-night*.53)*(1-sm(0,9,z));
+  const opacity=(.57-.35*chop)*(1-night*.53)*(1-sm(0,9,z));
   for(let row=max(0,C(seaY),F(centre-14*k));row<min(h,centre+21*k);row++){
    const d=row-centre,u=d/max(k,1);
    const phase=t*3.7+u*1.31,drift=sin(phase)+.61*sin(2.6*u-t*5.3);
-   const sy=R(y-d/squeeze+k*(.19+.29*chop)*drift);
+   const sy=R(y-d/squeeze+k*(.18+.54*chop)*drift);
    if(sy<0||sy>=h)continue;
-   const dx=R(k*(.52+.59*chop)*drift*(1+abs(u)*.064));
-   const shimmer=.77+.23*cos(u*3.4-t*4);
-   out.globalAlpha=opacity*shimmer*(1-.58*sm(0,11,u));
+   const dx=R(k*(.56+1.16*chop)*drift*(1+abs(u)*.064));
+   const shimmer=.8+.2*cos(u*3.4-t*4);
+   const wave=.5+.5*sin(row*1.75+t*4+drift);
+   if(wave<.025+.12*chop)continue;
+   out.globalAlpha=opacity*shimmer*(.62+.38*wave)*(1-.58*sm(0,11,u));
    out.drawImage(air,left,sy,right-left,1,left+dx,row,right-left,1);
   }
   // A few broken glints and tiny spray particles trailing the wings.
@@ -576,8 +556,10 @@ function scene(out,w,h,alt,time,s={},weather={}){
  // 1. Continuous seamless ocean plane with perspective-true horizontal speed swells
  drawOceanBase(hyI,sc,s,cam);
 
- // 2. Far Horizon Atoll Islands (slow parallax cam*0.14 — drifts naturally past, NEVER frozen!)
- if(hyI<H+20){
+ // Keep the sea horizon independent of the three side-view island layers.
+ // A layer is culled only once its tallest sprite has cleared the bottom.
+ const farY=hyI+1+236*sm(34,150,z);
+ if(farY<H+20){
   const fStep=245,camFar=cam*.16,fScale=sc*.64;
   const fSpan=(W*.5+120)/fScale;
   const fi0=F((camFar-fSpan)/fStep)-1,fi1=F((camFar+fSpan)/fStep)+1;
@@ -587,28 +569,25 @@ function scene(out,w,h,alt,time,s={},weather={}){
    if(fx<-110||fx>W+110)continue;
    const sp=farHorizonIsland(abs(wi)%4);
    const sw=sp.width*fScale,sh=sp.height*fScale;
-   const wy=hyI+1;
+   const wy=farY;
    drawReflection(sp,fx-sw*.5,wy,sw,sh,.24,27);
    draw(sp,fx-sw*.5,wy-sh*(27/30),sw,sh);
   }
  }
 
- // 3. Aerial Coral Atoll Rings (only appear high up during climb 150m+)
- drawAerialAtolls(hyI,sc,cam,night);
-
  // 4. Distant Red-and-White Maldivian Seaplane cruising serenely near the horizon
- if(z<1150){
+ if(farY<H+30){
   const spSpan=W+520;
   const sx=mod(t*34+160-cam*.18,spSpan)-140;
-  const sy=hyI-11*sc+sin(t*.8)*2.2;
+  const sy=farY-12*sc+sin(t*.8)*2.2;
   if(sx>-50&&sx<W+50&&sy>6&&sy<H-20){
    const sp=seaplaneSprite(),k=.58*sc;
    draw(sp,sx,sy,sp.width*k,sp.height*k);
   }
  }
 
- const midFarY=hyI+7*sc;
- if(midFarY<H+40&&sc>.20){
+ const midFarY=hyI+7+249*sm(20,110,z);
+ if(midFarY<H+40){
   const step=360,camMF=cam*.46,sMF=sc*.42;
   const span=(W*.5+160)/sMF;
   const i0=F((camMF-span)/step)-1,i1=F((camMF+span)/step)+1;
@@ -616,7 +595,7 @@ function scene(out,w,h,alt,time,s={},weather={}){
    if(hash(wi*47+13)<.30)continue;
    const x=W*.5+((wi+.2+hash(wi*31+5)*.5)*step-camMF)*sMF;
    if(x<-160||x>W+160)continue;
-   const wy=midFarY+(hash(wi*19+11)-.5)*5*sc;
+   const wy=midFarY+(hash(wi*19+11)-.5)*5;
    const isSand=hash(wi*23+7)>.62;
    const sp=isSand?sandbankSideSprite(abs(wi)%3):uninhabitedSideIsland(abs(wi)%3);
    const sw=sp.width*sMF,sh=sp.height*sMF;
@@ -626,15 +605,15 @@ function scene(out,w,h,alt,time,s={},weather={}){
   }
  }
 
- const midNearY=hyI+19*sc;
- if(midNearY<H+64&&sc>.18){
+ const midNearY=hyI+19+198*sm(3,35,z)+64*sm(29,60,z);
+ if(midNearY<H+64){
   const step=490,camMN=cam*.86,sMN=sc*.64;
   const span=(W*.5+240)/sMN;
   const i0=F((camMN-span)/step)-1,i1=F((camMN+span)/step)+1;
   for(let wi=i0;wi<=i1;wi++){
    const x=W*.5+((wi+.18+hash(wi*41+9)*.48)*step-camMN)*sMN;
    if(x<-240||x>W+240)continue;
-   const wy=midNearY+(hash(wi*29+3)-.5)*7*sc;
+   const wy=midNearY+(hash(wi*29+3)-.5)*7;
    const pick=hash(wi*17+5);
    let sp,anchorY;
    if(pick<.48){
@@ -673,27 +652,99 @@ function scene(out,w,h,alt,time,s={},weather={}){
  out.restore();
 }
 
+// Each bead retains its birth intensity as the aircraft climbs.
+const drops=Array.from({length:20},()=>({cycle:null,amount:0}));
+let lastDropTime=-1;
+function resetDrops(){
+ lastDropTime=-1;
+ for(const d of drops){d.cycle=null;d.amount=0}
+}
+function overlay(out,w,h,alt,time,s){
+ if(typeof reduce!=='undefined'&&reduce)return;
+ if(time<lastDropTime||time-lastDropTime>4)resetDrops();
+ lastDropTime=time;
+ const breeze=sat(wind/32),night=s.night||0;
+ const px=max(1,R(min(w,h)/205));
+ out.save();
+ for(let i=0;i<drops.length;i++){
+  const d=drops[i],age=time*(.32+.34*hash(i*31+6))+hash(i*57+4),cycle=F(age),q=age-cycle;
+  if(cycle!==d.cycle){
+   d.cycle=cycle;
+   d.amount=alt<15?(1-sm(3,15,alt))*(.58+.42*breeze):0;
+   d.seed=i*331+cycle*17;
+  }
+  const a=d.amount*sm(0,.07,q)*(1-sm(.52,1,q))*(1-night*.35);
+  if(a<.01)continue;
+  const edge=i%3,r=d.seed;
+  const size=hash(r+7),b=size>.76?4:size>.36?3:2;
+  const u=edge===0?.10+hash(r+3)*.8:edge===1?.03+hash(r+5)*.088:.89+hash(r+6)*.09;
+  const v=edge===0?.94+hash(r+12)*.04:.48+hash(r+22)*.42;
+  const x=R(u*w/px-2*q*(.4+breeze))*px;
+  const y=R(v*h/px+q*q*(edge===0?2:size*9))*px;
+  const rect=(dx,dy,bw,bh,col,alpha)=>{
+   out.fillStyle=col;out.globalAlpha=a*alpha;out.fillRect(x+dx*px,y+dy*px,bw*px,bh*px)
+  };
+  rect(0,1,b,b-1,'#07516d',.43);
+  rect(0,0,b,b-1,night?'#84c8df':'#b5f3ff',.47);
+  rect(0,0,1,1,'#ffffff',.97);
+  if(b>2)rect(1,b-1,b-2,1,'#d8ffff',.72);
+  if(b===4){rect(-2,-1,1,1,'#ccffff',.56);rect(1,-R(q*3),1,1,'#99eaff',.32)}
+ }
+ out.restore()
+}
 const close=a=>1-sm(12,790,a);
-let card;
+let card=null,signature='',baseCentre=.55,cardTop=27.5;
+function resetCard(){
+ if(!card)return;
+ card.removeAttribute('data-lagoon');
+ for(const key of ['--lagoon-y','--lagoon-font','--lagoon-width','--lagoon-height'])card.style.removeProperty(key);
+ card=null;signature='';
+}
 function update(on,isPlaying,dt,still){
- if(card&&(!on||!isPlaying||typeof depth!=='undefined'&&depth>=790)){card.style.removeProperty('top');card.style.removeProperty('max-height');card=null}
- if(on&&(!activeFlag||(isPlaying&&!playing)))clock=0;
+ if(card&&(!on||!isPlaying||typeof depth!=='undefined'&&depth>=790))resetCard();
+ if(on&&(!activeFlag||(isPlaying&&!playing))){clock=0;resetDrops()}
  else if(on&&!still)clock+=min(.05,max(0,dt));
  activeFlag=!!on;playing=!!isPlaying;
 }
+// Fit on content changes, including a late pixel-font load. Never hide overflow.
+function layoutCard(){
+ const panel=document.getElementById('game');
+ const w=panel.clientWidth||innerWidth,h=panel.clientHeight||innerHeight;
+ if(!w||!h||!card.getClientRects().length)return;
+ const sig=[w,h,card.textContent,document.fonts?.status].join('|');
+ if(sig===signature)return;
+ signature=sig;
+ const narrow=w<720,short=h<540;
+ const pad=narrow?112:short?126:190;
+ const widest=max(180,min(960,w-pad));
+ const top=short?min(.23*h,89):min(.16*h,narrow?115:105);
+ const room=max(84,F(h*.415-top));
+ const apply=(key,value)=>card.style.setProperty('--lagoon-'+key,value+'px');
+ card.setAttribute('data-lagoon','normal');
+ apply('height',room);
+ let size=short?20:narrow?21:min(32,max(23,R(w*.024)));
+ apply('font',size);apply('width',min(widest,620));
+ const full=()=>card.scrollHeight>card.clientHeight;
+ if(full())apply('width',widest);
+ if(full())card.setAttribute('data-lagoon','compact');
+ while(full()&&size>16)apply('font',--size);
+ if(full()){
+  card.setAttribute('data-lagoon','tight');
+  apply('height',max(room,F(h*.46-top)));
+  while(full()&&size>14)apply('font',--size);
+ }
+ const bottom=top+card.offsetHeight;
+ cardTop=100*(top+.5*card.offsetHeight)/h;
+ baseCentre=max(.55,min(.65,bottom/h+min(w/h*.0032,.0057)*1.83*13+.022));
+}
 function framing(f,isPlaying,dt){
  if(isPlaying&&!card)card=document.querySelector('#game .question-card');
- if(card){
-  const q=sm(0,1,f),compact=innerHeight<=550;
-  if(isPlaying&&q>0){
-   const top=compact?52:58;
-   card.style.top=(top+((compact?32:innerWidth<600?30:27.5)-top)*q)+'%';
-   card.style.maxHeight=((compact?40:48)-q*(compact?13:20.5))+'vh';
-  }else{card.style.removeProperty('top');card.style.removeProperty('max-height')}
+ if(card&&isPlaying){
+  layoutCard();
+  const normal=innerHeight<=550?52:58;
+  card.style.setProperty('--lagoon-y',(normal+(cardTop-normal)*sm(0,1,f)).toFixed(2)+'%');
  }
- 
- const zoom=1+.83*f;
- return {zoom,centre:.55};
+ return {zoom:1+.83*f,centre:isPlaying?baseCentre:.55};
 }
 function show(out,time,w,h,s,alt,auto,windSpeed){
  const q=mod(time,32),up=auto?sm(7,25,q):0;
@@ -703,14 +754,16 @@ function show(out,time,w,h,s,alt,auto,windSpeed){
  sky(out,w,h,s,alt);
  scene(out,w,h,alt,time,s,{wind:windSpeed});
  plane(out,w*.48,h*py,time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.83*f);
+ overlay(out,w,h,alt,time,s);
 
 }
 
 return {
- version:'0.4.24',
- revision:'0.4.24',
+ version:'0.4.26',
+ revision:'0.4.26',
 
  sky,
+ overlay,
  scene,
 
  show,
