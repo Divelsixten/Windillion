@@ -236,6 +236,8 @@ const WindClouds=(()=>{
    }
   }
   const pathFloor=max(130,base*.8), wisps=[];
+  const marine=sea?smooth((110-z)/80):0;
+  const visibility=marine*(.46+.54*wet);
   const items=[];
   for(const d of [155000,94000,59000,37000,23000,14300,8900,5500,3400,2100,1250,700,350]){
    for(let layer=0;layer<3;layer++){
@@ -248,7 +250,7 @@ const WindClouds=(()=>{
      const x=(i+.12+.74*N(2))*step-travel,D=d*(.91+.18*N(3));
      const radius=step*(.24+N(4)*.22+wet*.29),height=thin?120:180+260*N(5)+wet*170;
      const a=alt+(N(6)-.5)*(thin?1400:280);
-     const fade=(1-smooth((D-11500)/165000))*(thin?.48:.93);
+     const fade=(1-visibility*smooth((D-4200)/18500))*(1-smooth((D-11500)/165000))*(thin?.48:.93);
      if(sea&&!layer&&z<7000&&D>1000&&night<.8){
       const u=focus/D,y=mid+focus*(eye/D+D/12742000),rx=radius*u,ry=rx*eye/D*.48;
       if(ry>1&&y+ry<h+ry*2&&y-ry>horizon){
@@ -283,6 +285,16 @@ const WindClouds=(()=>{
   for(const c of items){
    g.globalAlpha=c.alpha;
    g.drawImage(sprite([...light,c.view],c.n),round(c.cx-c.rx),round(c.cy-c.ry),max(1,round(2*c.rx)),max(1,round(2*c.ry)))
+  }
+  // Atmospheric extinction at shallow viewing angles, behind the lagoon.
+  if(marine>0&&wet>0){
+   const edge=horizon-h*.025,top=horizon-h*.19;
+   const mist=g.createLinearGradient(0,top,0,edge);
+   const rgb=[127+warm*37,158,178-warm*32].map(v=>round(v*(1-.81*night)));
+   for(const [f,a] of [[0,0],[.34,.15],[.68,.8],[.9,1],[1,1]])
+    mist.addColorStop(f,'rgba('+rgb.join(',')+','+a+')');
+   g.fillStyle=mist;g.globalAlpha=marine*smooth(wet/.76);
+   g.fillRect(0,floor(top),w,Math.ceil(horizon)-floor(top)+1)
   }
   g.restore();
   if(!viewer)front=fog;
