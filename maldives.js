@@ -1,4 +1,4 @@
-/* Windillion 0.4.29 · Malediven · Lagune und Spiegelung */
+/* Windillion 0.4.30 · Malediven · Lagune und Spiegelung */
 window.Maldives=(()=>{
 'use strict';
 const {sin,cos,min,max,round:R,floor:F,ceil:C,abs,sqrt,pow,PI}=Math;
@@ -497,7 +497,7 @@ function ocean(cam){
  }
  g.globalAlpha=1
 }
-function scene(out,w,h,alt,time,s={},weather={}){
+function scene(out,w,h,alt,time,s={},weather={},viewer=false){
  viewWidth=w;viewHeight=h;light=s;z=max(0,alt);t=time;
  wind=Number.isFinite(weather.wind)?weather.wind:10;
  W=min(1100,max(1,R(360*w/h)));H=360;
@@ -508,6 +508,9 @@ function scene(out,w,h,alt,time,s={},weather={}){
  const clear=(1-cover*.85)*(1-night*.72);
  const high=sm(1800,6500,z);
  ocean(cam);
+ // Draw the distant sky behind the island silhouettes below cloud base.
+ const low=z<110;
+ if(low)WindClouds.draw(out,w,h,z,s,"water",time,wind,viewer);
  renderLand(cam,warm>.28||night>.24);
  if(z<350){
   const a=seaplaneSprite(),k=cam.focus/1080;
@@ -522,6 +525,7 @@ function scene(out,w,h,alt,time,s={},weather={}){
  g.restore();
  out.save();out.imageSmoothingEnabled=false;
  out.drawImage(buf,0,0,w,h);out.restore()
+ return low?0:WindClouds.draw(out,w,h,z,s,"water",time,wind,viewer)
 }
 // Each bead retains its birth intensity as the aircraft climbs.
 const drops=Array.from({length:20},()=>({cycle:null,amount:0}));
@@ -623,8 +627,7 @@ function show(out,time,w,h,s,alt,auto,windSpeed){
  const f=close(alt),pulse=sin(PI*up);
  const py=.25+.30*f-.05*pulse;
  sky(out,w,h,s,alt);
- scene(out,w,h,alt,time,s,{wind:windSpeed});
- const haze=WindClouds.draw(out,w,h,alt,s,"water",time,windSpeed,true);
+ const haze=scene(out,w,h,alt,time,s,{wind:windSpeed},true);
  plane(out,w*.48,h*py,time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.83*f);
  WindClouds.veil(out,w,h,haze);
  overlay(out,w,h,alt,time,s);
@@ -632,8 +635,8 @@ function show(out,time,w,h,s,alt,auto,windSpeed){
 }
 
 return {
- version:'0.4.29',
- revision:'0.4.29',
+ version:'0.4.30',
+ revision:'0.4.30',
 
  sky,
  overlay,

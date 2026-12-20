@@ -217,16 +217,25 @@ const WindClouds=(()=>{
   g.save();g.imageSmoothingEnabled=false;
   const high=smooth((z-4200)/15000);
   if(high){
-   const sky=g.createLinearGradient(0,0,0,horizon);
-   sky.addColorStop(0,'#030c25');sky.addColorStop(.7,'#103471');sky.addColorStop(.94,'#3288be');sky.addColorStop(1,'#b5deee');
-   g.globalAlpha=high*(1-night*.85);g.fillStyle=sky;
-   const dip=focus*sqrt(eye/3185500);
-   for(let x=0;x<w;x+=2){
-    const y=round(mid+dip*sqrt(1+((x-w/2)/focus)**2));
-    g.fillRect(x,0,2,y);
+   // One shared limb for the atmosphere and surface, grouped by pixel row.
+   const dip=horizon-mid;
+   const limb=x=>round(mid+dip*sqrt(1+((x-w/2)/focus)**2));
+   const tone=(r,b,c)=>'rgb('+[r,b,c].map(v=>round(v*(1-.82*night))).join(',')+')';
+   g.globalAlpha=high;
+   for(let x=0,end;x<w;x=end){
+    const y=limb(x);
+    for(end=x+1;end<w&&limb(end)===y;end++){}
+    const sky=g.createLinearGradient(0,y-horizon,0,y);
+    sky.addColorStop(0,tone(3,12,37));sky.addColorStop(.66,tone(16,52,113));
+    sky.addColorStop(.91,tone(50,136,190));sky.addColorStop(1,tone(162,207,225));
+    g.fillStyle=sky;g.fillRect(x,0,end-x,y);
+    const earth=g.createLinearGradient(0,y,0,h);
+    earth.addColorStop(0,tone(147,193,214));earth.addColorStop(.15,tone(123,174,202));
+    earth.addColorStop(1,sea?tone(59,116,158):tone(68,102,134));
+    g.fillStyle=earth;g.fillRect(x,y,end-x,h-y)
    }
-   if(!sea){const earth=g.createLinearGradient(0,horizon,0,h);earth.addColorStop(0,'#a3cddd');earth.addColorStop(1,'#325d88');g.fillStyle=earth;g.globalAlpha=high*.76*(1-night*.8);for(let x=0;x<w;x+=2)g.fillRect(x,round(mid+dip*sqrt(1+((x-w/2)/focus)**2)),2,h)}
   }
+  const pathFloor=max(130,base*.8), wisps=[];
   const items=[];
   for(const d of [155000,94000,59000,37000,23000,14300,8900,5500,3400,2100,1250,700,350]){
    for(let layer=0;layer<3;layer++){
@@ -251,10 +260,13 @@ const WindClouds=(()=>{
       const p=k*11+13,off=N(p)*2-1,side=N(p+1)*2-1;
       const X=x+off*radius*.78,Z=D+side*min(radius*.52,1400);
       const r=radius*(.19+.27*N(p+2)),b=height*(.36+.65*N(p+3))*(1-.45*abs(off));
-      const A=a-height*.38+b*.89;
+      const A=max(pathFloor+b,a-height*.38+b*.89);
+      if(Z>sqrt(12742000*eye)+sqrt(12742000*(A+b)))continue;
       if(!thin&&layer<2){
        const q=(X/r)**2+((z-A)/b)**2+(Z/(r*.94))**2;
-       fog=max(fog,smooth((1.22-q)/.85))
+       const density=smooth((1.22-q)/.85)*smooth((z-pathFloor)/95);
+       fog=max(fog,density);
+       if(density>.01)wisps.push({density,seed:seed+p,u:X/r,v:(z-A)/b})
       }
       if(Z<150)continue;
       const scale=focus/Z,cx=w/2+X*scale,cy=mid+scale*(eye-A+Z*Z/12742000);
@@ -273,9 +285,28 @@ const WindClouds=(()=>{
    g.drawImage(sprite([...light,c.view],c.n),round(c.cx-c.rx),round(c.cy-c.ry),max(1,round(2*c.rx)),max(1,round(2*c.ry)))
   }
   g.restore();
-  if(!viewer)front=fog;return fog
+  if(!viewer)front=fog;
+  crossing={wisps,light,travel,mid:mid/h};
+  return fog
  }
- function veil(g,w,h,a=front){if(a>0){g.save();g.globalAlpha=.54*a;g.fillStyle='#c6dae9';g.fillRect(0,0,w,h);g.restore()}}
+ let crossing=null;
+ function veil(g,w,h,a=front){
+  if(!crossing||a<=0)return;
+  const {wisps,light,travel,mid}=crossing;
+  g.save();g.imageSmoothingEnabled=false;
+  g.globalAlpha=.31*a;g.fillStyle=light[0]<4?'#546980':'#c6dae9';g.fillRect(0,0,w,h);
+  for(const part of wisps.slice(0,4)){
+   for(let j=0;j<5;j++){
+    const n=part.seed+j*97,phase=noise(n)-travel/(135+noise(n+1)*140);
+    const x=phase-floor(phase),width=.26+.53*noise(n+2);
+    const y=mid+part.v*.28+(noise(n+3)-.5)*.51;
+    const height=.07+.26*noise(n+4);
+    g.globalAlpha=part.density*.39*smooth(min(x,1-x)*6);
+    g.drawImage(sprite([...light,0],j),round((x*1.8-.4-width*.5)*w),round((y-height*.5)*h),round(width*w),round(height*h))
+   }
+  }
+  g.restore()
+ }
  return {draw,tick,veil,density:()=>front}
 })();
 function v164CloudFront(){WindClouds.veil(ctx,W,H)}
@@ -284,8 +315,10 @@ function v176Crescent(x,y,r){const radius=Math.max(3,Math.round(r)),offset=radiu
 function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v16Light=null;v18611Sky(s,t);const valley=['crop','mosaic'].includes(activeBiome.id)&&window.Valleys,maldives=activeBiome.id==='water'&&window.Maldives;if(activeBiome.id==='barren'||valley)window.GrandCanyon?.sky(ctx,W,H,s,depth);if(maldives)maldives.sky(ctx,W,H,s,depth);if(activeBiome.id==='sav')window.Kilimanjaro?.sky(ctx,W,H,s,depth);if(activeBiome.id==='urban'&&depth<1650)window.Tokio048?.sky(ctx,W,H,s,depth);const e=V16env.state(),solar=clamp((e.minute-e.rise)/Math.max(1,e.set-e.rise)),sunY=H*(.48-.92*Math.sin(solar*Math.PI)),sunX=W*(.43+.14*solar),sunWarm=Math.pow(1-Math.sin(solar*Math.PI),1.5),sunColor=rgb(mix([255,250,224],[255,139,43],sunWarm));if(e.minute>=e.rise-8&&e.minute<=e.set+8&&s.day>.04&&s.cover<.82&&sunY+H*.04>0){ctx.save();ctx.globalAlpha=(1-s.cover)*ease((e.minute-e.rise+8)/12)*ease((e.set+8-e.minute)/12);pixelOval(sunX,sunY,H*.035,H*.035,sunColor);ctx.restore();}const star=Math.max(s.night*(1-s.cover),ease((depth-14500)/11500));for(let i=0;i<115&&star>.01;i++){ctx.globalAlpha=star*(.22+rand(i+9)*.65);rect(rand(i+300)*W,rand(i+210)*H*.75,i%17===0?2:1,1,'#dceaff');}ctx.globalAlpha=1;if(s.night>.6&&s.cover<.7){ctx.save();ctx.globalAlpha=s.night*(1-s.cover);v176Crescent(W*.78,H*.15,H*.027);ctx.restore();}
  const ground=H*.59+depth/1500*H*.68+(activeBiome.id==='ebf'?H*.10:activeBiome.id==='dbf'?H*.015:shift);
  if(activeBiome.id==='sav'&&window.Kilimanjaro){const k=window.Kilimanjaro;k.backdrop(ctx,W,H,depth,k.time,s);}
+ WindClouds.tick(dt,weather206?.wind,reduce);
  if(maldives)maldives.scene(ctx,W,H,depth,maldives.time,s,weather206||{});
- WindClouds.tick(dt,weather206?.wind,reduce);WindClouds.draw(ctx,W,H,depth,s,activeBiome.id,maldives?maldives.time:t,weather206?.wind);if(!(valley&&activeBiome.id==='mosaic'&&depth<=2000))Objects03.draw(ctx,W,H,depth,dt,s,weather206,!reduce&&document.body.dataset.screen==='game');
+ else WindClouds.draw(ctx,W,H,depth,s,activeBiome.id,t,weather206?.wind);
+ if(!(valley&&activeBiome.id==='mosaic'&&depth<=2000))Objects03.draw(ctx,W,H,depth,dt,s,weather206,!reduce&&document.body.dataset.screen==='game');
  if(valley)valley.scene(ctx,W,H,activeBiome.id,depth,valley.time,s,weather206||{});
  else if(!maldives&&(activeBiome.id==='urban'?depth<2050:activeBiome.id==='sav'?depth<2130:activeBiome.id==='barren'&&window.GrandCanyon?.ready()?depth<3050:ground-H*(activeBiome.id==='ebf'?.85:.45)<H)){v16GroundLight(s);v16Biome(activeBiome,ground,flightDistance,t);v16Light=null;}if(s.kind==='fog')v18611Fog(s,ground,t);
  Objects03.upper(ctx,W,H,depth,t,s);
