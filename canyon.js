@@ -1,12 +1,8 @@
-/* Windillion 0.4.15 · Grand Canyon
-   Four pixel-art cross sections use a common zero at the Colorado.
-   No DOM elements or network calls are needed during the flight. */
+/* Windillion 0.4.16 · Grand Canyon
+   Single, periodic sandstone height field. */
 window.GrandCanyon=(()=>{
  'use strict';
- const sheet=new Image();
- sheet.src='canyon-pixel.png?v=0.4.14';
- const onError=fn=>{if(sheet.complete){if(!ready())fn()}else{sheet.addEventListener('error',fn,{once:true});sheet.addEventListener('load',()=>{if(!ready())fn()},{once:true})}};
- const ready=()=>sheet.naturalWidth===2560&&sheet.naturalHeight===2272;
+ const ready=()=>!!c;
  const {floor,ceil,round,min,max,sin,cos,abs,PI}=Math;
  const clamp=v=>min(1,max(0,v)),sm=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
  const mod=(x,y)=>x-floor(x/y)*y;
@@ -57,7 +53,6 @@ window.GrandCanyon=(()=>{
   out.save();out.globalAlpha=(1-sm(1550,3000,alt))*(1-night)*(1-dawn)*(1-(s.cover||0));
   out.fillStyle=g;out.fillRect(0,0,w,h);out.restore()
  }
- // Coordinates of the rim and its fenced overlook in the fourth texture.
  function overlook(x,y,k){
   c.save();c.translate(round(x),round(y));c.scale(k,k);
   poly('#834735',-9,1,1,-5,74,-5,86,0,78,7,21,6);
@@ -72,111 +67,128 @@ window.GrandCanyon=(()=>{
   }
   c.restore()
  }
-const profiles=[
- [0,1400,60,1370,78,1460,158,1470,168,1440,211,1390,240,1230,282,1190,311,1330,329,1480,390,1490,400,1410,476,1390,498,1480,582,1500,658,1430,713,1290,809,1240,826,1380,950,1400,975,1470,1220,1470,1260,1310,1400,1360,1430,1480,1690,1490,1780,1170,1880,1360,1920,1460,2100,1470,2160,1300,2240,1080,2350,1290,2390,1450,2560,1400],
- [0,1000,58,1160,82,1190,106,1260,168,1260,183,1030,207,995,241,900,253,740,319,570,350,650,364,820,403,920,423,1100,465,1110,475,1310,530,1300,546,1220,572,1190,580,990,674,830,790,1100,812,1450,948,1450,970,1340,1060,1210,1110,840,1190,610,1250,810,1310,871,1330,1280,1420,1270,1470,1050,1510,1080,1610,920,1740,971,1770,1310,1920,1340,1960,1190,2060,1140,2080,620,2210,790,2270,1280,2380,1280,2490,1190,2560,1000],
- [0,1120,72,1120,94,892,137,830,153,604,192,495,232,370,278,342,292,206,346,133,374,188,406,251,423,484,466,560,482,774,520,780,531,640,566,590,600,667,644,923,692,950,710,1220,790,1200,814,930,846,800,908,728,970,347,1030,220,1090,290,1164,513,1190,830,1230,841,1270,510,1360,461,1470,816,1500,1140,1530,1440,1680,1440,1710,1250,1790,1120,1850,550,1950,445,2000,227,2100,176,2160,420,2220,492,2250,750,2310,724,2360,552,2420,663,2450,960,2520,980,2560,1120],
- [0,645,40,630,60,370,100,287,115,154,220,69,297,34,362,50,433,87,440,95,504,170,525,284,580,315,600,740,648,742,674,562,730,529,755,310,825,220,876,95,988,70,1090,133,1144,318,1160,520,1190,558,1230,1040,1280,1090,1340,1390,1530,1390,1550,970,1600,891,1640,451,1660,360,1700,141,1820,68,1930,55,2010,118,2090,215,2100,449,2172,472,2190,287,2220,221,2275,126,2360,170,2420,397,2450,411,2490,635,2560,645]
-];
- // A cross-section at the front of each massif continues into a sampled
- // surface. The camera projects every depth row separately, front to back.
- const relief=[],N=96,L=2560;
- const tex=document.createElement('canvas'),tc=tex.getContext('2d');
- let pixels,words;
- function buildRelief(l){
-  const p=profiles[l],edge=new Float32Array(L),rows=new Int16Array(N*L);
-  for(let x=0,i=2;x<L;x++){
-   while(p[i]<x)i+=2;
-   edge[x]=p[i-1]+(p[i+1]-p[i-1])*(x-p[i-2])/(p[i]-p[i-2])
+ // Front-to-back voxel projection. Every ray shares the same world coordinates.
+ const L=4096,N=320,mask=L-1;
+ let world,frame,rgba,limit;
+ const surface=document.createElement('canvas'),gfx=surface.getContext('2d');
+ function* makeWorld(){
+  const h=new Float32Array(L*N),light=new Uint8Array(L*N);
+  const scale=new Float32Array(N),palette=new Uint32Array(16*32*1600);
+  const noise=new Float32Array(65536);
+  for(let i=0;i<noise.length;i++)noise[i]=hash(i+482)*2-1;
+  function field(x,d,size){
+   const a=x/size,b=d*6/size,i=floor(a),j=floor(b),r=(L/size)-1;
+   const f=a-i,g=b-j,p=f*f*(3-2*f),q=g*g*(3-2*g);
+   const k=(i&r)+j*555,m=((i+1)&r)+j*555;
+   return (noise[k&65535]*(1-p)+noise[m&65535]*p)*(1-q)
+     +(noise[(k+555)&65535]*(1-p)+noise[(m+555)&65535]*p)*q
   }
-  const top=new Uint32Array(N*L),wall=new Uint32Array(N*L);
-  const col=(r,g,b)=>((255<<24)|(b<<16)|(g<<8)|r)>>>0;
-  const glow=[.6,.36,.18,.03][l];
-  function paint(a,b,d,v){
-   return col(round(a*v*(1-glow)+216*glow),round(b*v*(1-glow)+160*glow),round(d*v*(1-glow)+162*glow))
+  // Successive, irregular rock shelves. Each shelf has a long talus
+  // slope, a steep wall and a flat sunlit cap.
+  const strata=[0,65,148,285,388,495,670,725,912,1040,1190,1325,1440,1550];
+  const table=new Float32Array(1601);
+  for(let y=0,i=0;y<=1600;y++){
+   if(y>=strata[i+1]&&i<strata.length-2)i++;
+   const a=strata[i],b=strata[i+1],q=clamp((y-a)/(b-a));
+   table[y]=a+(b-a)*(.16*q+.22*sm(0,.55,q)+.62*sm(.49,.68,q))
   }
-  const cap=[],face=[];
-  for(let i=0;i<16;i++){
-   cap.push(paint(231,155,88,.52+i*.044));
-   face.push(paint(176,77,49,.49+i*.052))
-  }
-  const shrub=paint(93,87,45,.94);
-  const a1=Float32Array.from(edge,(_,x)=>sin(x*PI/128)*.52+sin(x*PI/40)*.18+cos(x*PI/256)*.3);
   for(let d=0;d<N;d++){
-   const q=d/N,shift=round(16*sin(q*7)+q*50),f=sm(0,44,d),g=sm(42,94,d),drift=sin(d*.13);
+   if(!(d%6))yield;
+   scale[d]=1.02*Math.exp(-d*.0128);
+   const rise=sm(0,42,d),base=90+210*sm(0,80,d)+940*sm(55,282,d);
    for(let x=0;x<L;x++){
-    const j=d*L+x,id=(x+shift+round(21*f*a1[x])+L)%L;
-    const rim=edge[id],n=a1[(x+2*d)%L],r=hash(j+l*457);
-    const cut=max(0,1-abs(d-(49+17*a1[x+0]))/16);
-    const erosion=45*n+24*drift+18*a1[mod(x-2*d,L)];
-    let e=rim+(edge[(id+272)%L]-rim)*g*.87+f*(erosion-190*cut*cut);
-    e+=f*max(0,n+.18)*126;
-    const shelf=round(e/82)*82;
-    e+=f*.35*(shelf-e);
-    rows[j]=max(3,min(1510,round(e+(r-.5)*6)));
-    const slope=rows[j]-(x?rows[j-1]:rows[j]);
-    const diff=d?rows[j]-rows[j-L]:0;
-    const v=max(0,min(15,round(10+2*n+3*(r-.5)-.16*slope-.11*diff+1.4*drift)));
-    top[j]=r<.049&&abs(diff)<6?shrub:cap[v];
-    wall[j]=face[max(0,min(15,round(7+2*n+.65*drift-.06*slope-.04*diff+1.6*r)))];
+    const broad=field(x+413,d+17,256),fold=field(x,d,64),crack=field(x+35,d,16);
+    const channel=abs(field(x+fold*24+crack*5,d+91,512));
+    const ridge=sm(.1,.57,channel);
+    const e=base+380*broad+ridge*580-260+fold*81+crack*16;
+    const peak=490+960*sm(0,222,d)+58*field(x,d+35,128);
+    const raw=rise*max(18,min(peak,e))+8;
+    h[d*L+x]=table[raw|0]+(fold*5+crack*3+field(x,d,4)*1.3)*rise
    }
   }
-  return relief[l]={rows,top,wall}
- }
- function terraces(l,center,scale,base,ph){
-  if(z<=175)return;
-  const fade=sm(175,590,z);
-  const {rows,top,wall}=relief[l]||buildRelief(l);
-  if(tex.width!==W||tex.height!==H||!pixels){
-   tex.width=W;tex.height=H;pixels=tc.createImageData(W,H);words=new Uint32Array(pixels.data.buffer)
-  }
-  words.fill(0);
-  const last=new Int32Array(W);last.fill(H);
-  const horizon=H*(.46-.18*sm(400,1760,z));
-  const m=scale*ph/1500,extent=[.22,.38,.54,.72][l]*fade;
-  const stripe=new Int32Array(H);
-  for(let i=0;i<H;i++){
-   const elevation=z+(base-i)/m;
-   stripe[i]=0x010101*round(7*sin(.07*elevation)+3*cos(.28*elevation)+4*sin(.022*elevation))
-  }
   for(let d=0;d<N;d++){
-   const f=1/(1+d/N*extent),sx=1/(scale*f),b=horizon+(base+z*m-horizon)*f;
-   const start=center-W*.5*sx+L*10;
-   for(let x=0;x<W;x++){
-    const id=d*L+(floor(start+x*sx)%L);
-    const y=max(0,round(b-rows[id]*m*f)),end=last[x];
-    if(y<end){
-     const j=y*W+x;
-     words[j]=top[id];
-     if(y+1<end){
-      const shade=wall[id];
-      for(let yy=y+1;yy<end;yy++)words[yy*W+x]=shade+stripe[yy]
-     }
-     last[x]=y
+   if(!(d%10))yield;
+   const row=d*L;
+   for(let x=0;x<L;x++){
+    const j=row+x,dx=h[row+((x+2)&mask)]-h[row+((x-2)&mask)];
+    const slope=(h[j]-h[max(0,d-1)*L+x])*scale[d];
+    const a=field(x,d,16)*1.6+field(x,d,4)*1.1;
+    light[j]=min(31,max(0,round(15+6*dx/(16+abs(dx))+7/(1+abs(slope)) +a-4*sm(4,30,slope))))
+   }
+  }
+  for(let y=0;y<1600;y++){
+   const vein=sin(y*.043)*7+cos(y*.22)*3+sin(y*.63)*2+noise[y]*3;
+   const seam=(y+10*sin(y*.034)+18*cos(y*.019))%141;
+   const rock=seam<4?[227,151,97]:seam<17?[213,123,77]:seam<34?[162,79,53]:
+     y<285?[153,72,60]:y<720?[188,85,53]:y<1050?[201,101,69]:[210,123,84];
+   for(let fog=0;fog<16;fog++){
+    const air=.88*(fog/15)**1.65;
+    for(let i=0;i<32;i++){
+     const f=.38+i*.035;
+     const ch=(b,v,s)=>min(255,max(0,round((b*f+vein+s*(1-f))*(1-air)+v*air)));
+     palette[(fog*32+i)*1600+y]=0xff000000|ch(rock[2],190,62)<<16|ch(rock[1],177,15)<<8|ch(rock[0],225,0)
     }
    }
   }
-  tc.putImageData(pixels,0,0);
-  c.globalAlpha=fade;c.drawImage(tex,0,0);c.globalAlpha=1
+  return {h,light,scale,palette}
  }
- function rocks(layer){
-  const ph=[224,384,640,1024][layer],sy=[0,224,608,1248][layer];
-  const spread=sm(80,1790,z),rise=sm(0,1450,z);
-  const scale=u*(1-spread*[.21,.29,.40,.53][layer]);
-  const base=H*(.534-.12*sm(600,1700,z)+(.092+.052*layer)*(1-.12*rise)+.00019*max(0,z-1530));
-  const bottom=round(base+z*scale*ph/1500),height=round(ph*scale),y=bottom-height;
-  if(y>H&&z<=175)return;
-  const width=round(scale*2560),speed=[11,32,76,167][layer];
-  terraces(layer,320+mod(t*speed,2560),width/2560,base,ph);
-  const start=round(W*.5-(320+mod(t*speed,2560))*width/2560);
-  for(let x=mod(start,width)-width;x<W;x+=width){
-   if(x+width<0)continue;
-   c.drawImage(sheet,0,sy,2560,ph,x,y,width,height);
-   if(bottom<H)c.drawImage(sheet,0,sy+ph-1,2560,1,x,bottom,width,H-bottom);
-   if(layer===3&&z>850){
-    const ox=x+width*1414/2560,oy=y+round(height*110/1500);
-    if(ox>-80&&ox<W+80){c.globalAlpha=sm(850,920,z);overlook(ox,oy,scale);c.globalAlpha=1}
+ const builder=makeWorld();
+ function warm(deadline){
+  if(world)return;
+  do{
+   const next=builder.next();
+   if(next.done){world=next.value;return}
+  }while(!deadline||deadline.timeRemaining()>3);
+  window.requestIdleCallback(warm)
+ }
+ if(window.requestIdleCallback)window.requestIdleCallback(warm);
+ function terrain(){
+  if(!world)warm();
+  const {h,light,scale,palette}=world;
+  const ratio=min(1,324/canvas.height,672/canvas.width);
+  const W=round(canvas.width*ratio),H=round(canvas.height*ratio),u=H/360;
+  if(!frame||frame.width!==W||frame.height!==H){
+   surface.width=W;surface.height=H;frame=gfx.createImageData(W,H);
+   rgba=new Uint32Array(frame.data.buffer);limit=new Int32Array(W)
+  }
+  rgba.fill(0);limit.fill(H);
+  const lift=sm(0,1750,z),horizon=H*(.534-.26*lift);
+  const eye=86+z*.68,cam=320+93*t;
+  // limit[x] is the first occluded scanline of this ray. Draw each
+  // visible pixel once, with strata evaluated at its world elevation.
+  let deck;
+  for(let d=0;d<N;d++){
+   const k=u*scale[d],step=.5/k,origin=cam-W*.5*step+L*100;
+   const row=d*L,at=horizon+eye*k,fog=round(15*d/(N-1));
+   if(d===80 && z>800){
+    const dx=mod(2476-cam+L/2,L)-L/2;
+    const px=W/2+dx/step,py=at-h[row+2476]*k;
+    if(px>-90*k&&px<W+90*k&&py>0&&py<H+30*k)
+     deck={px,py,k,clip:limit.slice()}
    }
+   for(let x=0;x<W;x++){
+    const end=limit[x];if(!end)continue;
+    const q=origin+x*step,i=q|0,j=row+(i&mask),m=row+((i+1)&mask);
+    const a=q-i,ht=h[j]+(h[m]-h[j])*a;
+    const y=max(0,(at-ht*k+.5)|0);
+    if(y>=end)continue;
+    const shade=(light[j]+(light[m]-light[j])*a+.5)|0;
+    const index=(fog*32+shade)*1600;
+    const prev=d&&end-y>2?light[j-L]:shade;
+    const grad=(prev-shade)/(end-y);
+    for(let v=y;v<end;v++){
+     const elev=max(0,min(1599,((at-v)/k+.5)|0));
+     rgba[v*W+x]=palette[index+elev+1600*round((v-y)*grad)]
+    }
+    limit[x]=y
+   }
+  }
+  gfx.putImageData(frame,0,0);c.drawImage(surface,0,0,canvas.width,canvas.height);
+  if(deck){
+   const {px,py,k,clip}=deck;
+   c.save();c.scale(canvas.width/W,canvas.height/H);c.beginPath();
+   for(let x=max(0,floor(px-52*k));x<min(W,ceil(px+52*k));x++)c.rect(x,0,1,clip[x]);
+   c.clip();c.globalAlpha=sm(800,960,z);overlook(px-38*k,py,k);c.restore()
   }
  }
  // 3D local axes: longitudinal, span, height. Bank about the spine
@@ -311,7 +323,7 @@ const profiles=[
   cloud(W*.19+cos(t*.03)*11,H*.13,u,872);
   cloud(W*.69+sin(t*.02)*21,H*.25,u*.77,73);
   c.globalAlpha=1;
-  for(let i=0;i<4;i++)rocks(i);
+  terrain();
   river();
   if(z>140&&z<1250&&s.night<.5&&!(s.wet>.1)){
    c.globalAlpha=sm(140,290,z)*(1-sm(1000,1250,z));
@@ -338,13 +350,12 @@ const profiles=[
  }
  const close=z=>1-sm(45,980,z);
  function showFlight(out,clock,w,h,s,alt,auto){
-  if(!ready())throw Error(sheet.complete?'canyon-pixel.png fehlt oder ist beschädigt':'Grand Canyon wird geladen …');
   const q=mod(clock,34),rise=auto?sm(5,27,q):0;
   if(auto)alt=(rise-sm(29,34,q))*1950;
   const f=close(alt),pulse=sin(PI*rise);
   sky(out,w,h,s,alt);scene(out,w,h,alt,clock,s);
   Kilimanjaro.plane(out,w*.48,h*(.26+.068*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.66*f)
  }
- return {revision:'0.4.15',onError,ready,sky,scene,close,showFlight,update,get time(){return tick},
+ return {revision:'0.4.16',ready,sky,scene,close,showFlight,update,get time(){return tick},
   plane:(...args)=>Kilimanjaro.plane(...args),framing:(...args)=>Kilimanjaro.framing(...args)}
 })();
