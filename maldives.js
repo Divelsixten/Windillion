@@ -1,4 +1,4 @@
-/* Windillion 0.4.26 · Malediven · Lagune und Spiegelung */
+/* Windillion 0.4.27 · Malediven · Lagune und Spiegelung */
 window.Maldives=(()=>{
 'use strict';
 const {sin,cos,min,max,round:R,floor:F,ceil:C,abs,sqrt,pow,PI}=Math;
@@ -408,9 +408,9 @@ function drawReflection(img,x,waterY,sw,sh,alpha,anchorY){
 function drawOceanBase(hyI,sc,s,cam){
  if(hyI>=H)return;
  const dusk=max(s.dusk||0,s.dawn||0),night=s.night||0,cover=s.cover||0;
- const oceanH=H-hyI;
+ const oceanH=H-145;
 
- const grad=g.createLinearGradient(0,hyI,0,H);
+ const grad=g.createLinearGradient(0,hyI,0,hyI+oceanH);
  function oc(dayHex,duskHex,nightHex){
   let c=mixC(dayHex,duskHex,sat(dusk*1.15));
   c=mixC(c,nightHex,sat(night*1.12));
@@ -479,7 +479,7 @@ const air=make(1,1),ac=air.getContext('2d');
 let light={},viewWidth=640,viewHeight=360;
 function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
  const drawPlane=target=>window.Kilimanjaro.plane(target,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom);
- if(z>=32){drawPlane(out);return}
+ if(z>=30){drawPlane(out);return}
  const w=viewWidth,h=viewHeight;
  if(air.width!==w||air.height!==h){air.width=w;air.height=h}
  ac.clearRect(0,0,w,h);ac.imageSmoothingEnabled=false;
@@ -541,7 +541,7 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
 
 function scene(out,w,h,alt,time,s={},weather={}){
  viewWidth=w;viewHeight=h;light=s;z=max(0,alt);
- if(alt>=2450)return;
+ if(alt>=30)return;
  W=min(1000,max(1,R(360*w/h)));H=360;
  if(buf.width!==W)buf.width=W;
  g.imageSmoothingEnabled=false;g.clearRect(0,0,W,H);
@@ -549,16 +549,17 @@ function scene(out,w,h,alt,time,s={},weather={}){
  const dusk=max(s.dusk||0,s.dawn||0),night=s.night||0;
  const lit=dusk>.28||night>.24;
 
- const hyI=R(145+z*.098+12*sm(0,380,z));
- const sc=1/(1+z*.0025);
+ // Fixed side framing. The whole lagoon exits below the camera together.
+ const hyI=145+R(z*8.6);
+ const sc=1;
  const cam=t*26;
 
  // 1. Continuous seamless ocean plane with perspective-true horizontal speed swells
  drawOceanBase(hyI,sc,s,cam);
 
- // Keep the sea horizon independent of the three side-view island layers.
+ // Islands keep their positions relative to the waterline.
  // A layer is culled only once its tallest sprite has cleared the bottom.
- const farY=hyI+1+236*sm(34,150,z);
+ const farY=hyI+1;
  if(farY<H+20){
   const fStep=245,camFar=cam*.16,fScale=sc*.64;
   const fSpan=(W*.5+120)/fScale;
@@ -580,13 +581,13 @@ function scene(out,w,h,alt,time,s={},weather={}){
   const spSpan=W+520;
   const sx=mod(t*34+160-cam*.18,spSpan)-140;
   const sy=farY-12*sc+sin(t*.8)*2.2;
-  if(sx>-50&&sx<W+50&&sy>6&&sy<H-20){
+  if(sx>-50&&sx<W+50&&sy>6&&sy<H){
    const sp=seaplaneSprite(),k=.58*sc;
    draw(sp,sx,sy,sp.width*k,sp.height*k);
   }
  }
 
- const midFarY=hyI+7+249*sm(20,110,z);
+ const midFarY=hyI+7;
  if(midFarY<H+40){
   const step=360,camMF=cam*.46,sMF=sc*.42;
   const span=(W*.5+160)/sMF;
@@ -605,7 +606,7 @@ function scene(out,w,h,alt,time,s={},weather={}){
   }
  }
 
- const midNearY=hyI+19+198*sm(3,35,z)+64*sm(29,60,z);
+ const midNearY=hyI+19;
  if(midNearY<H+64){
   const step=490,camMN=cam*.86,sMN=sc*.64;
   const span=(W*.5+240)/sMN;
@@ -759,8 +760,8 @@ function show(out,time,w,h,s,alt,auto,windSpeed){
 }
 
 return {
- version:'0.4.26',
- revision:'0.4.26',
+ version:'0.4.27',
+ revision:'0.4.27',
 
  sky,
  overlay,
