@@ -1,0 +1,653 @@
+{
+  "version": "0.4.11",
+  "lang": "de",
+  "players": [
+    {
+      "name": "Du",
+      "questions": [
+        {
+          "number": 1,
+          "category": "Nenne eine Fernsehserie, in der eine Gruppe von Freunden im Mittelpunkt steht.",
+          "answer": "friends",
+          "input": "friends",
+          "valid": true,
+          "score": 20,
+          "reason": "",
+          "comment": "",
+          "assessment": {
+            "version": "19.0.10-r1",
+            "cached": true,
+            "prepared": true,
+            "any_count": 65000,
+            "frequency_pct": 10.4,
+            "scoring_scale": "global-log-v1",
+            "validity_provider": "Windillion",
+            "validity_model": "Prepared answers",
+            "provider": "Windillion",
+            "model": "Prepared answers",
+            "rarity_provider": "Windillion",
+            "rarity_model": "Prepared answers",
+            "rarity_cached": true,
+            "timing_cache": true
+          },
+          "review_attempts": [
+            {
+              "answer": "friends",
+              "valid": true,
+              "score": 20,
+              "assessment": {
+                "version": "19.0.10-r1",
+                "cached": true,
+                "prepared": true,
+                "any_count": 65000,
+                "frequency_pct": 10.4,
+                "scoring_scale": "global-log-v1",
+                "validity_provider": "Windillion",
+                "validity_model": "Prepared answers",
+                "provider": "Windillion",
+                "model": "Prepared answers",
+                "rarity_provider": "Windillion",
+                "rarity_model": "Prepared answers",
+                "rarity_cached": true,
+                "timing_cache": true
+              },
+              "comment": ""
+            }
+          ],
+          "timings": {
+            "state": "cache"
+          }
+        },
+        {
+          "number": 2,
+          "category": "Nenne einen Animationsfilm, in dem ein Gegenstand oder eine Maschine die Hauptrolle spielt.",
+          "answer": "wall-e",
+          "input": "wall-e",
+          "valid": true,
+          "score": 5,
+          "reason": "",
+          "comment": "",
+          "assessment": {
+            "version": "0.4.13",
+            "sample_size": 100000,
+            "any_count": 75000,
+            "answer_count": 33750,
+            "frequency_pct": 33.75,
+            "answerable_pct": 75,
+            "conditional_pct": 45,
+            "scoring_scale": "global-log-v1",
+            "rarity_provider": "Gemini",
+            "rarity_model": "gemini-3.5-flash-lite",
+            "rarity_cached": false,
+            "validity_provider": "Gemini",
+            "validity_model": "gemini-3.5-flash-lite",
+            "provider": "Gemini",
+            "model": "gemini-3.5-flash-lite",
+            "timing_id": "32e9e9c3-5b40-48b0-b6eb-fad235b86bf9",
+            "timing_snapshot": {
+              "gemini": {
+                "state": "ok",
+                "ms": 622,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            }
+          },
+          "review_attempts": [
+            {
+              "answer": "wall-e",
+              "valid": true,
+              "score": 5,
+              "assessment": {
+                "version": "0.4.13",
+                "sample_size": 100000,
+                "any_count": 75000,
+                "answer_count": 33750,
+                "frequency_pct": 33.75,
+                "answerable_pct": 75,
+                "conditional_pct": 45,
+                "scoring_scale": "global-log-v1",
+                "rarity_provider": "Gemini",
+                "rarity_model": "gemini-3.5-flash-lite",
+                "rarity_cached": false,
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "32e9e9c3-5b40-48b0-b6eb-fad235b86bf9",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 622,
+                    "valid": true,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            }
+          ],
+          "timings": {
+            "id": "32e9e9c3-5b40-48b0-b6eb-fad235b86bf9",
+            "started": 1797772709684,
+            "providers": {
+              "gemini": {
+                "state": "ok",
+                "ms": 622,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            },
+            "rarity": {
+              "state": "ok",
+              "ms": 0,
+              "source": "Gemini",
+              "combined": true,
+              "attempts": []
+            }
+          }
+        },
+        {
+          "number": 3,
+          "category": "Nenne einen Fluss, der durch eine europäische Hauptstadt fließt.",
+          "answer": "limmat",
+          "input": "limmat",
+          "valid": true,
+          "score": 50,
+          "reason": "",
+          "comment": "",
+          "assessment": {
+            "version": "0.4.13",
+            "sample_size": 100000,
+            "any_count": 45000,
+            "answer_count": 675,
+            "frequency_pct": 0.675,
+            "answerable_pct": 45,
+            "conditional_pct": 1.5,
+            "scoring_scale": "global-log-v1",
+            "rarity_provider": "Gemini",
+            "rarity_model": "gemini-3.5-flash-lite",
+            "rarity_cached": false,
+            "validity_provider": "Gemini",
+            "validity_model": "gemini-3.5-flash-lite",
+            "provider": "Gemini",
+            "model": "gemini-3.5-flash-lite",
+            "timing_id": "03264653-8765-4633-9989-49a59c4623fa",
+            "timing_snapshot": {
+              "gemini": {
+                "state": "ok",
+                "ms": 499,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            }
+          },
+          "review_attempts": [
+            {
+              "answer": "aare",
+              "valid": false,
+              "score": 0,
+              "assessment": {
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "862d3dad-c801-4104-b306-f60e2308f453",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 460,
+                    "valid": false,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            },
+            {
+              "answer": "aare",
+              "valid": false,
+              "score": 0,
+              "assessment": {
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "d74c861e-b6b6-47fb-80e5-ae2ffbdfd1e4",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 617,
+                    "valid": false,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            },
+            {
+              "answer": "limmat",
+              "valid": true,
+              "score": 50,
+              "assessment": {
+                "version": "0.4.13",
+                "sample_size": 100000,
+                "any_count": 45000,
+                "answer_count": 675,
+                "frequency_pct": 0.675,
+                "answerable_pct": 45,
+                "conditional_pct": 1.5,
+                "scoring_scale": "global-log-v1",
+                "rarity_provider": "Gemini",
+                "rarity_model": "gemini-3.5-flash-lite",
+                "rarity_cached": false,
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "03264653-8765-4633-9989-49a59c4623fa",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 499,
+                    "valid": true,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            }
+          ],
+          "timings": {
+            "id": "03264653-8765-4633-9989-49a59c4623fa",
+            "started": 1797772736716,
+            "providers": {
+              "gemini": {
+                "state": "ok",
+                "ms": 499,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            },
+            "rarity": {
+              "state": "ok",
+              "ms": 0,
+              "source": "Gemini",
+              "combined": true,
+              "attempts": []
+            }
+          }
+        },
+        {
+          "number": 4,
+          "category": "Nenne einen Song von Michael Jackson als Solokünstler.",
+          "answer": "dangerous",
+          "input": "dangerous",
+          "valid": true,
+          "score": 20,
+          "reason": "",
+          "comment": "",
+          "assessment": {
+            "version": "0.4.13",
+            "sample_size": 100000,
+            "any_count": 75000,
+            "answer_count": 9375,
+            "frequency_pct": 9.375,
+            "answerable_pct": 75,
+            "conditional_pct": 12.5,
+            "scoring_scale": "global-log-v1",
+            "rarity_provider": "Gemini",
+            "rarity_model": "gemini-3.5-flash-lite",
+            "rarity_cached": false,
+            "validity_provider": "Gemini",
+            "validity_model": "gemini-3.5-flash-lite",
+            "provider": "Gemini",
+            "model": "gemini-3.5-flash-lite",
+            "timing_id": "5c5661b9-1ded-480c-a218-db48e5c6a127",
+            "timing_snapshot": {
+              "gemini": {
+                "state": "ok",
+                "ms": 540,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            }
+          },
+          "review_attempts": [
+            {
+              "answer": "dangerous",
+              "valid": true,
+              "score": 20,
+              "assessment": {
+                "version": "0.4.13",
+                "sample_size": 100000,
+                "any_count": 75000,
+                "answer_count": 9375,
+                "frequency_pct": 9.375,
+                "answerable_pct": 75,
+                "conditional_pct": 12.5,
+                "scoring_scale": "global-log-v1",
+                "rarity_provider": "Gemini",
+                "rarity_model": "gemini-3.5-flash-lite",
+                "rarity_cached": false,
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "5c5661b9-1ded-480c-a218-db48e5c6a127",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 540,
+                    "valid": true,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            }
+          ],
+          "timings": {
+            "id": "5c5661b9-1ded-480c-a218-db48e5c6a127",
+            "started": 1797772763509,
+            "providers": {
+              "gemini": {
+                "state": "ok",
+                "ms": 540,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            },
+            "rarity": {
+              "state": "ok",
+              "ms": 0,
+              "source": "Gemini",
+              "combined": true,
+              "attempts": []
+            }
+          }
+        },
+        {
+          "number": 5,
+          "category": "Nenne ein deutsches Wort, das ein Tier benennt und auch als Verb benutzt wird.",
+          "answer": "bellen",
+          "input": "bellen",
+          "valid": true,
+          "score": 20,
+          "reason": "",
+          "comment": "",
+          "assessment": {
+            "version": "0.4.13",
+            "sample_size": 100000,
+            "any_count": 45000,
+            "answer_count": 6975,
+            "frequency_pct": 6.975,
+            "answerable_pct": 45,
+            "conditional_pct": 15.5,
+            "scoring_scale": "global-log-v1",
+            "rarity_provider": "Gemini",
+            "rarity_model": "gemini-3.5-flash-lite",
+            "rarity_cached": false,
+            "validity_provider": "Gemini",
+            "validity_model": "gemini-3.5-flash-lite",
+            "provider": "Gemini",
+            "model": "gemini-3.5-flash-lite",
+            "timing_id": "67242436-5d6e-45ef-a026-16d79a2f25a5",
+            "timing_snapshot": {
+              "gemini": {
+                "state": "ok",
+                "ms": 417,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            }
+          },
+          "review_attempts": [
+            {
+              "answer": "bellen",
+              "valid": true,
+              "score": 20,
+              "assessment": {
+                "version": "0.4.13",
+                "sample_size": 100000,
+                "any_count": 45000,
+                "answer_count": 6975,
+                "frequency_pct": 6.975,
+                "answerable_pct": 45,
+                "conditional_pct": 15.5,
+                "scoring_scale": "global-log-v1",
+                "rarity_provider": "Gemini",
+                "rarity_model": "gemini-3.5-flash-lite",
+                "rarity_cached": false,
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "67242436-5d6e-45ef-a026-16d79a2f25a5",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 417,
+                    "valid": true,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            }
+          ],
+          "timings": {
+            "id": "67242436-5d6e-45ef-a026-16d79a2f25a5",
+            "started": 1797772776700,
+            "providers": {
+              "gemini": {
+                "state": "ok",
+                "ms": 417,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            },
+            "rarity": {
+              "state": "ok",
+              "ms": 0,
+              "source": "Gemini",
+              "combined": true,
+              "attempts": []
+            }
+          }
+        },
+        {
+          "number": 6,
+          "category": "Nenne ein Gerät, das kabellos geladen werden kann.",
+          "answer": "auto",
+          "input": "auto",
+          "valid": true,
+          "score": 50,
+          "reason": "",
+          "comment": "",
+          "assessment": {
+            "version": "0.4.13",
+            "sample_size": 100000,
+            "any_count": 45000,
+            "answer_count": 675,
+            "frequency_pct": 0.675,
+            "answerable_pct": 45,
+            "conditional_pct": 1.5,
+            "scoring_scale": "global-log-v1",
+            "rarity_provider": "Gemini",
+            "rarity_model": "gemini-3.5-flash-lite",
+            "rarity_cached": false,
+            "validity_provider": "Gemini",
+            "validity_model": "gemini-3.5-flash-lite",
+            "provider": "Gemini",
+            "model": "gemini-3.5-flash-lite",
+            "timing_id": "2a2a692d-35f6-451a-b3a4-697e942edc21",
+            "timing_snapshot": {
+              "gemini": {
+                "state": "ok",
+                "ms": 410,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            }
+          },
+          "review_attempts": [
+            {
+              "answer": "auto",
+              "valid": true,
+              "score": 50,
+              "assessment": {
+                "version": "0.4.13",
+                "sample_size": 100000,
+                "any_count": 45000,
+                "answer_count": 675,
+                "frequency_pct": 0.675,
+                "answerable_pct": 45,
+                "conditional_pct": 1.5,
+                "scoring_scale": "global-log-v1",
+                "rarity_provider": "Gemini",
+                "rarity_model": "gemini-3.5-flash-lite",
+                "rarity_cached": false,
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "2a2a692d-35f6-451a-b3a4-697e942edc21",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 410,
+                    "valid": true,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            }
+          ],
+          "timings": {
+            "id": "2a2a692d-35f6-451a-b3a4-697e942edc21",
+            "started": 1797772783299,
+            "providers": {
+              "gemini": {
+                "state": "ok",
+                "ms": 410,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            },
+            "rarity": {
+              "state": "ok",
+              "ms": 0,
+              "source": "Gemini",
+              "combined": true,
+              "attempts": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

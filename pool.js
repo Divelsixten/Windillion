@@ -7,6 +7,7 @@ window.windillionProviderText046=source=>{
  const p=source?.provider,m=source?.model||'';if(!p)return '';
  const en=window.gameLanguage?.()==='en';
  if(p.endsWith(' + DeepSeek'))return p;
+ if(p==='Gemini'||p==='Google')return m?('Gemini · '+m.replace(/^models\//,'')):'Gemini';
  if(p==='DeepSeek')return /deepseek-(?:v4\.1-)?flash/i.test(m)?'DeepSeek Flash':(m?'DeepSeek · '+m:'DeepSeek');
  if(p==='NVIDIA'&&/nemotron/i.test(m))return 'Nemotron';
  if(p==='Windillion'||p==='1 IN A WINDILLION')return /prepared/i.test(m)?(en?'Prepared answers':'Vorbereitete Antworten'):(en?'Answer cache':'Antwortcache');

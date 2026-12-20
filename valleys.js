@@ -128,6 +128,175 @@ function slots(d,step,margin,seed,fn,move=0){
   if(x>=-margin&&x<=W+margin)fn(x,hy+eye*k,k,n)
  }
 }
+// Provence-only native 1:1 pixel ridges (no fractional scaling wobble) and
+// anti-shimmer two-tier perspective patchwork ground (sunflowers + lavender + farms).
+function provRidge(layer){
+ const h=[104,76,50][layer];
+ return stamp('provRidge'+layer,1024,h,()=>{
+  const im=g.createImageData(1024,h);
+  const pal=[
+   [[112,142,174],[144,171,196],[91,121,154]],
+   [[88,125,133],[116,152,146],[69,102,110]],
+   [[98,131,72],[131,158,84],[74,104,56]]
+  ][layer];
+  const top=x=>{
+   x=mod(x,1024);
+   if(layer===0){
+    const ventoux=max(0,1-abs(x-512)/260);
+    return 24+ventoux*ventoux*52+noise(x/128,41)*26+noise(x/32,19)*10+noise(x/8,7)*3;
+   }
+   if(layer===1)return 18+noise(x/96,63)*32+noise(x/28,31)*11+noise(x/7,13)*3;
+   return 12+noise(x/80,91)*20+noise(x/24,53)*8+noise(x/6,29)*2;
+  };
+  const line=Float32Array.from({length:1024},(_,i)=>top(i));
+  for(let x=0;x<1024;x++){
+   const mh=min(h-1,line[x]);
+   for(let y=0;y<mh;y++){
+    const d=mh-y,j=mod(F(x-d*.3+3*sin(x*.03+y*.06)),1024);
+    const slope=(line[mod(j+5,1024)]-line[mod(j-5,1024)])*.06;
+    const ridgeTone=slope+noise(j/22,40+layer*17)*.45-.18;
+    const band=ridgeTone>.18?1:ridgeTone<-.14?2:0;
+    const air=min(1,max(0,1-y/max(1,h*.95)))*.32;
+    const snow=layer===0&&y>60+noise(j/24,88)*10&&ridgeTone>-.08;
+    const base=snow?(ridgeTone>.15?[242,246,248]:[196,214,228]):pal[band];
+    const haze=[176,204,222];
+    put(im,x,h-1-y,base[0]*(1-air)+haze[0]*air,base[1]*(1-air)+haze[1]*air,base[2]*(1-air)+haze[2]*air);
+   }
+  }
+  g.putImageData(im,0,0);
+  if(layer===2){
+   for(let i=0;i<56;i++){
+    const cx=R(rand(i*37+9)*1024),cy=h-R(line[cx&1023]);
+    if(cy<h-4){box(cx,cy-4,2,5,'#355330');box(cx,cy-3,1,2,'#5b7c3c');}
+   }
+  }
+ });
+}
+let provFloor=null;
+function provSoil(){
+ if(provFloor)return provFloor;
+ const N=512,base=new Uint32Array(N*N),detail=new Uint32Array(N*N);
+ // Parcel palette: sunflower gold (dominant), lavender purple, wheat ochre, olive/meadow green.
+ const parcels=[
+  {b:[224,181,46],r1:[244,209,58],r2:[108,134,42],s:4,kind:0},
+  {b:[214,169,39],r1:[238,197,49],r2:[95,123,38],s:4,kind:0},
+  {b:[229,189,54],r1:[249,217,74],r2:[116,141,45],s:5,kind:0},
+  {b:[136,105,172],r1:[162,130,198],r2:[102,75,138],s:4,kind:1},
+  {b:[124,95,161],r1:[150,120,188],r2:[92,67,127],s:4,kind:1},
+  {b:[213,174,84],r1:[228,191,102],r2:[188,146,62],s:5,kind:2},
+  {b:[198,154,67],r1:[216,174,84],r2:[173,129,51],s:5,kind:2},
+  {b:[122,147,68],r1:[140,164,79],r2:[98,124,52],s:6,kind:3},
+  {b:[104,132,59],r1:[122,150,69],r2:[84,110,46],s:6,kind:3}
+ ];
+ const pck=(r,gr,b)=>0xff000000|(min(255,max(0,R(b)))<<16)|(min(255,max(0,R(gr)))<<8)|min(255,max(0,R(r)));
+ for(let j=0;j<N;j++){
+  const bx=R(10*sin(j*PI/128)+5*sin(j*PI/64));
+  for(let i=0;i<N;i++){
+   const x=(i+bx)&511,d=(j+R(9*cos(i*PI/128)))&511;
+   const gx=x>>6,gd=d>>5,id=gx+8*gd;
+   const pr=parcels[F(rand(id+611)*parcels.length)];
+   const lx=x&63,ld=d&31;
+   const road=(x&255)<3||(d&255)<2;
+   const hedge=!road&&(ld<2||lx<2);
+   if(road){
+    const c=pck(224,196,144);
+    base[j*N+i]=c;detail[j*N+i]=c;continue;
+   }
+   if(hedge){
+    const c=pck(56,88,46);
+    base[j*N+i]=c;detail[j*N+i]=c;continue;
+   }
+   const orient=id&1,coord=orient?lx:ld,stripe=mod(coord,pr.s)<(pr.kind===0?2.3:2);
+   const micro=(rand((i>>1)+(j>>1)*512)-.5)*10;
+   base[j*N+i]=pck(pr.b[0]+micro*.4,pr.b[1]+micro*.4,pr.b[2]+micro*.4);
+   const dc=stripe?pr.r1:pr.r2;
+   detail[j*N+i]=pck(dc[0]+micro,dc[1]+micro,dc[2]+micro);
+  }
+ }
+ return provFloor={base,detail,N};
+}
+function provRanges(hyI,rise){
+ const speeds=[.018,.045,.10];
+ const heights=[104,76,50];
+ const overlap=[3,3,2];
+ for(let i=0;i<3;i++){
+  const a=provRidge(i),h=heights[i],y=hyI-h+overlap[i];
+  if(y>=H)continue;
+  const shift=mod(R(W*.5-512-cam*speeds[i]),1024)-1024;
+  for(let x=shift;x<W;x+=1024)g.drawImage(a,x,y);
+ }
+}
+function provGround(hyI,rise){
+ if(hyI>=H)return;
+ if(!pixels||pixels.width!==W)pixels=g.createImageData(W,H);
+ const {base,detail,N}=provSoil(),p=new Uint32Array(pixels.data.buffer);
+ const fogR=176,fogG=204,fogB=222;
+ const altHaze=rise*.24;
+ for(let y=max(0,hyI);y<H;y++){
+  const dy=y-hyI+.65;
+  const distance=focal*eye/dy,step=distance/focal;
+  let x=cam-W*.5*step;
+  const fog=min(.86,distance/3200+altHaze*(distance/1400));
+  const detailMix=1-sm(.85,2.8,step);
+  const row=(F(distance*.5)&511)*N;
+  // Wide sunflower expanse right under the flight corridor (0..86m), smoothly transitioning to patchwork.
+  const inBelt=distance<96;
+  const bloomFade=1-sm(.45,1.75,step);
+  for(let i=0;i<W;i++,x+=step){
+   let r,gr,b;
+   const border=inBelt?76+10*sin(x*.019)+5*cos(x*.047):0;
+   if(inBelt&&distance<border){
+    // Coherent sunlit sunflower canopy directly beneath the close-up flowers.
+    const rowWave=sin(distance*1.05+sin(x*.045)*1.4);
+    const isRow=rowWave>-.12;
+    let sr=isRow?218:96,sg=isRow?177:124,sb=isRow?42:40;
+    if(bloomFade>0){
+     const bx=F(x*.75),bd=F(distance*.75),h0=rand(bx*31+bd*131);
+     const petal=h0>.48&&isRow;
+     const tr=petal?248:h0<.22?64:112,tg=petal?212:h0<.22?96:142,tb=petal?52:h0<.22?34:42;
+     sr=sr+(tr-sr)*bloomFade*.78;sg=sg+(tg-sg)*bloomFade*.78;sb=sb+(tb-sb)*bloomFade*.78;
+    }
+    const edgeSoft=sm(border-8,border,distance);
+    if(edgeSoft>0){
+     const idx=row+(F(x*.5)&511),bc=base[idx];
+     const er=bc&255,eg=(bc>>8)&255,eb=(bc>>16)&255;
+     r=sr+(er-sr)*edgeSoft;gr=sg+(eg-sg)*edgeSoft;b=sb+(eb-sb)*edgeSoft;
+    }else{r=sr;gr=sg;b=sb;}
+   }else if(inBelt&&distance<border+3.5){
+    // Narrow sandy Provence country lane bordering the sunflower field.
+    r=224;gr=195;b=142;
+   }else{
+    const idx=row+(F(x*.5)&511);
+    const bc=base[idx];
+    const br=bc&255,bg=(bc>>8)&255,bb=(bc>>16)&255;
+    if(detailMix>0){
+     const dc=detail[idx];
+     const dr=dc&255,dg=(dc>>8)&255,db=(dc>>16)&255;
+     r=br+(dr-br)*detailMix;gr=bg+(dg-bg)*detailMix;b=bb+(db-bb)*detailMix;
+    }else{r=br;gr=bg;b=bb;}
+   }
+   const rr=R(r*(1-fog)+fogR*fog),gg=R(gr*(1-fog)+fogG*fog),bb2=R(b*(1-fog)+fogB*fog);
+   p[y*W+i]=0xff000000|(bb2<<16)|(gg<<8)|rr;
+  }
+ }
+ g.putImageData(pixels,0,0,0,max(0,hyI),W,H-max(0,hyI));
+}
+function provCypress(x,y,k,n){
+ const h=(9+rand(n+5)*5)*k;
+ if(h<2.5||y-h>H||y<0)return;
+ const w=max(1,h*.22);
+ box(x-w*.3,y-h*.18,max(1,w*.6),max(1,h*.2),'#594230');
+ oval(x,y-h*.56,w,h*.48,'#27472d');
+ oval(x-w*.28,y-h*.62,max(1,w*.52),max(1,h*.34),'#497036');
+}
+function provMiniFlower(x,y,h,n){
+ const s=max(2,R(h)),w=max(2,R(s*.75));
+ box(x-1,y-s*.65,max(1,R(w*.35)),max(1,R(s*.65)),'#3e6a24');
+ box(x-w*.45,y-s*.55,w,max(1,R(s*.3)),'#5d8a27');
+ const head=max(2,R(s*.45));
+ box(x-head*.5,y-s,head,head,(n&1)?'#ffdb18':'#f4be1c');
+ if(head>=3)box(x-head*.2,y-s+head*.25,max(1,R(head*.45)),max(1,R(head*.45)),'#5a301c');
+}
 function farm(x,y,k,n){
  if(y>H+18*k)return;
  const wide=cap?7:3;
@@ -143,13 +312,6 @@ function farm(x,y,k,n){
   const a=x+(i*6-19)*k,h=(4+rand(n+77*i)*8)*k;
   oval(a,y-h*.5,1.25*k,h*.53,'#274537');oval(a-.5*k,y-h*.62,.65*k,h*.35,'#617634')
  }
-}
-function tractor(x,y,k){
- for(const [a,r] of [[-5,3],[6,2]]){
-  oval(x+a*k,y-r*k,r*k,r*k,'#272639');oval(x+a*k,y-r*k,r*k*.5,r*k*.5,'#dfa34c')
- }
- box(x-6*k,y-7*k,13*k,3*k,'#c03626');box(x-7*k,y-12*k,7*k,5*k,'#433f41');
- box(x-6*k,y-11*k,5*k,4*k,'#a1d7dd');box(x-8*k,y-13*k,10*k,k,'#ffba69');box(x+4*k,y-10*k,k,3*k,'#503935')
 }
 // Root stays at the projected soil point. Only the stem, leaves and bloom bend.
 function flower(type,bend){
@@ -239,10 +401,10 @@ function hills(){
 const shadeBuffer=make(350,154),shadeCtx=shadeBuffer.getContext('2d');
 let attitude;
 function sunShadow(s){
- if(z>=16||s.night>.85)return;
+ if(z>=18||s.night>.85)return;
  const env=window.V16env?.state?.(),sun=env?max(-1,min(1,2*(env.minute-env.rise)/max(1,env.set-env.rise)-1)):0;
  const a=attitude||{x:.48,roll:0,pitch:0,yaw:0,zoom:1.66};
- const len=min(2.65,a.zoom*min(W*.0032,2.052))*(1-.3*sm(0,16,z));
+ const len=min(2.65,a.zoom*min(W*.0032,2.052))*(1-.3*sm(0,18,z));
  const sx=-.32-sun*1.08,depth=.174;
  shadeCtx.clearRect(0,0,350,154);
  shadeCtx.fillStyle='#17221e';
@@ -253,35 +415,52 @@ function sunShadow(s){
   shadeCtx.closePath();shadeCtx.fill()
  };
  paint195(0,0,t,a.pitch,a.roll,a.yaw,.14,0,false,1,false,{project,face});
- g.globalAlpha=.59*(1-sm(1,16,z))*(1-(s.cover||0)*.8)*(1-(s.night||0));
- draw(shadeBuffer,W*a.x-175+sx*(42+z*6),max(fieldEdge()+52,282+z*7)-77,350,154);
+ g.globalAlpha=.56*(1-sm(1,18,z))*(1-(s.cover||0)*.8)*(1-(s.night||0));
+ draw(shadeBuffer,W*a.x-175+sx*(42+z*6),hy+86+z*7-77,350,154);
  g.globalAlpha=1
 }
 function meadow(s){
- 
- if(z<70){g.globalAlpha=1-sm(20,70,z);slots(108,399,30,19,(x,y,k)=>tractor(x,y+5,k*.34),t*2.5);g.globalAlpha=1}
- const near=1-sm(29,51,z);
- if(!near)return;
- g.globalAlpha=near;
- for(let j=16;j>=0;j--){
-  const d=6.4*Math.exp(j*.122),k=focal/d;
-  if(hy+(eye-2.65)*k>H+8)continue;
-  slots(d,.85+.55*sm(16,43,d),46,519*j,(x,y,k,n)=>{
-   const phase=rand(n+120),height=k*(1.12+.47*phase),wx=cam+(x-W*.5)/k;
-   const age=(cam-wx)/32, gust=sin(wx*.64+d*.74-t*3.1)+.5*sin(t*4+phase*6);
+ // World-anchored Provence farmhouses and cypress rows beyond the main sunflower belt.
+ for(const d of [540,360,240,165,112,84]){
+  const k=focal/d,y=hy+eye*k;
+  if(y<hy||y-18*k>H+12)continue;
+  if(d>=112&&d<=360)slots(d,260+d*.4,90,d*17,(x,yy,kk,n)=>{
+   if(rand(n+302)>.45)farm(x,yy,kk*.85,n);
+  });
+  slots(d,d<130?34:56,48,d*43,(x,yy,kk,n)=>{
+   if(rand(n+71)>.52)provCypress(x,yy,kk,n);
+  });
+ }
+ // Continuous sunflower canopy from 74m down to 6.2m: rows shrink naturally with
+ // altitude and scroll off the bottom instead of ghost-fading in mid-air.
+ for(let j=25;j>=0;j--){
+  const d=6.2*Math.exp(j*.10),k=focal/d,maxH=k*1.75,yBase=hy+eye*k;
+  if(yBase-maxH>H+4||yBase<hy+1||maxH<3.2)continue;
+  const rowAlpha=sm(3.2,6.8,maxH);
+  g.globalAlpha=rowAlpha;
+  const step=.82+.72*sm(14,56,d);
+  const wakeScale=1-sm(0,24,z);
+  const useMini=maxH<11;
+  slots(d,step,44,519*j,(x,y,k,n)=>{
+   const phase=rand(n+120),wx=cam+(x-W*.5)/k;
+   const border=76+10*sin(wx*.019)+5*cos(wx*.047);
+   if(d>=border-1)return;
+   const height=k*(1.12+.48*phase);
+   if(useMini){provMiniFlower(x,y,height,n);return;}
+   const age=(cam-wx)/32,gust=sin(wx*.64+d*.74-t*3.1)+.5*sin(t*4+phase*6);
    const wave=(1+min(2,wind/11))*gust;
-   const wake=age>0?min(1,age*10)*Math.exp(-age*2.55)*sin(age*11+.19)*26*near:0;
+   const wake=wakeScale>0&&age>0?min(1,age*10)*Math.exp(-age*2.55)*sin(age*11+.19)*24*wakeScale:0;
    const bend=R(max(-12,min(12,wave+1.8*phase+wake)));
    const h=R(height*(1-.017*abs(wake))),w=R(h*.82);
-   draw(flower(n&3,bend),x-w*.5,y-h,w,h+1)
-  })
+   draw(flower(n&3,bend),x-w*.5,y-h,w,h+1);
+  });
  }
  g.globalAlpha=1;
  sunShadow(s);
  const wake=1-sm(0,15,z);
  for(let i=0;i<165&&wake;i++){
   const age=mod(t*(.71+rand(i)*.42)+rand(i+17),1);
-  const x=W*.48-age*410+sin(i+age*10)*16,y=248+rand(i+47)*38-(76+rand(i+32)*69)*sin(age*PI*.85)+z*8;
+  const x=W*.48-age*410+sin(i+age*10)*16,y=hy+42+rand(i+47)*38-(76+rand(i+32)*69)*sin(age*PI*.85)+z*7;
   g.globalAlpha=wake*sm(0,.13,age)*(1-sm(.63,1,age));
   box(x,y,i%3?2:4+sin(age*17+i)*2,i%3?1:3,i%3?'#ffed87':'#ffb815')
  }
@@ -393,14 +572,23 @@ function scene(out,w,h,id,alt,time,s={},weather={}){
  g.imageSmoothingEnabled=false;g.clearRect(0,0,W,H);
  t=time;z=max(0,alt);cap=id==='mosaic';wind=Number(weather.wind)||0;
  const rise=sm(0,1750,z);
- eye=4.3+z*.46;cam=t*32;hy=213-59*rise+max(0,z-1750)*.1;focal=278-64*rise;
- ranges();hills();
- if(cap)valley(s,weather);else meadow(s);
+ if(cap){
+  eye=4.3+z*.46;cam=t*32;hy=213-59*rise+max(0,z-1750)*.1;focal=278-64*rise;
+  ranges();hills();valley(s,weather);
+ }else{
+  // Single unified horizon descending smoothly with altitude; mountains, ground
+  // and sunflowers share the exact same world coordinates with zero wobble.
+  const hyF=202+z*.062+12*sm(0,450,z),hyI=R(hyF);
+  hy=hyI;eye=4.4+z*.42;cam=t*32;focal=285;
+  provRanges(hyI,rise);
+  provGround(hyI,rise);
+  meadow(s);
+ }
  g.save();g.globalCompositeOperation='source-atop';
  function tint(color,a){if(a>0){g.globalAlpha=min(1,a);box(0,0,W,H,color)}}
- tint('#ffdfb6',.24*rise);tint('#52556b',.42*s.cover);tint('#fc7022',.31*max(s.dusk,s.dawn));tint('#0c1739',.83*s.night);
+ tint('#ffdfb6',.22*rise);tint('#52556b',.42*s.cover);tint('#fc7022',.31*max(s.dusk,s.dawn));tint('#0c1739',.83*s.night);
  g.restore();
- out.save();out.imageSmoothingEnabled=false;out.globalAlpha=1-sm(1950,2850,z);
+ out.save();out.imageSmoothingEnabled=false;out.globalAlpha=1-sm(cap?1950:2200,2850,z);
  out.drawImage(buf,0,0,w,h);out.restore()
 }
 const close=a=>1-sm(12,790,a);

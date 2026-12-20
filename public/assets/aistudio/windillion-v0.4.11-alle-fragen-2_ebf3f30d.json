@@ -1,0 +1,533 @@
+{
+  "version": "0.4.11",
+  "lang": "de",
+  "players": [
+    {
+      "name": "Du",
+      "questions": [
+        {
+          "number": 1,
+          "category": "Nenne einen Bereich des elektromagnetischen Spektrums.",
+          "answer": "sichtbares Licht",
+          "input": "sichtbare licht",
+          "valid": true,
+          "score": 5,
+          "reason": "",
+          "comment": "",
+          "assessment": {
+            "version": "0.4.7",
+            "sample_size": 100000,
+            "any_count": 95000,
+            "answer_count": 71250,
+            "frequency_pct": 71.25,
+            "answerable_pct": 95,
+            "conditional_pct": 75,
+            "scoring_scale": "global-log-v1",
+            "rarity_provider": "Gemini",
+            "rarity_model": "gemini-3.5-flash-lite",
+            "rarity_cached": false,
+            "validity_provider": "Gemini",
+            "validity_model": "gemini-3.5-flash-lite",
+            "provider": "Gemini",
+            "model": "gemini-3.5-flash-lite",
+            "timing_id": "7aff4972-f661-43bb-8333-df9250eb6ba6",
+            "timing_snapshot": {
+              "gemini": {
+                "state": "ok",
+                "ms": 570,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            }
+          },
+          "review_attempts": [
+            {
+              "answer": "sichtbare licht",
+              "valid": true,
+              "score": 5,
+              "assessment": {
+                "version": "0.4.7",
+                "sample_size": 100000,
+                "any_count": 95000,
+                "answer_count": 71250,
+                "frequency_pct": 71.25,
+                "answerable_pct": 95,
+                "conditional_pct": 75,
+                "scoring_scale": "global-log-v1",
+                "rarity_provider": "Gemini",
+                "rarity_model": "gemini-3.5-flash-lite",
+                "rarity_cached": false,
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "7aff4972-f661-43bb-8333-df9250eb6ba6",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 570,
+                    "valid": true,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            }
+          ],
+          "timings": {
+            "id": "7aff4972-f661-43bb-8333-df9250eb6ba6",
+            "started": 1797771409060,
+            "providers": {
+              "gemini": {
+                "state": "ok",
+                "ms": 570,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            },
+            "rarity": {
+              "state": "ok",
+              "ms": 0,
+              "source": "Gemini",
+              "combined": true,
+              "attempts": []
+            }
+          }
+        },
+        {
+          "number": 2,
+          "category": "Nenne eine literarische Form, die zur Lyrik gehört.",
+          "answer": "sonett",
+          "input": "sonett",
+          "valid": true,
+          "score": 25,
+          "reason": "",
+          "comment": "",
+          "assessment": {
+            "version": "19.0.10-r1",
+            "cached": true,
+            "prepared": true,
+            "any_count": 42000,
+            "frequency_pct": 6.72,
+            "scoring_scale": "global-log-v1",
+            "validity_provider": "Windillion",
+            "validity_model": "Prepared answers",
+            "provider": "Windillion",
+            "model": "Prepared answers",
+            "rarity_provider": "Windillion",
+            "rarity_model": "Prepared answers",
+            "rarity_cached": true,
+            "timing_cache": true
+          },
+          "review_attempts": [
+            {
+              "answer": "anapäst",
+              "valid": false,
+              "score": 0,
+              "assessment": {
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "fcef75a2-2483-4f73-8bba-6ae8c532273c",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 376,
+                    "valid": false,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            },
+            {
+              "answer": "sonett",
+              "valid": true,
+              "score": 25,
+              "assessment": {
+                "version": "19.0.10-r1",
+                "cached": true,
+                "prepared": true,
+                "any_count": 42000,
+                "frequency_pct": 6.72,
+                "scoring_scale": "global-log-v1",
+                "validity_provider": "Windillion",
+                "validity_model": "Prepared answers",
+                "provider": "Windillion",
+                "model": "Prepared answers",
+                "rarity_provider": "Windillion",
+                "rarity_model": "Prepared answers",
+                "rarity_cached": true,
+                "timing_cache": true
+              },
+              "comment": ""
+            }
+          ],
+          "timings": {
+            "state": "cache"
+          }
+        },
+        {
+          "number": 3,
+          "category": "Nenne einen afrikanischen Fluss, der nicht der Nil ist.",
+          "answer": "niger",
+          "input": "niger",
+          "valid": true,
+          "score": 10,
+          "reason": "",
+          "comment": "",
+          "assessment": {
+            "version": "19.0.10-r1",
+            "cached": true,
+            "prepared": true,
+            "any_count": 80000,
+            "frequency_pct": 16,
+            "scoring_scale": "global-log-v1",
+            "validity_provider": "Windillion",
+            "validity_model": "Prepared answers",
+            "provider": "Windillion",
+            "model": "Prepared answers",
+            "rarity_provider": "Windillion",
+            "rarity_model": "Prepared answers",
+            "rarity_cached": true,
+            "timing_cache": true
+          },
+          "review_attempts": [
+            {
+              "answer": "niger",
+              "valid": true,
+              "score": 10,
+              "assessment": {
+                "version": "19.0.10-r1",
+                "cached": true,
+                "prepared": true,
+                "any_count": 80000,
+                "frequency_pct": 16,
+                "scoring_scale": "global-log-v1",
+                "validity_provider": "Windillion",
+                "validity_model": "Prepared answers",
+                "provider": "Windillion",
+                "model": "Prepared answers",
+                "rarity_provider": "Windillion",
+                "rarity_model": "Prepared answers",
+                "rarity_cached": true,
+                "timing_cache": true
+              },
+              "comment": ""
+            }
+          ],
+          "timings": {
+            "state": "cache"
+          }
+        },
+        {
+          "number": 4,
+          "category": "Nenne eine Farbe, die in einer Nationalflagge vorkommt.",
+          "answer": "",
+          "input": "",
+          "valid": false,
+          "score": 0,
+          "reason": "timeout",
+          "comment": "Die Zeit ist abgelaufen. Abwind.",
+          "assessment": null,
+          "review_attempts": [
+            {
+              "answer": "pink",
+              "valid": false,
+              "score": 0,
+              "assessment": {
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "51eca56c-492e-4de2-a225-5c2b64de0925",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 421,
+                    "valid": false,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            },
+            {
+              "answer": "rosa",
+              "valid": false,
+              "score": 0,
+              "assessment": {
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "74d08d14-8224-4dee-a53c-c9e36d15b0e3",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 447,
+                    "valid": false,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            },
+            {
+              "answer": "pink",
+              "valid": false,
+              "score": 0,
+              "assessment": {
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "b1bd7142-25d4-476f-8f82-6a7980f06d5b",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 407,
+                    "valid": false,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            },
+            {
+              "answer": "pink in nepal",
+              "valid": false,
+              "score": 0,
+              "assessment": {
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "df0e0a00-2faf-448d-97f1-95748bc8dc50",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 406,
+                    "valid": false,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            }
+          ],
+          "timings": null
+        },
+        {
+          "number": 5,
+          "category": "Nenne eine politische Ideologie mit einem etablierten Namen.",
+          "answer": "Luxemburgismus",
+          "input": "luxemburgism",
+          "valid": true,
+          "score": 5,
+          "reason": "",
+          "comment": "",
+          "assessment": {
+            "version": "0.4.7",
+            "sample_size": 100000,
+            "any_count": 45000,
+            "answer_count": 38250,
+            "frequency_pct": 38.25,
+            "answerable_pct": 45,
+            "conditional_pct": 85,
+            "scoring_scale": "global-log-v1",
+            "rarity_provider": "Gemini",
+            "rarity_model": "gemini-3.5-flash-lite",
+            "rarity_cached": false,
+            "validity_provider": "Gemini",
+            "validity_model": "gemini-3.5-flash-lite",
+            "provider": "Gemini",
+            "model": "gemini-3.5-flash-lite",
+            "timing_id": "ac142318-1d64-403d-a7b8-65b0bb28acbc",
+            "timing_snapshot": {
+              "gemini": {
+                "state": "ok",
+                "ms": 390,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            }
+          },
+          "review_attempts": [
+            {
+              "answer": "luxemburgism",
+              "valid": true,
+              "score": 5,
+              "assessment": {
+                "version": "0.4.7",
+                "sample_size": 100000,
+                "any_count": 45000,
+                "answer_count": 38250,
+                "frequency_pct": 38.25,
+                "answerable_pct": 45,
+                "conditional_pct": 85,
+                "scoring_scale": "global-log-v1",
+                "rarity_provider": "Gemini",
+                "rarity_model": "gemini-3.5-flash-lite",
+                "rarity_cached": false,
+                "validity_provider": "Gemini",
+                "validity_model": "gemini-3.5-flash-lite",
+                "provider": "Gemini",
+                "model": "gemini-3.5-flash-lite",
+                "timing_id": "ac142318-1d64-403d-a7b8-65b0bb28acbc",
+                "timing_snapshot": {
+                  "gemini": {
+                    "state": "ok",
+                    "ms": 390,
+                    "valid": true,
+                    "source": "Gemini"
+                  },
+                  "nemotron": {
+                    "state": "standby"
+                  },
+                  "deepseek": {
+                    "state": "standby"
+                  }
+                }
+              },
+              "comment": ""
+            }
+          ],
+          "timings": {
+            "id": "ac142318-1d64-403d-a7b8-65b0bb28acbc",
+            "started": 1797771506907,
+            "providers": {
+              "gemini": {
+                "state": "ok",
+                "ms": 390,
+                "valid": true,
+                "source": "Gemini"
+              },
+              "nemotron": {
+                "state": "standby"
+              },
+              "deepseek": {
+                "state": "standby"
+              }
+            },
+            "rarity": {
+              "state": "ok",
+              "ms": 0,
+              "source": "Gemini",
+              "combined": true,
+              "attempts": []
+            }
+          }
+        },
+        {
+          "number": 6,
+          "category": "Nenne einen Musikstil aus der elektronischen Tanzmusik.",
+          "answer": "house",
+          "input": "house",
+          "valid": true,
+          "score": 20,
+          "reason": "",
+          "comment": "",
+          "assessment": {
+            "version": "19.0.10-r1",
+            "cached": true,
+            "prepared": true,
+            "any_count": 65000,
+            "frequency_pct": 8.45,
+            "scoring_scale": "global-log-v1",
+            "validity_provider": "Windillion",
+            "validity_model": "Prepared answers",
+            "provider": "Windillion",
+            "model": "Prepared answers",
+            "rarity_provider": "Windillion",
+            "rarity_model": "Prepared answers",
+            "rarity_cached": true,
+            "timing_cache": true
+          },
+          "review_attempts": [
+            {
+              "answer": "house",
+              "valid": true,
+              "score": 20,
+              "assessment": {
+                "version": "19.0.10-r1",
+                "cached": true,
+                "prepared": true,
+                "any_count": 65000,
+                "frequency_pct": 8.45,
+                "scoring_scale": "global-log-v1",
+                "validity_provider": "Windillion",
+                "validity_model": "Prepared answers",
+                "provider": "Windillion",
+                "model": "Prepared answers",
+                "rarity_provider": "Windillion",
+                "rarity_model": "Prepared answers",
+                "rarity_cached": true,
+                "timing_cache": true
+              },
+              "comment": ""
+            }
+          ],
+          "timings": {
+            "state": "cache"
+          }
+        }
+      ]
+    }
+  ]
+}
