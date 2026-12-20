@@ -1,14 +1,4 @@
-/* Windillion 0.4.23 · Malediven (Maldives) Pure Side-View Low-Flight Pixel Art Biome.
- * - 100% Vanilla sky/clouds compatibility (clean low-altitude sky tint fading out cleanly on climb)
- * - ZERO underwater stickers, ZERO 3-pixel birds, ZERO midground/foreground seam
- * - True horizontal low-altitude water perspective: fast-rushing foreground wave crests below the
- *   glider, mirror aircraft reflection + crisp projected shadow directly underneath, and distant
- *   side-profile islands (palms, sandbanks, overwater stilt bungalows + vertical reflections) kept
- *   cleanly back near the horizon so the plane unmistakably flies in open foreground airspace!
- * - Tight, aerodynamic flying-pixel Gischt spray & long white horizontal foaming V-wake strictly on
- *   the foreground water surface (never reaching up into the islands)
- * - Crisp pixelated water spray droplets misting the screen edges during ultra-low skimming (0–40m)
- */
+/* Windillion 0.4.24 · Malediven · Lagune und Spiegelung */
 window.Maldives=(()=>{
 'use strict';
 const {sin,cos,min,max,round:R,floor:F,ceil:C,abs,sqrt,pow,PI}=Math;
@@ -98,7 +88,7 @@ function sprite(key,w,h,paint){
 // Runtime canvas state
 const buf=make(640,360);
 const shadeBuf=make(350,154),shadeCtx=shadeBuf.getContext('2d');
-let g=buf.getContext('2d'),W=640,H=360,t=0,z=0,wind=8,clock=0,activeFlag=false,playing=false,attitude=null;
+let g=buf.getContext('2d'),W=640,H=360,t=0,z=0,wind=8,clock=0,activeFlag=false,playing=false;
 const fbox=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(R(x),R(y),max(1,R(w)),max(1,R(h)))};
 function foval(x,y,rx,ry,c){
  g.fillStyle=c;
@@ -383,45 +373,6 @@ function farHorizonIsland(variant){
  });
 }
 
-// --- 4. Side-Profile Boats & Distant Seaplane ---
-function catamaranSprite(variant){
- const sailC=[['#ffffff','#d8eff7'],['#fff6e3','#f28b50'],['#ffffff','#35bfd1']][variant%3];
- return sprite('cat0423_'+variant,40,30,({pt,box,line,poly})=>{
-  const wy=27;
-  box(7,wy-2,24,2,'#f7fcff');box(9,wy-1,20,1,'#b5d4e2');
-  box(11,wy-4,15,2,'#ffffff');box(15,wy-4,6,1,'#295a73');
-  box(20,4,1,20,'#546b78');
-  poly(sailC[0],20,5,9,22,20,22);
-  poly(sailC[1],20,5,15,22,20,22);
-  poly('#ffffff',21,8,31,22,21,22);
-  line('#d9eff7',21,9,29,22);
-  pt(20,3,'#ff6247');
- });
-}
-
-function dhoniSprite(){
- return sprite('dhoni0423',36,16,({pt,box,poly})=>{
-  const wy=13;
-  poly('#4a2f1d',4,wy-3,30,wy-3,27,wy,8,wy);
-  poly('#8c5a37',5,wy-4,29,wy-4,28,wy-2,6,wy-2);
-  box(6,wy-4,22,1,'#d4a26a');
-  pt(30,wy-5,'#8c5a37');pt(31,wy-6,'#d4a26a');pt(31,wy-7,'#fff3db');
-  box(11,wy-8,12,4,'#fff7e6');box(10,wy-9,14,1,'#1e8ba6');
-  box(13,wy-7,3,2,'#264c63');box(18,wy-7,3,2,'#264c63');
- });
-}
-
-function speedboatSprite(){
- return sprite('speed0423',28,12,({pt,box,poly})=>{
-  const wy=9;
-  poly('#ffffff',3,wy-3,24,wy-3,21,wy,5,wy);
-  box(5,wy-2,17,1,'#16789c');
-  poly('#215873',12,wy-6,18,wy-3,10,wy-3);
-  box(10,wy-5,4,2,'#82dcf0');
-  pt(4,wy-4,'#3c4e5c');
- });
-}
-
 function seaplaneSprite(){
  return sprite('sea0423',34,13,({box,line,poly})=>{
   box(7,4,17,3,'#ffffff');box(8,6,15,1,'#d9383a');
@@ -481,25 +432,24 @@ function drawOceanBase(hyI,sc,s,cam){
  g.globalAlpha=1;
 
  // Perspective-accurate non-grid horizontal wave rows: speed & scale accelerate dramatically toward foreground!
- const nRows=30;
+ const nRows=52;
  const waveLit=dusk>.32?'#ffe2b5':night>.55?'#4682a3':'#c8fbff';
  const waveShd=dusk>.32?'#295473':night>.55?'#07182e':'#0e7299';
  for(let r=0;r<nRows;r++){
-  const u=pow(r/(nRows-1),1.82); // tight near horizon, wide & fast in foreground!
+  const u=pow(r/(nRows-1),1.32); // tight near horizon, wide & fast in foreground!
   const baseY=hyI+2+u*(oceanH-4);
   if(baseY>=H)break;
-  // Exponentially faster scroll near bottom -> immediate unmistakable sense of horizontal low-altitude speed!
-  const speed=(.25+pow(u,1.65)*14.5)*sc;
-  const cellSpan=max(30,R((34+u*155)*(.65+.35*sc)));
-  const scroll=cam*speed;
+  
+  const cellSpan=max(30,R(25+u*68));
+  const scroll=cam*(.23+u*7.9);
   const i0=F((scroll-60)/cellSpan)-1,i1=F((scroll+W+60)/cellSpan)+1;
   for(let wi=i0;wi<=i1;wi++){
    const seed=wi*131+r*977+17;
    if(hash(seed)<.26)continue;
    const wx=(wi+hash(seed+3)*.82)*cellSpan-scroll;
    const wy=baseY+(hash(seed+7)-.5)*(1.5+u*2.5);
-   const segW=max(4,R((5+u*44)*(.55+hash(seed+11)*.9)*(.65+.35*sc)));
-   const hPix=u>.72?2:1;
+   const segW=max(4,R((3+u*18)*(.55+hash(seed+11)*.9)));
+   const hPix=u>.84&&hash(seed+32)>.72?2:1;
    g.globalAlpha=(.13+.13*u)*(1-night*.45);
    fbox(wx,wy,segW,hPix,waveShd);
    g.globalAlpha=(.18+.16*(1-u*.25))*(1-cover*.5)*(1-night*.55);
@@ -523,51 +473,10 @@ function drawOceanBase(hyI,sc,s,cam){
  g.globalAlpha=1;
 }
 
-// Fast-rushing foreground wave crests right along the bottom edge (in FRONT of the plane's flight lane —
-// the ocean equivalent of Provence's rushing foreground sunflower rows, selling ultra-low altitude & speed!)
-function drawForegroundSpeedWaves(hyI,sc,s,cam){
- const nearFade=1-sm(15,170,z);
- if(nearFade<=.02)return;
- const dusk=max(s.dusk||0,s.dawn||0),night=s.night||0;
- const crestDark=night>.55?'#08243d':dusk>.32?'#295b73':'#0e799e';
- const crestMid=night>.55?'#1c5675':dusk>.32?'#4f95a1':'#22b3c7';
- const crestFoam=night>.55?'#74bfd4':dusk>.32?'#ffebd1':'#e6ffff';
-
- for(let row=0;row<4;row++){
-  const u=row/3; // 0 = just in front of plane wake, 1 = bottom edge rushing past camera!
-  const yBase=H-72+u*64+(1-sc)*35;
-  if(yBase>=H+8||yBase<=hyI+65)continue;
-  const speed=(10.5+u*11.5)*sc;
-  const cell=135+row*38;
-  const scroll=cam*speed;
-  const i0=F((scroll-90)/cell)-1,i1=F((scroll+W+90)/cell)+1;
-  for(let wi=i0;wi<=i1;wi++){
-   const sd=wi*173+row*619+5;
-   if(hash(sd)<.32)continue;
-   const x=(wi+hash(sd+3)*.78)*cell-scroll;
-   const y=yBase+(hash(sd+7)-.5)*9;
-   const len=R((28+u*44)*(.65+hash(sd+11)*.75));
-   const hh=row>=2?3:2;
-   // Shaded horizontal wave trough + sunlit aqua crest + crisp rushing foam tip
-   g.globalAlpha=nearFade*(.34+.22*u);
-   fbox(x,y+1,len,hh,crestDark);
-   g.globalAlpha=nearFade*(.42+.18*u);
-   fbox(x+2,y,max(6,R(len*.78)),max(1,hh-1),crestMid);
-   g.globalAlpha=nearFade*(.46+.24*u)*(1-night*.45);
-   fbox(x+R(len*.18),y-1,max(4,R(len*.38)),1,crestFoam);
-   if(hash(sd+19)>.55){
-    fbox(x+R(len*.65),y-1,max(2,R(len*.14)),1,'#ffffff');
-   }
-  }
- }
- g.globalAlpha=1;
-}
-
-// --- 7. Aerial Coral Atoll Rings (only emerge high up during climb 150m+) ---
 function drawAerialAtolls(hyI,sc,cam,night){
  const alpha=sm(150,480,z);
  if(alpha<=.02)return;
- const step=220,camFar=cam*.42,aScale=max(.36,sc);
+ const step=220,camFar=cam*.42,aScale=sc;
  const span=(W*.5+120)/aScale;
  const i0=F((camFar-span)/step)-1,i1=F((camFar+span)/step)+1;
  for(let wi=i0;wi<=i1;wi++){
@@ -586,237 +495,90 @@ function drawAerialAtolls(hyI,sc,cam,night){
  g.globalAlpha=1;
 }
 
-// --- 8. Direct Mirror Glider Reflection + Crisp Sun Shadow on the Water Surface! ---
-// The #1 visual cue for ultra-low altitude over water (Porco Rosso style): at 0m the reflection
-// and dark shadow glide RIGHT under the plane's belly, separating downward as altitude rises!
-function drawPlaneWaterReflectionAndShadow(hyI,s){
- if(z>=72)return;
- const a=attitude||{x:.48,y:.56,roll:0,pitch:0,yaw:0,zoom:1.55};
- const px=W*a.x,py=H*(a.y??.56);
- const waterY=min(H-22,max(hyI+58,py+20+z*1.05));
- const lowFactor=1-sm(2,72,z);
- const night=s.night||0,cover=s.cover||0;
- const env=window.V16env?.state?.();
- const sun=env?max(-1,min(1,2*(env.minute-env.rise)/max(1,env.set-env.rise)-1)):0;
-
- if(typeof window.paint195==='function'){
-  const len=min(2.45,a.zoom*min(W*.0032,2.052))*(1-.32*sm(0,72,z));
-  const sx=-.24-sun*.78,depth=.174;
-  // A. Crisp dark glider shadow right on the water surface
-  const shAlpha=.46*lowFactor*(1-cover*.7)*(1-night*.9);
-  if(shAlpha>.02){
+// The 73-unit fuselage represents about 7.3 metres. Calculate the water
+// footprint in the same pixel space as the current aircraft, including zoom.
+const air=make(1,1),ac=air.getContext('2d');
+let light={},viewWidth=640,viewHeight=360;
+function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
+ const drawPlane=target=>window.Kilimanjaro.plane(target,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom);
+ if(z>=32){drawPlane(out);return}
+ const w=viewWidth,h=viewHeight;
+ if(air.width!==w||air.height!==h){air.width=w;air.height=h}
+ ac.clearRect(0,0,w,h);ac.imageSmoothingEnabled=false;
+ // Draw only once so the mirror includes the exact decals, pose and livery.
+ drawPlane(ac);
+ const k=min(w*.0032,h*.0057)*zoom;
+ const seaY=y+(15+10*z)*k;
+ const night=light.night||0,cover=light.cover||0;
+ const chop=sat(wind/32);
+ out.save();out.imageSmoothingEnabled=false;
+ if(seaY<h+40*k){
+  const env=window.V16env?.state?.();
+  const sun=env?sat((env.minute-env.rise)/max(1,env.set-env.rise)):0.5;
+  const sx=-.50-.75*sun;
+  if(typeof window.paint195==='function'&&night<.98){
    shadeCtx.clearRect(0,0,350,154);
-   shadeCtx.fillStyle='#06344a';
-   const project=(xx,yy,h)=>[175+len*(yy+sx*h-xx*(a.yaw+.07)),77+len*depth*(xx-.52*h)];
+   shadeCtx.fillStyle='#042f47';
+   const project=(u,v,r)=>[175+3*(v+sx*r-u*.058),77+.314*(u-.5*r)];
    const face=pts=>{
     shadeCtx.beginPath();
-    for(const [x,y] of pts)shadeCtx.lineTo(R(x),R(y));
+    for(const [a,b] of pts)shadeCtx.lineTo(R(a),R(b));
     shadeCtx.closePath();shadeCtx.fill();
    };
-   window.paint195(0,0,t,a.pitch,a.roll,a.yaw,.14,0,false,1,false,{project,face});
-   g.globalAlpha=shAlpha;
-   draw(shadeBuf,px-175+sx*(18+z*2.1),waterY+4-77,350,154);
+   window.paint195(0,0,time,pitch*(1-.71*f)+(.017+.093*pulse)*f,roll*(1-.83*f),yaw*(1-.91*f)*(1-profile*.85),force,1-(1-profile)*(1-.72*f),false,1,false,{project,face});
+   out.globalAlpha=.22*(1-night)*(1-.82*cover)*(1-sm(0,16,z));
+   const size=k/3;
+   out.drawImage(shadeBuf,R(x+sx*(seaY-y)-175*size),R(seaY-77*size),R(350*size),R(154*size));
   }
-  // B. Shimmering bright-white mirror reflection of the glider right under its belly!
-  const refAlpha=.34*(1-sm(0,42,z))*(1-night*.65);
-  if(refAlpha>.02){
-   shadeCtx.clearRect(0,0,350,154);
-   shadeCtx.fillStyle='#dcfcff';
-   const projectRef=(xx,yy,h)=>[175+len*(yy-xx*(a.yaw+.05)),77+len*depth*(xx+.48*h)];
-   const faceRef=pts=>{
-    shadeCtx.beginPath();
-    for(const [x,y] of pts)shadeCtx.lineTo(R(x),R(y));
-    shadeCtx.closePath();shadeCtx.fill();
-   };
-   window.paint195(0,0,t,a.pitch,a.roll,a.yaw,.14,0,false,1,false,{project:projectRef,face:faceRef});
-   // Draw in 6 rippled horizontal strips so the aircraft reflection visibly shimmers on the waves!
-   for(let st=0;st<6;st++){
-    const sy=65+st*4;
-    const wig=sin(t*14+st*1.8)*2.5;
-    g.globalAlpha=refAlpha*(1-st*.11);
-    g.drawImage(shadeBuf,0,sy,350,4,R(px-175+wig),R(waterY-12+st*3),350,3);
-   }
+  // Mirror around the surface. Ripples displace separate pixel rows,
+  // with greater scatter towards the lower edge of the reflection.
+  const squeeze=.61-.08*chop,centre=seaY+(seaY-y)*squeeze;
+  const left=max(0,F(x-k*46)),right=min(w,C(x+k*42));
+  const opacity=(.68-.14*chop)*(1-night*.53)*(1-sm(0,9,z));
+  for(let row=max(0,C(seaY),F(centre-14*k));row<min(h,centre+21*k);row++){
+   const d=row-centre,u=d/max(k,1);
+   const phase=t*3.7+u*1.31,drift=sin(phase)+.61*sin(2.6*u-t*5.3);
+   const sy=R(y-d/squeeze+k*(.19+.29*chop)*drift);
+   if(sy<0||sy>=h)continue;
+   const dx=R(k*(.52+.59*chop)*drift*(1+abs(u)*.064));
+   const shimmer=.77+.23*cos(u*3.4-t*4);
+   out.globalAlpha=opacity*shimmer*(1-.58*sm(0,11,u));
+   out.drawImage(air,left,sy,right-left,1,left+dx,row,right-left,1);
   }
-  g.globalAlpha=1;
- }else{
-  g.globalAlpha=.42*lowFactor*(1-night*.85);
-  foval(px,waterY+3,30*(a.zoom||1),3,'#06344a');
-  g.globalAlpha=1;
+  // A few broken glints and tiny spray particles trailing the wings.
+  const wake=(1-sm(0,3.4,z))*(1-.63*night);
+  out.fillStyle=light.dusk>.4?'#ffe6c1':'#d5ffff';
+  for(let i=0;i<68&&wake>0;i++){
+   const u=mod(t*1.18+hash(i*47),1),side=i%2?1:-1;
+   const dx=k*(7+u*92),dy=k*side*(5+u*8+hash(29*i)*2);
+   const spray=i%4===0?sin(PI*u)*k*(2+hash(i)*5):0;
+   out.globalAlpha=wake*(.3+.38*hash(i+8))*sin(PI*u);
+   out.fillRect(R(x-dx),R(seaY+dy-spray),max(1,R(k*(spray ? .4 : 2.2*hash(i+23)))),1);
+  }
  }
+ out.globalAlpha=1;out.drawImage(air,0,0);out.restore();
 }
 
-// --- 9. Tight Aerodynamic Horizontal V-Wake & Flying Pixel GISCHT (strictly on foreground water — NEVER hits islands!) ---
-function drawPlaneWakeAndGischt(hyI,s){
- const wake=1-sm(4,74,z);
- if(wake<=.015)return;
- const a=attitude||{x:.48,y:.56,zoom:1.55};
- const px=W*a.x,py=H*(a.y??.56);
- // Water impact line sits cleanly in the open foreground ocean (well below all island shorelines!)
- const waterY=min(H-22,max(hyI+58,py+20+z*.95));
- const dusk=max(s.dusk||0,s.dawn||0),night=s.night||0;
- const troughCol=night>.55?'#061c30':dusk>.35?'#1f516b':'#085b78';
- const foamPure=night>.55?'#a6e3f2':dusk>.35?'#fff3de':'#ffffff';
- const foamMid=night>.55?'#64b5cc':dusk>.35?'#ffd8b0':'#cdfbfa';
- const foamEdge=night>.55?'#36829e':'#78ecec';
-
- // A. Long horizontal dark downwash groove + bright twin foaming V-wake along the water plane!
- const trailLen=R((265+wind*3.2)*wake);
- for(let k=0;k<trailLen;k+=2){
-  const u=k/max(1,trailLen);
-  const wx=px+4-k;
-  if(wx<-6)break;
-  // Perspective-flattened horizontal V-wake (narrow vertical spread so it lies FLAT on the horizontal sea!)
-  const spread=2.5+pow(u,1.25)*19*wake;
-  const fade=(1-u)*(1-u*.20)*wake;
-  if(u<.76){
-   g.globalAlpha=fade*.34;
-   fbox(wx,waterY-spread*.28,3,max(2,R(spread*.60)),troughCol);
-  }
-  const armH=max(1,R((3.0-u*2.0)*wake));
-  g.globalAlpha=fade*.96;
-  fbox(wx,waterY-spread*.42,3,armH,u<.48?foamPure:foamMid);
-  fbox(wx,waterY+spread*.48,3,armH+1,u<.52?foamPure:foamMid);
-  g.globalAlpha=fade*.54;
-  fbox(wx,waterY-spread*.54-1,3,1,foamEdge);
-  fbox(wx,waterY+spread*.60+armH,3,1,foamEdge);
-  if(u<.68&&(k%4===0)){
-   const waveOff=sin(k*.16-t*13)*spread*.24;
-   g.globalAlpha=fade*.76;
-   fbox(wx,waterY+waveOff,4,max(1,R(1.8*(1-u))),u<.38?foamPure:foamMid);
-  }
- }
-
- // B. Intense churning whitecap downwash spot right under the belly/wings
- for(let r=0;r<3;r++){
-  const ph=mod(t*2.8+r/3,1);
-  const rx=11+ph*28,ry=1.6+ph*3.8;
-  g.globalAlpha=(1-ph)*wake*.90;
-  for(let angI=0;angI<20;angI++){
-   const ang=angI/20*PI*2;
-   fbox(px-2-ph*22+cos(ang)*rx,waterY+sin(ang)*ry,ph<.32?3:2,1,ph<.45?foamPure:foamMid);
-  }
- }
-
- // C. Compact, aerodynamic FLYING PIXEL GISCHT whipped horizontally backward by slipstream!
- // Rises only 6–15px off waterY (NEVER shooting up into the distant islands!) with dense frothy pixels!
- const drops=R(145*wake);
- for(let i=0;i<drops;i++){
-  const speed=1.75+hash(i*17+3)*1.15;
-  const age=mod(t*speed+hash(i*37+11),1);
-  // Swept rapidly backward in the horizontal slipstream
-  const spreadX=age*(140+hash(i*19)*105);
-  const dx=px+2-spreadX;
-  if(dx<-12||dx>W+8)continue;
-  // Compact aerodynamic spray arc (max 15px lift above waterY — stays 100% in the foreground ocean!)
-  const peakH=(5+hash(i*23+5)*10)*wake*(.6+.4*sm(0,.4,1-age));
-  const arcY=sin(pow(age,.62)*PI)*peakH;
-  const flatSpread=(hash(i*41+7)-.5)*(4+age*14);
-  const dy=waterY+flatSpread-arcY;
-  const alpha=wake*sm(0,.08,age)*(1-sm(.52,1,age));
-  if(alpha<=.04)continue;
-
-  const kind=i%5;
-  if(kind===0&&age<.55){
-   // Frothy horizontal white spray burst (3px streak + trailing pixel)
-   g.globalAlpha=alpha*.96;
-   fbox(dx,dy,3,1,foamPure);
-   fbox(dx-1,dy+1,3,1,foamMid);
-   g.globalAlpha=alpha*.68;
-   fbox(dx-3,dy,1,1,foamPure);
-  }else if(kind<=2){
-   g.globalAlpha=alpha*.94;
-   fbox(dx,dy,2,1,age<.45?foamPure:foamMid);
-  }else{
-   g.globalAlpha=alpha*.82;
-   fbox(dx,dy,1,1,foamPure);
-  }
- }
- g.globalAlpha=1;
-}
-
-// --- 10. Pixelized Screen-Edge Sea-Spray Droplets (Lens Overlay during ultra-low Maldives flight 0–42m!) ---
-function overlay(out,w,h,alt,time,s={}){
- const intensity=1-sm(4,42,max(0,alt));
- if(intensity<=.02)return;
- const dusk=max(s.dusk||0,s.dawn||0),night=s.night||0;
- const bodyCol=night>.55?'#7bc5db':dusk>.35?'#ffe6c4':'#c8fbff';
- const rimCol=night>.55?'#1f5873':dusk>.35?'#7a8ea1':'#1b89a8';
- const glintCol=night>.55?'#d8f4ff':'#ffffff';
- const px=max(2,R(min(w,h)/240)); // crisp pixel size matching game pixel grid
-
- out.save();
- out.imageSmoothingEnabled=false;
- const count=18;
- for(let i=0;i<count;i++){
-  const lifeRate=.32+hash(i*29+5)*.38;
-  const phase=mod(time*lifeRate+hash(i*53+11)*7,1);
-  // Quick splash-in, linger briefly, gently trickle down & evaporate
-  const alpha=intensity*sm(0,.06,phase)*(1-sm(.55,1,phase))*.72;
-  if(alpha<=.03)continue;
-  // Place strictly around bottom & lower side margins so the center question HUD stays 100% clear!
-  const zone=i%3;
-  let sx,sy;
-  if(zone===0){
-   // Bottom margin across viewport
-   sx=(.04+hash(i*17+3)*.92)*w;
-   sy=(.83+hash(i*23+7)*.14)*h;
-  }else if(zone===1){
-   // Lower-left edge
-   sx=(.015+hash(i*19+9)*.11)*w;
-   sy=(.52+hash(i*31+13)*.42)*h;
-  }else{
-   // Lower-right edge
-   sx=(.875+hash(i*41+17)*.11)*w;
-   sy=(.52+hash(i*47+19)*.42)*h;
-  }
-  // Subtle wind-blown / gravity pixel drift while clinging to lens
-  const driftX=-phase*px*3.5;
-  const driftY=phase*phase*px*4.5;
-  const x=R((sx+driftX)/px)*px;
-  const y=R((sy+driftY)/px)*px;
-  const big=i%4===0;
-  const dw=big?3:2,dh=big?3:2;
-
-  // Translucent pixel water bead: soft rim + aqua body + bright 1px specular glint!
-  out.globalAlpha=alpha*.45;
-  out.fillStyle=rimCol;
-  out.fillRect(x,y+dh*px,dw*px,px);
-  out.globalAlpha=alpha*.62;
-  out.fillStyle=bodyCol;
-  out.fillRect(x,y,dw*px,dh*px);
-  out.globalAlpha=alpha*.95;
-  out.fillStyle=glintCol;
-  out.fillRect(x,y,px,px);
-  // Fine trailing micro-mist speck next to larger droplets
-  if(big&&phase<.65){
-   out.globalAlpha=alpha*.65;
-   out.fillRect(x-2*px,y+px,px,px);
-  }
- }
- out.restore();
-}
-
-// --- 11. Main Maldives Scene Renderer ---
 function scene(out,w,h,alt,time,s={},weather={}){
+ viewWidth=w;viewHeight=h;light=s;z=max(0,alt);
  if(alt>=2450)return;
  W=min(1000,max(1,R(360*w/h)));H=360;
  if(buf.width!==W)buf.width=W;
  g.imageSmoothingEnabled=false;g.clearRect(0,0,W,H);
- t=time;z=max(0,alt);wind=Number(weather.wind)||8;
+ t=time;z=max(0,alt);wind=Number.isFinite(weather.wind)?weather.wind:8;
  const dusk=max(s.dusk||0,s.dawn||0),night=s.night||0;
  const lit=dusk>.28||night>.24;
 
- // Horizon at 146px on low flight -> wide horizontal ocean foreground cleanly below all islands!
- const hyI=R(146+z*.088+12*sm(0,380,z));
+ const hyI=R(145+z*.098+12*sm(0,380,z));
  const sc=1/(1+z*.0025);
- const cam=t*32;
+ const cam=t*26;
 
  // 1. Continuous seamless ocean plane with perspective-true horizontal speed swells
  drawOceanBase(hyI,sc,s,cam);
 
  // 2. Far Horizon Atoll Islands (slow parallax cam*0.14 — drifts naturally past, NEVER frozen!)
  if(hyI<H+20){
-  const fStep=245,camFar=cam*.14,fScale=max(.40,sc*.80);
+  const fStep=245,camFar=cam*.16,fScale=sc*.64;
   const fSpan=(W*.5+120)/fScale;
   const fi0=F((camFar-fSpan)/fStep)-1,fi1=F((camFar+fSpan)/fStep)+1;
   for(let wi=fi0;wi<=fi1;wi++){
@@ -845,10 +607,9 @@ function scene(out,w,h,alt,time,s={},weather={}){
   }
  }
 
- // 5. Mid-Far Side-Profile Islands (cleanly back near horizon: hyI + 10*sc, parallax cam*0.42)
- const midFarY=hyI+10*sc;
+ const midFarY=hyI+7*sc;
  if(midFarY<H+40&&sc>.20){
-  const step=360,camMF=cam*.42,sMF=max(.34,sc*.50);
+  const step=360,camMF=cam*.46,sMF=sc*.42;
   const span=(W*.5+160)/sMF;
   const i0=F((camMF-span)/step)-1,i1=F((camMF+span)/step)+1;
   for(let wi=i0;wi<=i1;wi++){
@@ -865,11 +626,9 @@ function scene(out,w,h,alt,time,s={},weather={}){
   }
  }
 
- // 6. Hero Mid-Lagoon Side-Profile Islands (Resort Stilt Bungalows + Palm Islands at hyI + 24*sc —
- // kept cleanly BEHIND the plane & its spray so the glider clearly flies in open foreground airspace!)
- const midNearY=hyI+24*sc;
+ const midNearY=hyI+19*sc;
  if(midNearY<H+64&&sc>.18){
-  const step=490,camMN=cam*.86,sMN=max(.36,sc*.76);
+  const step=490,camMN=cam*.86,sMN=sc*.64;
   const span=(W*.5+240)/sMN;
   const i0=F((camMN-span)/step)-1,i1=F((camMN+span)/step)+1;
   for(let wi=i0;wi<=i1;wi++){
@@ -898,58 +657,6 @@ function scene(out,w,h,alt,time,s={},weather={}){
   }
  }
 
- // 7. Side-Profile Surface Boats (Catamarans, Dhonis & Speedboats cruising calmly in mid-lagoon)
- const boatStep=360,camBoat=cam*1.55,bScale=max(.36,sc*.88);
- const bSpan=(W*.5+140)/bScale;
- const bi0=F((camBoat-bSpan)/boatStep)-1,bi1=F((camBoat+bSpan)/boatStep)+1;
- for(let wi=bi0;wi<=bi1;wi++){
-  const rKind=hash(wi*37+13);
-  if(rKind<.38)continue;
-  const speedBoost=rKind>.78?t*26:t*8;
-  const bx=R(W*.5+((wi+.5*hash(wi*23+5))*boatStep+speedBoost-camBoat)*bScale);
-  if(bx<-80||bx>W+80)continue;
-  const by=hyI+(42+hash(wi*17+9)*16)*sc+sin(t*1.8+wi)*.5;
-  if(by>=H+10)continue;
-  const k=(.70+hash(wi*41)*.18)*sc;
-  if(rKind<.64){
-   const sp=catamaranSprite(abs(wi)%3);
-   const bw=sp.width*k,bh=sp.height*k;
-   g.globalAlpha=.56;
-   for(let wIdx=0;wIdx<14;wIdx++){
-    fbox(bx-bw*.35-wIdx*2.2,by-wIdx*.10,2,1,'#d4fbfa');
-    fbox(bx-bw*.35-wIdx*2.2,by+1+wIdx*.18,2,1,'#ffffff');
-   }
-   g.globalAlpha=1;
-   drawReflection(sp,bx-bw*.5,by,bw,bh,.28,27);
-   draw(sp,bx-bw*.5,by-bh*(27/30),bw,bh);
-  }else if(rKind<.80){
-   const sp=dhoniSprite();
-   const bw=sp.width*k,bh=sp.height*k;
-   g.globalAlpha=.48;fbox(bx-bw*.88,by,bw*.55,1,'#d0faf9');g.globalAlpha=1;
-   drawReflection(sp,bx-bw*.5,by,bw,bh,.28,13);
-   draw(sp,bx-bw*.5,by-bh*(13/16),bw,bh);
-  }else{
-   const sp=speedboatSprite();
-   const bw=sp.width*k,bh=sp.height*k;
-   for(let wIdx=0;wIdx<26;wIdx++){
-    const u=wIdx/25;
-    g.globalAlpha=(1-u)*.78;
-    fbox(bx-bw*.45-wIdx*2.5,by-u*3.2,3,1,'#ffffff');
-    fbox(bx-bw*.45-wIdx*2.5,by+1+u*3.8,3,1,'#d4fbfa');
-   }
-   g.globalAlpha=1;
-   drawReflection(sp,bx-bw*.5,by,bw,bh,.26,9);
-   draw(sp,bx-bw*.5,by-bh*(9/12),bw,bh);
-  }
- }
-
- // 8. Direct Mirror Glider Reflection + Crisp Sun Shadow + Aerodynamic Horizontal Wake & Flying Gischt!
- drawPlaneWaterReflectionAndShadow(hyI,s);
- drawPlaneWakeAndGischt(hyI,s);
-
- // 9. Fast-Rushing Foreground Wave Crests right at the bottom edge (unmistakable horizontal speed & low altitude!)
- drawForegroundSpeedWaves(hyI,sc,s,cam);
-
  // 10. Atmospheric Day / Sunset / Night / Altitude Grading
  const rise=sm(0,1750,z);
  g.save();g.globalCompositeOperation='source-atop';
@@ -967,41 +674,50 @@ function scene(out,w,h,alt,time,s={},weather={}){
 }
 
 const close=a=>1-sm(12,790,a);
+let card;
 function update(on,isPlaying,dt,still){
+ if(card&&(!on||!isPlaying||typeof depth!=='undefined'&&depth>=790)){card.style.removeProperty('top');card.style.removeProperty('max-height');card=null}
  if(on&&(!activeFlag||(isPlaying&&!playing)))clock=0;
  else if(on&&!still)clock+=min(.05,max(0,dt));
  activeFlag=!!on;playing=!!isPlaying;
 }
 function framing(f,isPlaying,dt){
- const base=window.Kilimanjaro?.framing?window.Kilimanjaro.framing(f,isPlaying,dt):{zoom:1.25,centre:.32};
- // Skims low over the open foreground lagoon (well below island shorelines at 170px, clear of HUD!)
- const offset=isPlaying?.205:.275;
- return {zoom:base.zoom,centre:min(.61,base.centre+offset)};
+ if(isPlaying&&!card)card=document.querySelector('#game .question-card');
+ if(card){
+  const q=sm(0,1,f),compact=innerHeight<=550;
+  if(isPlaying&&q>0){
+   const top=compact?52:58;
+   card.style.top=(top+((compact?32:innerWidth<600?30:27.5)-top)*q)+'%';
+   card.style.maxHeight=((compact?40:48)-q*(compact?13:20.5))+'vh';
+  }else{card.style.removeProperty('top');card.style.removeProperty('max-height')}
+ }
+ 
+ const zoom=1+.83*f;
+ return {zoom,centre:.55};
 }
 function show(out,time,w,h,s,alt,auto,windSpeed){
  const q=mod(time,32),up=auto?sm(7,25,q):0;
  if(auto)alt=1900*(up-sm(28,32,q));
  const f=close(alt),pulse=sin(PI*up);
- const py=.25+.34*f-.05*pulse;
- attitude={x:.48,y:py,roll:.034*sin(time*2),pitch:.016*sin(time)+.08*pulse,yaw:.014*cos(time),zoom:1+.66*f};
+ const py=.25+.30*f-.05*pulse;
  sky(out,w,h,s,alt);
  scene(out,w,h,alt,time,s,{wind:windSpeed});
- window.Kilimanjaro?.plane(out,w*.48,h*py,time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.66*f);
- overlay(out,w,h,alt,time,s);
+ plane(out,w*.48,h*py,time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.83*f);
+
 }
 
 return {
- version:'0.4.23',
- revision:'0.4.23',
- pose:a=>attitude=a,
+ version:'0.4.24',
+ revision:'0.4.24',
+
  sky,
  scene,
- overlay,
+
  show,
  close,
  update,
  framing,
  get time(){return clock},
- plane:(...a)=>window.Kilimanjaro?.plane(...a)
+ plane
 };
 })();

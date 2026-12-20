@@ -41,7 +41,7 @@ const WORLD_STYLE={
  mosaic:{sky:[116,177,198],haze:[236,233,183],land:['#a3b598','#899e60','#65864b'],relief:.05,plants:'mosaic',animal:'cow'},
  snow:{sky:[91,147,188],haze:[230,244,246],land:['#adc8d8','#d2e4eb','#eaf3f5'],relief:.72,plants:'ice',animal:'bear'},
  barren:{sky:[137,173,190],haze:[255,218,170],land:['#c5a383','#c69364','#aa714b'],relief:.4,plants:'desert',animal:'camel'},
- water:{sky:[97,168,202],haze:[211,234,229],land:['#6aa6b9','#408ba6','#246982'],relief:0,plants:'sea',animal:'dolphin'}
+ water:{sky:[97,168,202],haze:[211,234,229],land:['#6aa6b9','#408ba6','#246982'],relief:0,plants:'sea',animal:null}
 };
 function biomeStyle(){return WORLD_STYLE[activeBiome.id]||WORLD_STYLE.enf;}
 function worldSlots(travel,spacing,seed,fn){const start=Math.floor((travel-100)/spacing),end=Math.ceil((travel+W+100)/spacing);for(let i=start;i<=end;i++){const wx=i*spacing+rand(i*17+seed)*spacing*.64;fn(wx-travel,i,wx);}}
@@ -79,7 +79,7 @@ function groundedAnimal(type,x,y,s,t){const a=fauna13[type];if(!a)return;ctx.sav
  if(type==='elk'||type==='deer'){const [xx,yy]=a.ears[0];for(const k of [-1,1]){const v=type==='elk'?9:5;line([[xx+3,yy+2],[xx+3+k*v*.5,yy-6],[xx+3+k*v,yy-11]],dark,2);line([[xx+3+k*v*.5,yy-6],[xx+3+k*v,yy-4]],light,1);line([[xx+3+k*v*.7,yy-8],[xx+3+k*v*.55,yy-12]],dark,1);}}
  if(type==='bear')rect(nose[0]-1,nose[1],3,2,'#41565d');leg(1,false);leg(3,false);ctx.restore();}
 function flyingBird(x,y,s,t,kind){ctx.save();ctx.translate(x,y);ctx.scale(s,s);const f=Math.sin(t*(kind==='parrot'?7:4))*12,par=kind==='parrot';const base=par?'#a95946':'#c7d0c8',dark=par?'#355c63':'#637d85',light=par?'#d99c65':'#e7e9df';poly([[-11,0],[-4,-5],[5,-4],[10,-1],[8,3],[-5,3]],base);poly([[-5,-2],[-15,-7-f],[-23,-7-f*.8],[-13,-2-f*.45],[3,2]],dark);poly([[-5,-2],[-15,-7-f],[-10,-5-f*.7],[0,0]],light);for(let j=0;j<4;j++)line([[-13-j*2,-4-f*.6],[-17-j*2,-6-f*.8]],dark,1);poly([[0,0],[-8,7+f],[1,8+f*.6],[8,2]],par?'#a58b4c':'#82989d');if(par){poly([[-8,1],[-24,5],[-17,0]],'#3e7577');rect(8,-3,4,4,'#dfcaa1');rect(10,-2,2,1,'#343e3e');rect(12,-1,3,2,'#9e805c');}else{line([[6,-2],[12,-5],[16,-4]],base,3);rect(15,-5,3,2,light);rect(17,-4,5,1,'#bca06a');line([[-9,2],[-21,4],[-24,3]],dark,1);}ctx.restore();}
-function dolphin13(x,y,t){ctx.save();ctx.translate(x,y);const p=Math.sin(t*1.7),c='#6d92a4';poly([[-24,1],[-19,-3],[-11,-6],[0,-7],[10,-5],[16,-2],[22,-1],[23,1],[13,3],[4,5],[-10,4],[-20,2]],c);poly([[-18,1],[-7,3],[4,3],[13,1],[18,1],[13,3],[4,5],[-10,4]],'#b1c4c5');poly([[-5,-5],[0,-14],[5,-12],[3,-5]],'#527688');poly([[1,3],[-3,9],[6,5]],'#527688');poly([[-20,1],[-30,-4+p*3],[-28,1],[-32,5+p*3]],'#527688');rect(13,-3,1,1,'#293e49');line([[-12,-5],[0,-6],[9,-4]],'#a3b7bd',1);ctx.restore();}
+
 
 function cityBuilding(x,y,w,h,i){const colors=['#4a6478','#647d8d','#54687a','#87969a'];const c=colors[Math.floor(rand(i+13)*4)];rect(x,y-h,w,h,c);rect(x+w*.72,y-h,w*.28,h,'#344d60');rect(x,y-h,w,2,'#b1c4c7');if(i%4===0){rect(x+w*.45,y-h-8,2,8,'#405569');rect(x+w*.45,y-h-8,2,2,'#f1c46d');}for(let yy=y-h+7;yy<y-3;yy+=7)for(let xx=x+3;xx<x+w-4;xx+=5)rect(xx,yy,2,3,rand(i+xx+yy)>.76?'#e3cb8b':'#a4bfc9');}
 function barn9(x,y,s){rect(x,y-12*s,23*s,12*s,'#a96a49');poly([[x-2*s,y-12*s],[x+11*s,y-22*s],[x+25*s,y-12*s]],'#65483f');rect(x+9*s,y-8*s,6*s,8*s,'#493d39');rect(x+2*s,y-9*s,4*s,4*s,'#e6d3a8');}
@@ -141,7 +141,7 @@ function farmland13(ground,travel,t,p,mosaic){
  }
 }
 
-function water10(ground,travel,t,p){const y=ground-H*.04;if(y>H)return;for(let j=Math.max(0,Math.floor(y));j<H;j+=2){const f=clamp((j-y)/(H*.45));rect(0,j,W,2,blendHex(p[1],p[4],f));}for(let k=0;k<7;k++){const yy=y+H*(.014+k*.063);worldSlots(travel*(.22+k*.1),24+k*8,39+k*23,(x,i)=>{const dy=rand(i*7+k)*H*.035;const w=4+k*3+rand(i+4)*14;rect(x,yy+dy,w,1,shadeHex(p[Math.min(4,1+Math.floor(k/2))],1.22));if(i%4===0)rect(x+2,yy+dy-1,w*.4,1,'#b6d8dc');});}const period=W+220,ax=((W*.7-travel*.57)%period+period)%period-100,by=y+H*.12+Math.sin(t*1.2)*1.8;poly([[ax-19,by],[ax+22,by],[ax+15,by+6],[ax-13,by+6]],'#474d4e');line([[ax,by],[ax,by-39]],'#d7ddd4',1);poly([[ax+2,by-38],[ax+2,by-3],[ax+22,by-3]],'#e9e5d0');poly([[ax-2,by-27],[ax-2,by-3],[ax-18,by-3]],'#b7d2d4');line([[ax-22,by+7],[ax+27,by+7]],'#82b5c5');const dx=((W*.45+t*18-travel*.72)%period+period)%period-100,dy=y+H*.25+Math.sin(t*1.7)*7;ctx.save();ctx.translate(dx,dy);ctx.scale(.16,.16);dolphin13(0,0,t);ctx.restore();}
+function water10(ground,travel,t,p){const y=ground-H*.04;if(y>H)return;for(let j=Math.max(0,Math.floor(y));j<H;j+=2){const f=clamp((j-y)/(H*.45));rect(0,j,W,2,blendHex(p[1],p[4],f));}for(let k=0;k<7;k++){const yy=y+H*(.014+k*.063);worldSlots(travel*(.22+k*.1),24+k*8,39+k*23,(x,i)=>{const dy=rand(i*7+k)*H*.035;const w=4+k*3+rand(i+4)*14;rect(x,yy+dy,w,1,shadeHex(p[Math.min(4,1+Math.floor(k/2))],1.22));if(i%4===0)rect(x+2,yy+dy-1,w*.4,1,'#b6d8dc');});}}
 function renderGroundBiome(biome,ground,nearDrift,midDrift,t){const id=biome.id,kind=biomeStyle().plants,p=ART[id]||ART.enf;const travel=nearDrift,unit=Math.max(.65,Math.min(1.45,H/340));
  if(kind==='pine'){
   // The original V1/V6 forest composition, with the corrected continuous world coordinates.

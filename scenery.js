@@ -348,7 +348,7 @@ add('Special Events','blue-hornet','Blue Angels – F/A-18E',(c,t)=>BlueAngelsPr
 add('Special Events','blue-show','Blue Angels – Vorführung',(c,t)=>Special042.bluePreview(c,t,W,H,options.humid),'Originalchoreografie · 1× · simulierter Aufstieg',0);
 for(const id of Object.keys(V184Traffic.liveries))for(const liv of V184Traffic.liveries[id])add('Airliner / bestehend',id+liv[0],id.toUpperCase()+' · '+liv[0],(c,t)=>{c.save();c.translate(-65,0);V184Traffic.sprite(c,id,liv);c.restore();});
 add('Spielerflugzeug','lak','LAK-12',(c,t)=>{paint195(W/2,H/2,t,0,options.roll*Math.PI/180,0,.15,0,false);},'Originalrenderer',0);add('Spielerflugzeug','gold','LAK-12 · Gold',(c,t)=>paint195(W/2,H/2,t,0,options.roll*Math.PI/180,0,.15,0,true),'Originalrenderer',0);
-for(const i of RF.macawTypes)add('Tiere','macaw'+i,'Papagei · Variante '+(i+1),(c,t)=>RF.macaw(0,0,2.6,t,i));for(const id of Object.keys(fauna13))add('Tiere',id,id,(c,t)=>groundedAnimal(id,0,15,1.5,t));add('Tiere','dolphin','Delfin',(c,t)=>dolphin13(0,0,t));add('Tiere','heron','Reiher',(c,t)=>flyingBird(0,0,2,t,'heron'));
+for(const i of RF.macawTypes)add('Tiere','macaw'+i,'Papagei · Variante '+(i+1),(c,t)=>RF.macaw(0,0,2.6,t,i));for(const id of Object.keys(fauna13))add('Tiere',id,id,(c,t)=>groundedAnimal(id,0,15,1.5,t));add('Tiere','heron','Reiher',(c,t)=>flyingBird(0,0,2,t,'heron'));
 for(let i=0;i<RF.types.length;i++)add('Vegetation','rf'+i,'Regenwald · '+RF.types[i],(c,t)=>{c.translate(0,70);RF.tree(i,0,0,125,90,7,t,4);});for(const i of AutumnForest.types)add('Vegetation','aut'+i,'Herbstwald · '+(i+1),(c,t)=>AutumnForest.tree(i,0,65,125,90,7,t,4));for(const id of ['pine','larch','mixed','broad','autumn','jungle'])add('Vegetation',id,id,(c,t)=>tree10(0,65,125,id,t,3,'#527b50',3));add('Vegetation','acacia','Akazie',(c,t)=>acacia10(0,65,110,t,3,'#587b43'));
 add('Gebäude / Verkehr','barn','Scheune',(c,t)=>barn9(-35,35,2));add('Gebäude / Verkehr','windmill','Windmühle',(c,t)=>windmill9(0,50,2,t));add('Gebäude / Verkehr','tokio','Tokio · Sumida',(c,t)=>Tokio048.showFlight(c,t,W,H,v16Scene,options.height,false),'Höhe in Metern · Seitenflug',0);
 add('Gebäude / Verkehr','tokio-flight','Tokio · Aufstieg',(c,t)=>Tokio048.showFlight(c,t,W,H,v16Scene,0,true),'Tiefflug und Aufstieg · 1×',0);
@@ -356,7 +356,7 @@ if(window.Valleys)for(const [id,key,title] of [['crop','provence','Provence']]){
  for(const auto of [false,true])add('Landschaften',key+(auto?'-flight':''),title+(auto?' · Aufstieg':' · Seitenflug'),(c,t)=>Valleys.show(c,t,W,H,v16Scene,id,options.height,auto,options.wind),auto?'Tiefflug bis 1’900 m · 1×':'Höhe in Metern',0)
 }
 if(window.Maldives){
- for(const auto of [false,true])add('Landschaften','maldives'+(auto?'-flight':''),'Malediven'+(auto?' · Aufstieg':' · Seitenflug'),(c,t)=>Maldives.show(c,t,W,H,v16Scene,options.height,auto,options.wind),auto?'Tiefflug mit Gischt bis 1’900 m · 1×':'Höhe in Metern',0)
+ for(const auto of [false,true])add('Landschaften','maldives'+(auto?'-flight':''),'Malediven'+(auto?' · Aufstieg':' · Seitenflug'),(c,t)=>Maldives.show(c,t,W,H,v16Scene,options.height,auto,options.wind),auto?'Tiefflug mit Spiegelung bis 1’900 m · 1×':'Höhe in Metern',0)
 }
 if(window.GrandCanyon){
  const canyon=window.GrandCanyon;
