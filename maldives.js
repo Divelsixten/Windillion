@@ -1,4 +1,4 @@
-/* Windillion 0.4.28 · Malediven · Lagune und Spiegelung */
+/* Windillion 0.4.29 · Malediven · Lagune und Spiegelung */
 window.Maldives=(()=>{
 'use strict';
 const {sin,cos,min,max,round:R,floor:F,ceil:C,abs,sqrt,pow,PI}=Math;
@@ -471,16 +471,6 @@ function renderLand(cam,lit){
  g.globalAlpha=1
 }
 
-function bank(x,y,size,seed,alpha){
- if(alpha<.01)return;
- const image=sprite('bank'+seed,150,42,({oval})=>{
-  for(let j=0;j<12;j++){
-   const dx=(j-6)*9,k=(1-abs(dx)/67)*(.6+.5*hash(j+seed));
-   for(let l=0;l<3;l++)oval(75+dx,32-(l*3+4)*k,(13-l*2),max(1,(6-l*.35)*k),['#85bad7','#e1f5fa','#fffdf3'][l])
-  }
- });
- g.globalAlpha=alpha;draw(image,x-75*size,y-32*size,150*size,42*size);g.globalAlpha=1
-}
 function ocean(cam){
  const y=R(cam.horizon);
  const grad=g.createLinearGradient(0,y,0,H);
@@ -517,10 +507,6 @@ function scene(out,w,h,alt,time,s={},weather={}){
  const night=sat(s.night||0),cover=sat(s.cover||0),warm=max(s.dusk||0,s.dawn||0);
  const clear=(1-cover*.85)*(1-night*.72);
  const high=sm(1800,6500,z);
- for(let j=0;j<10;j++){
-  const x=mod(hash(j+7)*(W+200)-t*.48,W+200)-100;
-  bank(x,cam.horizon-7-53*hash(87+j),.24+hash(j+12)*.72,j*13,.42*clear*(1-high))
- }
  ocean(cam);
  renderLand(cam,warm>.28||night>.24);
  if(z<350){
@@ -528,12 +514,6 @@ function scene(out,w,h,alt,time,s={},weather={}){
   g.globalAlpha=1-sm(80,350,z);
   draw(a,mod(t*29+20,W+70)-35,cam.py(1060,63)-a.height*k,a.width*k,a.height*k);
   g.globalAlpha=1
- }
- const lowCloud=sm(1200,2300,z);
- if(lowCloud>0)for(let j=0;j<12;j++){
-  const size=(.30+hash(211+j)*1.18)/(1+max(0,z-3000)/16000);
-  const x=mod(hash(j+8)*(W+220)-t*2.3*size,W+220)-110;
-  bank(x,cam.horizon+(26+hash(j+63)*204)*(.63+.37*lowCloud),size,j*27,.65*lowCloud)
  }
  g.save();g.globalCompositeOperation='source-atop';
  const tint=(c,a)=>{if(a>.005){g.globalAlpha=a;fbox(0,0,W,H,c)}};
@@ -644,14 +624,16 @@ function show(out,time,w,h,s,alt,auto,windSpeed){
  const py=.25+.30*f-.05*pulse;
  sky(out,w,h,s,alt);
  scene(out,w,h,alt,time,s,{wind:windSpeed});
+ const haze=WindClouds.draw(out,w,h,alt,s,"water",time,windSpeed,true);
  plane(out,w*.48,h*py,time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.83*f);
+ WindClouds.veil(out,w,h,haze);
  overlay(out,w,h,alt,time,s);
 
 }
 
 return {
- version:'0.4.28',
- revision:'0.4.28',
+ version:'0.4.29',
+ revision:'0.4.29',
 
  sky,
  overlay,

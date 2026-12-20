@@ -169,48 +169,123 @@ function v16Biome(b,ground,travel,t){const id=b.id,p=ART[id]||ART.enf,kind=biome
  }
 }
 // Near cloud volumes are drawn in two passes, around the actual aircraft plane.
-let v164Volumes=[],v164PoseState={until:0,roll:0,pitch:0,yaw:0,heave:0};
+let v164PoseState={until:0,roll:0,pitch:0,yaw:0,heave:0};
 function v164Pose(now,still){if(still)return {roll:0,pitch:0,yaw:0,heave:0};const p=v164PoseState;if(now>=p.until){const q=Math.random(),calm=q<.75,strong=q>.95,storm=v16Scene.kind==='storm',r=a=>(Math.random()*2-1)*a;p.until=now+1000*(calm?5+Math.random()*7:2+Math.random()*3);p.roll=r(calm?.012:.025);p.pitch=r(calm?.006:.025);p.yaw=r(calm?.009:.035);p.heave=r(calm?.001:.004);}
  if(!p.bank||now>p.bank+p.span){p.bank=now+8000+Math.random()*22000;p.span=3400+Math.random()*2400;p.angle=(Math.random()<.5?-1:1)*(.16+Math.random()*.09)}
  return {...p,roll:p.roll+.09*Math.sin(now*.00064)+(now<p.bank?0:p.angle*Math.sin(Math.PI*(now-p.bank)/p.span)**2)};}
-// Each cloud has a shared stepped silhouette, generated from overlapping lobes.
-function v164Volume(x,y,w,h,seed,a){const lobes=[],n=3+Math.floor(rand(seed+17)*7),flat=rand(seed+93)<.27;for(let i=0;i<n;i++){const u=.10+i*.80/(n-1)+(rand(seed+i*13)-.5)*.07;lobes.push({x:u,cy:.53+(rand(seed+i*37)-.5)*(flat?.12:.34),rx:Math.min(u,1-u,.12+rand(seed+i*17+4)*.16),ry:(flat?.64:1)*(i===0||i===n-1?.72:1)*(.20+rand(seed+i*29+8)*.29)});}return {x,y,w,h,lobes,a,seed};}
-function v164Span(b,u){let lo=2,hi=-1;for(const l of b.lobes){const d=(u-l.x)/l.rx;if(Math.abs(d)>=1)continue;const ry=l.ry*Math.sqrt(1-d*d);lo=Math.min(lo,l.cy-ry);hi=Math.max(hi,l.cy+ry);}return hi>lo?[lo,hi]:null;}
-function v164Paint(b,front){const n=Math.max(12,Math.ceil(b.w/3)),s=v16Scene,night=s.night||0,storm=s.kind==='storm'?.35*s.cover:0,dark=night*.80+storm*(1-night*.80),warm=s.dusk*s.warm*.35+s.dawn*s.warm*.15;
- const palette=[mix(mix([231,242,246],[255,201,166],warm),[70,84,111],dark),mix([200,220,234],[49,64,89],dark),mix([158,188,215],[34,46,70],dark)].map(rgb);
- ctx.save();ctx.globalAlpha=b.a*(front?.74:.78);for(let j=0;j<n;j++){const u=(j+.5)/n,span=v164Span(b,u);if(!span)continue;const [lo,hi]=span,xx=Math.round(b.x+j*b.w/n),ww=Math.max(1,Math.round(b.x+(j+1)*b.w/n)-xx),yy=Math.round(b.y+lo*b.h),hh=Math.max(2,Math.round((hi-lo)*b.h));const split=.38+.1*Math.sin(u*19+b.seed);rect(xx,yy,ww,Math.max(1,hh*split),palette[0]);rect(xx,yy+hh*split,ww,hh*.33,palette[1]);rect(xx,yy+hh*(split+.33),ww,hh*(1-split-.33),palette[2]);}ctx.restore();}
 // Altitude bands are continuous; altitude measured from game ground, not real sea level.
 function v17AtmosProfile(h,kind,id){const tropical=['ebf','sav','wsav','water'].includes(id),shift=tropical?1200:id==='snow'?-700:0,storm=kind==='storm',top=(storm?14500:10500)+shift,cloudEnd=(storm?17000:13900)+shift,rainEnd=(storm?5700:3700)+shift*.45,snowEnd=7200+shift*.45;return {top,cloudEnd,rainEnd,snowEnd,cover:1-ease((h-(top-2200))/3000),rain:1-ease((h-(rainEnd-1800))/1800),snow:1-ease((h-(snowEnd-2300))/2300),high:ease((h-7500)/2300)*(1-ease((h-(cloudEnd-2000))/2000))};}
 // Game-world cloud base (metres AGL): stylised climate profiles, modified by weather.
 function v18611CloudBase(id,kind){const bases={enf:950,ebf:650,dnf:1100,dbf:1100,mix:1000,csh:1800,osh:2000,wsav:1500,sav:1700,grass:1300,wet:550,crop:1100,urban:1100,mosaic:1100,snow:400,barren:2200,water:450};const base=bases[id]??1100;return Math.max(180,Math.round(base*({cloudy:1,overcast:.65,rain:.60,storm:.75,snow:.65,fog:.65,clear:1}[kind]??1)));}
-let v18611CloudClip=0;
-function v16Clouds(s,shift,t,ground,frontPass=false){
- if(frontPass){for(const b of v164Volumes)v164Paint(b,false);return;}
- v164Volumes=[];v16CloudBoxes=[];const p=v17AtmosProfile(depth,s.kind,activeBiome.id),base=v18611CloudBase(activeBiome.id,s.kind);if(s.kind==='clear'||s.kind==='fog')return;
- const bandHeights=[base,base+1850,Math.max(4800,base+3900),9000],strength=s.kind==='cloudy'?.52:.93;
- // World altitude is projected against the same moving camera as the terrain.
- // A front volume is only allowed above the conservative top of visible ground.
- v18611CloudClip=Math.min(H,Math.max(0,ground-H*(activeBiome.id==='ebf'?.85:.46)));
- for(let b=0;b<4;b++){const alt=bandHeights[b];if(alt>p.cloudEnd||Math.abs(depth-alt)>3000)continue;for(const near of [false,true]){
- const step=W*(near?.91:s.kind==='cloudy'?.58:.34),travel=flightDistance*(near?1.63+b*.08:.37+b*.07),first=Math.floor((travel-W*1.4)/step),last=Math.ceil((travel+W)/step);
- for(let i=first;i<=last;i++){const seed=i*71+b*197+329+(near?20003:0),cluster=.5+.5*Math.sin(i*.81+b*2);if(s.kind==='cloudy'&&rand(seed+9)>(.46+cluster*.50)*strength)continue;if(s.kind!=='cloudy'&&rand(seed+9)>.94)continue;
- const worldAlt=alt+(rand(seed+15)-.5)*Math.min(400,base*.40),w=W*(near?.35+rand(seed+2)*.34:.24+rand(seed+2)**1.5*.53),h=H*(.075+rand(seed+11)*.14),x=i*step+rand(seed+6)*step*.60-travel,y=H*.27+(depth-worldAlt)*H/1850-h*.5+shift;let a=strength*(.58+rand(seed+42)*.42)*(1-ease((Math.abs(depth-worldAlt)-1800)/1200));
- if(x+w<0||x>W||y+h<0||y>H||a<.02)continue;
- const proximity=1-ease((Math.abs(depth-worldAlt)-480)/420);
- a*=near?proximity:1-.78*proximity;
- if(a<.02)continue;
- const volume=v164Volume(x,y,w,h,seed,a);v164Paint(volume,false);
- if(near&&Math.abs(depth-worldAlt)<650&&y+h<=v18611CloudClip&&rand(seed+56)>.22)v164Volumes.push(volume);}
- }}
-}
-function v164CloudFront(){if(!v164Volumes.length)return;ctx.save();ctx.beginPath();ctx.rect(0,0,W,v18611CloudClip);ctx.clip();for(const b of v164Volumes)v164Paint(b,true);ctx.restore();}
-function v164Density(x,y){let overlap=0;for(const b of v164Volumes){const u=(x-b.x)/b.w;if(u<0||u>1)continue;const span=v164Span(b,u);if(!span)continue;const [lo,hi]=span,v=(y-b.y)/b.h;if(v<lo||v>hi)continue;overlap=Math.max(overlap,b.a*ease(Math.min(v-lo,hi-v)/.09));}return overlap;}
+
+// Fixed clusters in metres. Project individual lobes, far to near.
+const WindClouds=(()=>{
+ const {min,max,round,floor,sqrt,abs}=Math;
+ const sat=x=>max(0,min(1,x)),smooth=x=>sat(x)**2*(3-2*sat(x));
+ function noise(i){i=Math.imul(i^i>>>16,0x7feb352d);i=Math.imul(i^i>>>15,0x846ca68b);return ((i^i>>>16)>>>0)/4294967296}
+ const tiles=new Map();
+ function sprite(light,n){
+  const key=light.join('/')+'-'+n;
+  if(tiles.has(key))return tiles.get(key);
+  if(tiles.size>420)tiles.clear();
+  const c=document.createElement('canvas');c.width=64;c.height=48;
+  const g=c.getContext('2d'),p=g.createImageData(64,48);
+  const [day,warm,wet,view]=light;
+  for(let j=0;j<48;j++)for(let i=0;i<64;i++){
+   const x=(i-31.5)/32,y=(j-23.5)/24,r=noise(n*123+i+64*j);
+   const q=1-x*x-y*y+.035*(r-.5)+.045*Math.sin(x*13+n)*Math.sin(y*9);
+   if(q<0)continue;
+   const facing=view/3;
+   const lum=floor(6*sat(.46-.47*y-.21*x+(.18+.39*facing)*sqrt(q)+.08*r+.04*Math.sin(13*x+5*y)))/6;
+   const k=4*(64*j+i),v=(.24+.76*day/10)*(1-wet*.032);
+   p.data[k]=(119+151*lum+warm*6)*v;
+   p.data[k+1]=(151+115*lum-warm*3)*v+7*(1-day/10);
+   p.data[k+2]=(190+68*lum-warm*9)*v+22*(1-day/10);p.data[k+3]=255
+  }
+  g.putImageData(p,0,0);tiles.set(key,c);return c
+ }
+ let elapsed=0,drift=0,front=0;
+ function tick(dt,wind,still){if(!still){elapsed+=dt;drift+=dt*min(90,max(0,Number(wind)||0))/3.6}}
+ function draw(g,w,h,z,s,id,time,wind,viewer=false){
+  const sea=id==='water',near=sea?Maldives.close(z):0;
+  const focus=min(.96*w,1.71*h),mid=h*(.25+.30*near);
+  const eye=max(1.5,z+1.5),horizon=mid+focus*sqrt(eye/3185500);
+  const wet=s.cloud??s.cover??0,night=s.night||0,warm=max(s.dawn||0,s.dusk||0);
+  const base=v18611CloudBase(id,s.kind),light=[round((1-night)*10),round(warm*7),round(wet*7)];
+  const travel=(sea?time:elapsed)*100/3.6-(viewer?time*min(90,max(0,Number(wind)||0))/3.6:drift);
+  let fog=0;
+  g.save();g.imageSmoothingEnabled=false;
+  const high=smooth((z-4200)/15000);
+  if(high){
+   const sky=g.createLinearGradient(0,0,0,horizon);
+   sky.addColorStop(0,'#030c25');sky.addColorStop(.7,'#103471');sky.addColorStop(.94,'#3288be');sky.addColorStop(1,'#b5deee');
+   g.globalAlpha=high*(1-night*.85);g.fillStyle=sky;
+   const dip=focus*sqrt(eye/3185500);
+   for(let x=0;x<w;x+=2){
+    const y=round(mid+dip*sqrt(1+((x-w/2)/focus)**2));
+    g.fillRect(x,0,2,y);
+   }
+   if(!sea){const earth=g.createLinearGradient(0,horizon,0,h);earth.addColorStop(0,'#a3cddd');earth.addColorStop(1,'#325d88');g.fillStyle=earth;g.globalAlpha=high*.76*(1-night*.8);for(let x=0;x<w;x+=2)g.fillRect(x,round(mid+dip*sqrt(1+((x-w/2)/focus)**2)),2,h)}
+  }
+  const items=[];
+  for(const d of [155000,94000,59000,37000,23000,14300,8900,5500,3400,2100,1250,700,350]){
+   for(let layer=0;layer<3;layer++){
+    const thin=layer===2,alt=[base+270,base+2320,8780][layer];
+    const step=max(thin?6000:2250,d*.22),span=w*.5*d/focus+step*1.4;
+    if(abs(z-alt)>d*h/focus+step+1300)continue;
+    for(let i=floor((travel-span)/step);i<=(travel+span)/step;i++){
+     const seed=i*331+layer*31337+d*7,N=k=>noise(seed+k);
+     if(N(1)>(layer===0?.27+wet*.73:thin?.16+.23*wet:.09+.62*wet))continue;
+     const x=(i+.12+.74*N(2))*step-travel,D=d*(.91+.18*N(3));
+     const radius=step*(.24+N(4)*.22+wet*.29),height=thin?120:180+260*N(5)+wet*170;
+     const a=alt+(N(6)-.5)*(thin?1400:280);
+     const fade=(1-smooth((D-11500)/165000))*(thin?.48:.93);
+     if(sea&&!layer&&z<7000&&D>1000&&night<.8){
+      const u=focus/D,y=mid+focus*(eye/D+D/12742000),rx=radius*u,ry=rx*eye/D*.48;
+      if(ry>1&&y+ry<h+ry*2&&y-ry>horizon){
+       g.fillStyle='#074761';g.globalAlpha=.15*fade*(1-night)*(1-smooth((z-4200)/2800));
+       for(let j=-1;j<=1;j+=.125){const dx=rx*sqrt(1-j*j);g.fillRect(round(w/2+(x+a*.17)*u-dx),round(y+ry*j),round(dx*2),max(1,round(ry*.125)))}
+      }
+     }
+     for(let k=0;k<10;k++){
+      const p=k*11+13,off=N(p)*2-1,side=N(p+1)*2-1;
+      const X=x+off*radius*.78,Z=D+side*min(radius*.52,1400);
+      const r=radius*(.19+.27*N(p+2)),b=height*(.36+.65*N(p+3))*(1-.45*abs(off));
+      const A=a-height*.38+b*.89;
+      if(!thin&&layer<2){
+       const q=(X/r)**2+((z-A)/b)**2+(Z/(r*.94))**2;
+       fog=max(fog,smooth((1.22-q)/.85))
+      }
+      if(Z<150)continue;
+      const scale=focus/Z,cx=w/2+X*scale,cy=mid+scale*(eye-A+Z*Z/12742000);
+      const view=(eye-A)/Z;
+      const rx=r*scale,ry=scale*Math.hypot(b,r*.68*min(.68,abs(view)));
+      if(abs(view)>h/focus+1.25)continue;
+      if(cx+rx<0||cx-rx>w||cy+ry<0||cy-ry>h||ry<.35)continue;
+      items.push({view:round(3*Math.tanh(4*view)),Z,cx,cy,rx,ry,alpha:fade*smooth((Z-150)/750)*min(1,ry/2),n:k%5})
+     }
+    }
+   }
+  }
+  items.sort((a,b)=>b.Z-a.Z);
+  for(const c of items){
+   g.globalAlpha=c.alpha;
+   g.drawImage(sprite([...light,c.view],c.n),round(c.cx-c.rx),round(c.cy-c.ry),max(1,round(2*c.rx)),max(1,round(2*c.ry)))
+  }
+  g.restore();
+  if(!viewer)front=fog;return fog
+ }
+ function veil(g,w,h,a=front){if(a>0){g.save();g.globalAlpha=.54*a;g.fillStyle='#c6dae9';g.fillRect(0,0,w,h);g.restore()}}
+ return {draw,tick,veil,density:()=>front}
+})();
+function v164CloudFront(){WindClouds.veil(ctx,W,H)}
+function v164Density(){return WindClouds.density()}
 function v176Crescent(x,y,r){const radius=Math.max(3,Math.round(r)),offset=radius*.48,inner=radius*.94;for(let j=-radius;j<=radius;j++){let outer=Math.sqrt(Math.max(0,radius*radius-j*j)),left=-outer,right=outer,dy=j+radius*.13;if(Math.abs(dy)<inner){const q=Math.sqrt(inner*inner-dy*dy),a=offset-q,b=offset+q;if(a>left)rect(x+left,y+j,Math.min(right,a)-left,1,'#e6e9da');if(b<right)rect(x+Math.max(left,b),y+j,right-Math.max(left,b),1,'#e6e9da');}else if(right>left)rect(x+left,y+j,right-left,1,'#e6e9da');}}
 function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v16Light=null;v18611Sky(s,t);const valley=['crop','mosaic'].includes(activeBiome.id)&&window.Valleys,maldives=activeBiome.id==='water'&&window.Maldives;if(activeBiome.id==='barren'||valley)window.GrandCanyon?.sky(ctx,W,H,s,depth);if(maldives)maldives.sky(ctx,W,H,s,depth);if(activeBiome.id==='sav')window.Kilimanjaro?.sky(ctx,W,H,s,depth);if(activeBiome.id==='urban'&&depth<1650)window.Tokio048?.sky(ctx,W,H,s,depth);const e=V16env.state(),solar=clamp((e.minute-e.rise)/Math.max(1,e.set-e.rise)),sunY=H*(.48-.92*Math.sin(solar*Math.PI)),sunX=W*(.43+.14*solar),sunWarm=Math.pow(1-Math.sin(solar*Math.PI),1.5),sunColor=rgb(mix([255,250,224],[255,139,43],sunWarm));if(e.minute>=e.rise-8&&e.minute<=e.set+8&&s.day>.04&&s.cover<.82&&sunY+H*.04>0){ctx.save();ctx.globalAlpha=(1-s.cover)*ease((e.minute-e.rise+8)/12)*ease((e.set+8-e.minute)/12);pixelOval(sunX,sunY,H*.035,H*.035,sunColor);ctx.restore();}const star=Math.max(s.night*(1-s.cover),ease((depth-14500)/11500));for(let i=0;i<115&&star>.01;i++){ctx.globalAlpha=star*(.22+rand(i+9)*.65);rect(rand(i+300)*W,rand(i+210)*H*.75,i%17===0?2:1,1,'#dceaff');}ctx.globalAlpha=1;if(s.night>.6&&s.cover<.7){ctx.save();ctx.globalAlpha=s.night*(1-s.cover);v176Crescent(W*.78,H*.15,H*.027);ctx.restore();}
  const ground=H*.59+depth/1500*H*.68+(activeBiome.id==='ebf'?H*.10:activeBiome.id==='dbf'?H*.015:shift);
  if(activeBiome.id==='sav'&&window.Kilimanjaro){const k=window.Kilimanjaro;k.backdrop(ctx,W,H,depth,k.time,s);}
  if(maldives)maldives.scene(ctx,W,H,depth,maldives.time,s,weather206||{});
- v16Clouds(s,shift,t,ground);if(!(valley&&activeBiome.id==='mosaic'&&depth<=2000))Objects03.draw(ctx,W,H,depth,dt,s,weather206,!reduce&&document.body.dataset.screen==='game');
+ WindClouds.tick(dt,weather206?.wind,reduce);WindClouds.draw(ctx,W,H,depth,s,activeBiome.id,maldives?maldives.time:t,weather206?.wind);if(!(valley&&activeBiome.id==='mosaic'&&depth<=2000))Objects03.draw(ctx,W,H,depth,dt,s,weather206,!reduce&&document.body.dataset.screen==='game');
  if(valley)valley.scene(ctx,W,H,activeBiome.id,depth,valley.time,s,weather206||{});
  else if(!maldives&&(activeBiome.id==='urban'?depth<2050:activeBiome.id==='sav'?depth<2130:activeBiome.id==='barren'&&window.GrandCanyon?.ready()?depth<3050:ground-H*(activeBiome.id==='ebf'?.85:.45)<H)){v16GroundLight(s);v16Biome(activeBiome,ground,flightDistance,t);v16Light=null;}if(s.kind==='fog')v18611Fog(s,ground,t);
  Objects03.upper(ctx,W,H,depth,t,s);
