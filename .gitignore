@@ -1,0 +1,5 @@
+# Chat attachments & local environment
+public/assets/aistudio/
+node_modules/
+.env
+.env.local
