@@ -1,4 +1,4 @@
-/* Windillion 0.4.27 · Malediven · Lagune und Spiegelung */
+/* Windillion 0.4.28 · Malediven · Lagune und Spiegelung */
 window.Maldives=(()=>{
 'use strict';
 const {sin,cos,min,max,round:R,floor:F,ceil:C,abs,sqrt,pow,PI}=Math;
@@ -99,25 +99,6 @@ function foval(x,y,rx,ry,c){
 }
 const draw=(img,x,y,w,h)=>{g.drawImage(img,R(x),R(y),max(1,R(w)),max(1,R(h)))};
 
-// --- 1. Vanilla-Compatible Tropical Sky Tint (exact GrandCanyon.sky pattern: ZERO static custom clouds!) ---
-// Leaves vanilla v18611Sky, sun, stars, moon, and moving v16Clouds 100% intact across all altitudes!
-function sky(out,w,h,s,alt=0){
- if(alt>=2800)return;
- const dusk=max(s?.dusk||0,s?.dawn||0),night=s?.night||0,cover=s?.cover||0;
- const alpha=(1-sm(1450,2800,alt))*(1-night)*(1-dusk*.85)*(1-cover*.88);
- if(alpha<=.01)return;
- const gr=out.createLinearGradient(0,0,0,h*.62);
- gr.addColorStop(0,'#1778c8');
- gr.addColorStop(.52,'#58bfe9');
- gr.addColorStop(1,'#c9f3f8');
- out.save();
- out.globalAlpha=alpha;
- out.fillStyle=gr;
- out.fillRect(0,0,w,h);
- out.restore();
-}
-
-// --- 2. Side-Profile Pixel Art Building Blocks (Curved Palms & Overwater Stilt Bungalows) ---
 function paintPalm({pt,box},bx,by,height,lean,seed,distant=false){
  const r=rng(seed);
  const bark=distant
@@ -237,142 +218,6 @@ function paintBungalow({pt,box,line,poly},cx,waterY,scale,lit,variant){
 }
 
 // --- 3. Side-Profile Island Sprites (Resort + Stilt Pier, Uninhabited Palm Island, Sandbank, Far Horizon Islet) ---
-function resortSideIsland(variant,lit){
- const w=248,h=92,waterY=80;
- return sprite('resSide0423_'+variant+'_'+(lit?1:0),w,h,ctx=>{
-  const {pt,pta,box,oval}=ctx;
-  const r=rng(2100+variant*731);
-  const islandX=variant===0?64:182;
-  const pierDir=variant===0?1:-1;
-
-  const pierStart=islandX+pierDir*32,pierEnd=islandX+pierDir*154,pierY=waterY-7;
-  const xMin=min(pierStart,pierEnd),xMax=max(pierStart,pierEnd);
-  for(let px=xMin;px<=xMax;px+=8){box(px,pierY,1,8,'#4e3321');pt(px,waterY,'#d6fcfb');}
-  box(xMin,pierY-1,xMax-xMin+1,2,'#966740');
-  box(xMin,pierY-1,xMax-xMin+1,1,'#c79968');
-  for(let px=xMin;px<=xMax;px+=12)box(px,pierY-3,1,2,'#b88858');
-
-  const bOffsets=[66,104,142];
-  for(let i=0;i<bOffsets.length;i++){
-   const bx=islandX+pierDir*bOffsets[i];
-   paintBungalow(ctx,bx,waterY,.88+(i===1?.06:0),lit,variant+i);
-   if(lit){
-    const lx=bx-pierDir*19;
-    box(lx,pierY-3,2,2,'#ffe48f');pta(lx,pierY-4,'#ffbd45',.55);
-   }
-  }
-
-  const sandPal=pal('d4c8aa e8dec3 f5edd8 fffaf0');
-  for(let dx=-48;dx<=48;dx++){
-   const u=abs(dx)/48;if(u>=1)continue;
-   const beachH=max(1,R((1-u*u)*5.5+sin(dx*.14+variant)*1.1));
-   const x=islandX+dx;
-   for(let dy=0;dy<beachH;dy++)pt(x,waterY-beachH+dy,dy===0?sandPal[3]:dy<beachH*.55?sandPal[2]:sandPal[1]);
-   pt(x,waterY,'#e9ffff');
-   if(u>.78)pt(x,waterY+1,'#96f0ee');
-  }
-
-  const bushPal=pal('143a24 1d532d 2c7034 45913c 6bb346 92cc54');
-  for(let i=0;i<16;i++){
-   const bx=islandX-34+i*4.6+(r()-.5)*3,edge=1-abs(bx-islandX)/42;
-   if(edge<=.08)continue;
-   const rx=3+r()*4.5*edge,ry=2.5+r()*4.2*edge,by=waterY-4-ry*.4;
-   oval(bx,by,rx,ry,bushPal[0]);
-   oval(bx-.8,by-1,rx*.82,ry*.78,bushPal[1+F(r()*2)]);
-   oval(bx-1.2,by-1.8,rx*.55,ry*.45,bushPal[3+F(r()*2)]);
-   if(r()>.45)pt(bx-1,by-ry*.7,bushPal[5]);
-  }
-
-  const palms=[[-32,26,-11],[-21,36,-7],[-10,42,-2],[2,38,4],[13,44,8],[24,33,12],[34,24,14]];
-  for(let p=0;p<palms.length;p++){
-   const [ox,ph,lean]=palms[p];
-   paintPalm(ctx,islandX+ox,waterY-5,ph+(r()-.5)*6,lean+(r()-.5)*4,5000+variant*91+p*37,false);
-  }
- });
-}
-
-function uninhabitedSideIsland(variant){
- const w=156,h=84,waterY=74;
- return sprite('uninhSide0423_'+variant,w,h,ctx=>{
-  const {pt,oval}=ctx;
-  const r=rng(3400+variant*523);
-  const cx=w*.5,halfW=50+(variant%2)*12;
-  const sandPal=pal('d4c8aa e8dec3 f5edd8 fffaf0');
-  for(let dx=-halfW;dx<=halfW;dx++){
-   const u=abs(dx)/halfW;if(u>=1)continue;
-   const bh=max(1,R((1-u*u)*5.2+sin(dx*.11+variant*2)*1.0));
-   for(let dy=0;dy<bh;dy++)pt(cx+dx,waterY-bh+dy,dy===0?sandPal[3]:dy<bh*.6?sandPal[2]:sandPal[1]);
-   pt(cx+dx,waterY,'#ebffff');
-   if(hash(dx*19+variant*7)>.4)pt(cx+dx,waterY+1,'#a0f2f0');
-  }
-  const bush=pal('123823 1b512c 2a6d33 418d3a 65ad44 8dc953');
-  const domeW=halfW*.76;
-  for(let i=0;i<22;i++){
-   const bx=cx-domeW+i*(domeW*2/21)+(r()-.5)*3,edge=max(0,1-abs(bx-cx)/(domeW+4));
-   const rx=4+r()*5.5*edge,ry=3.2+r()*6.5*edge,by=waterY-3.5-ry*.45;
-   oval(bx,by,rx,ry,bush[0]);
-   oval(bx-.8,by-1.1,rx*.85,ry*.78,bush[1+F(r()*2)]);
-   oval(bx-1.4,by-2,rx*.58,ry*.5,bush[3+F(r()*2)]);
-   if(r()>.4)pt(bx-1.5,by-ry*.75,bush[5]);
-  }
-  const count=5+(variant%3);
-  for(let p=0;p<count;p++){
-   const u=(p/(count-1))*2-1;
-   const px=cx+u*(domeW*.85)+(r()-.5)*5;
-   const ph=24+(1-abs(u)*.38)*20+(r()-.5)*6;
-   paintPalm(ctx,px,waterY-4,ph,u*14+(r()-.5)*6,6200+variant*131+p*43,false);
-  }
- });
-}
-
-function sandbankSideSprite(variant){
- const w=116,h=52,waterY=44;
- return sprite('sandSide0423_'+variant,w,h,ctx=>{
-  const {pt,oval}=ctx;
-  const cx=w*.5,halfW=38+(variant%2)*9;
-  for(let dx=-halfW;dx<=halfW;dx++){
-   const u=abs(dx)/halfW;if(u>=1)continue;
-   const bh=max(1,R((1-u*u)*3.4+sin(dx*.15+variant)*.6));
-   for(let dy=0;dy<bh;dy++)pt(cx+dx,waterY-bh+dy,dy===0?'#fffbf0':'#efe3c6');
-   pt(cx+dx,waterY,'#e8ffff');
-  }
-  if(variant%2===0){
-   oval(cx-4,waterY-4,5,2.5,'#266830');oval(cx-5,waterY-5,3.5,1.8,'#56a642');
-   paintPalm(ctx,cx-3,waterY-3,26,-9,7300+variant*57,false);
-   paintPalm(ctx,cx+5,waterY-3,19,10,7333+variant*57,false);
-  }else{
-   oval(cx+2,waterY-3,4,2,'#2a6e34');
-   paintPalm(ctx,cx+2,waterY-2,22,8,7411+variant*57,false);
-  }
- });
-}
-
-function farHorizonIsland(variant){
- const w=112,h=30,waterY=27;
- return sprite('farIsl0423_'+variant,w,h,ctx=>{
-  const {pt,oval}=ctx;
-  const r=rng(8100+variant*271);
-  const cx=w*.5,hw=26+F(r()*22);
-  for(let dx=-hw;dx<=hw;dx++){
-   const u=abs(dx)/hw;if(u>=1)continue;
-   const bh=max(1,R((1-u*u)*2.2));
-   for(let dy=0;dy<bh;dy++)pt(cx+dx,waterY-bh+dy,'#96cbd6');
-   pt(cx+dx,waterY,'#62a9c4');
-  }
-  const gw=hw*.75;
-  for(let i=0;i<11;i++){
-   const bx=cx-gw+i*(gw*2/10),e=max(0,1-abs(bx-cx)/(gw+3));
-   oval(bx,waterY-2.2-e*1.6,3+e*3,1.5+e*2.4,'#3b7a8a');
-   oval(bx,waterY-2.8-e*1.8,2+e*2,1+e*1.4,'#5293a1');
-  }
-  const np=2+F(r()*3);
-  for(let p=0;p<np;p++){
-   const ox=(p/(max(1,np-1))*2-1)*gw*.7;
-   paintPalm(ctx,cx+ox,waterY-2,10+r()*6,ox*.22,8500+variant*79+p*17,true);
-  }
- });
-}
-
 function seaplaneSprite(){
  return sprite('sea0423',34,13,({box,line,poly})=>{
   box(7,4,17,3,'#ffffff');box(8,6,15,1,'#d9383a');
@@ -402,75 +247,6 @@ function drawReflection(img,x,waterY,sw,sh,alpha,anchorY){
   g.drawImage(img,0,srcY,img.width,max(1,srcStripH),R(x+ripple),sy,max(1,R(sw)),max(1,C(shPerStrip)));
  }
  g.restore();
-}
-
-// --- 6. Continuous Horizontal Perspective Ocean (slow cobalt horizon -> blazing fast foreground swells!) ---
-function drawOceanBase(hyI,sc,s,cam){
- if(hyI>=H)return;
- const dusk=max(s.dusk||0,s.dawn||0),night=s.night||0,cover=s.cover||0;
- const oceanH=H-145;
-
- const grad=g.createLinearGradient(0,hyI,0,hyI+oceanH);
- function oc(dayHex,duskHex,nightHex){
-  let c=mixC(dayHex,duskHex,sat(dusk*1.15));
-  c=mixC(c,nightHex,sat(night*1.12));
-  if(cover>0)c=mixC(c,'3a647a',cover*.42);
-  return rgbStr(c);
- }
- grad.addColorStop(0.00,oc('0e5591','4a5384','081c38'));
- grad.addColorStop(0.14,oc('116da8','5e6a94','0b2645'));
- grad.addColorStop(0.32,oc('168cb8','4c809c','0e3354'));
- grad.addColorStop(0.56,oc('1da7c2','4693a3','114061'));
- grad.addColorStop(0.80,oc('26bdcb','4c9fa6','154b6b'));
- grad.addColorStop(1.00,oc('34ccd1','55aba9','185573'));
- g.fillStyle=grad;
- g.fillRect(0,hyI,W,oceanH);
-
- // Atmospheric horizon shimmer line
- g.globalAlpha=.34*(1-night*.7);
- fbox(0,hyI,W,1,dusk>.3?'#ffd8a8':'#cef6ff');
- g.globalAlpha=1;
-
- // Perspective-accurate non-grid horizontal wave rows: speed & scale accelerate dramatically toward foreground!
- const nRows=52;
- const waveLit=dusk>.32?'#ffe2b5':night>.55?'#4682a3':'#c8fbff';
- const waveShd=dusk>.32?'#295473':night>.55?'#07182e':'#0e7299';
- for(let r=0;r<nRows;r++){
-  const u=pow(r/(nRows-1),1.32); // tight near horizon, wide & fast in foreground!
-  const baseY=hyI+2+u*(oceanH-4);
-  if(baseY>=H)break;
-  
-  const cellSpan=max(30,R(25+u*68));
-  const scroll=cam*(.23+u*7.9);
-  const i0=F((scroll-60)/cellSpan)-1,i1=F((scroll+W+60)/cellSpan)+1;
-  for(let wi=i0;wi<=i1;wi++){
-   const seed=wi*131+r*977+17;
-   if(hash(seed)<.26)continue;
-   const wx=(wi+hash(seed+3)*.82)*cellSpan-scroll;
-   const wy=baseY+(hash(seed+7)-.5)*(1.5+u*2.5);
-   const segW=max(4,R((3+u*18)*(.55+hash(seed+11)*.9)));
-   const hPix=u>.84&&hash(seed+32)>.72?2:1;
-   g.globalAlpha=(.13+.13*u)*(1-night*.45);
-   fbox(wx,wy,segW,hPix,waveShd);
-   g.globalAlpha=(.18+.16*(1-u*.25))*(1-cover*.5)*(1-night*.55);
-   fbox(wx+2,wy-1,max(3,R(segW*(.45+hash(seed+19)*.35))),1,waveLit);
-  }
- }
-
- // Gentle sunlit sky-path reflection on the water
- const sunVis=(1-cover*.8)*(1-night*.88);
- if(sunVis>.08){
-  const gx=W*.58,gCol=dusk>.25?'#ffd494':'#e6fbff';
-  for(let i=0;i<15;i++){
-   const u=pow(i/14,1.45);
-   const ry=hyI+3+u*oceanH*.52;
-   const len=max(5,R(7+u*32+sin(t*1.1+i*1.3)*3));
-   const rx=gx+sin(t*.65+i*1.7)*(8+u*30)-len*.5;
-   g.globalAlpha=sunVis*(.32-.20*u);
-   fbox(rx,ry,len,u>.5?2:1,gCol);
-  }
- }
- g.globalAlpha=1;
 }
 
 // The 73-unit fuselage represents about 7.3 metres. Calculate the water
@@ -539,120 +315,234 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
  out.globalAlpha=1;out.drawImage(air,0,0);out.restore();
 }
 
-function scene(out,w,h,alt,time,s={},weather={}){
- viewWidth=w;viewHeight=h;light=s;z=max(0,alt);
- if(alt>=30)return;
- W=min(1000,max(1,R(360*w/h)));H=360;
- if(buf.width!==W)buf.width=W;
- g.imageSmoothingEnabled=false;g.clearRect(0,0,W,H);
- t=time;z=max(0,alt);wind=Number.isFinite(weather.wind)?weather.wind:8;
- const dusk=max(s.dusk||0,s.dawn||0),night=s.night||0;
- const lit=dusk>.28||night>.24;
-
- // Fixed side framing. The whole lagoon exits below the camera together.
- const hyI=145+R(z*8.6);
- const sc=1;
- const cam=t*26;
-
- // 1. Continuous seamless ocean plane with perspective-true horizontal speed swells
- drawOceanBase(hyI,sc,s,cam);
-
- // Islands keep their positions relative to the waterline.
- // A layer is culled only once its tallest sprite has cleared the bottom.
- const farY=hyI+1;
- if(farY<H+20){
-  const fStep=245,camFar=cam*.16,fScale=sc*.64;
-  const fSpan=(W*.5+120)/fScale;
-  const fi0=F((camFar-fSpan)/fStep)-1,fi1=F((camFar+fSpan)/fStep)+1;
-  for(let wi=fi0;wi<=fi1;wi++){
-   if(hash(wi*53+19)<.36)continue;
-   const fx=W*.5+((wi+hash(wi*29+7)*.5)*fStep-camFar)*fScale;
-   if(fx<-110||fx>W+110)continue;
-   const sp=farHorizonIsland(abs(wi)%4);
-   const sw=sp.width*fScale,sh=sp.height*fScale;
-   const wy=farY;
-   drawReflection(sp,fx-sw*.5,wy,sw,sh,.24,27);
-   draw(sp,fx-sw*.5,wy-sh*(27/30),sw,sh);
-  }
- }
-
- // 4. Distant Red-and-White Maldivian Seaplane cruising serenely near the horizon
- if(farY<H+30){
-  const spSpan=W+520;
-  const sx=mod(t*34+160-cam*.18,spSpan)-140;
-  const sy=farY-12*sc+sin(t*.8)*2.2;
-  if(sx>-50&&sx<W+50&&sy>6&&sy<H){
-   const sp=seaplaneSprite(),k=.58*sc;
-   draw(sp,sx,sy,sp.width*k,sp.height*k);
-  }
- }
-
- const midFarY=hyI+7;
- if(midFarY<H+40){
-  const step=360,camMF=cam*.46,sMF=sc*.42;
-  const span=(W*.5+160)/sMF;
-  const i0=F((camMF-span)/step)-1,i1=F((camMF+span)/step)+1;
-  for(let wi=i0;wi<=i1;wi++){
-   if(hash(wi*47+13)<.30)continue;
-   const x=W*.5+((wi+.2+hash(wi*31+5)*.5)*step-camMF)*sMF;
-   if(x<-160||x>W+160)continue;
-   const wy=midFarY+(hash(wi*19+11)-.5)*5;
-   const isSand=hash(wi*23+7)>.62;
-   const sp=isSand?sandbankSideSprite(abs(wi)%3):uninhabitedSideIsland(abs(wi)%3);
-   const sw=sp.width*sMF,sh=sp.height*sMF;
-   const anchorY=isSand?44:74;
-   drawReflection(sp,x-sw*.5,wy,sw,sh,.30,anchorY);
-   draw(sp,x-sw*.5,wy-sh*(anchorY/sp.height),sw,sh);
-  }
- }
-
- const midNearY=hyI+19;
- if(midNearY<H+64){
-  const step=490,camMN=cam*.86,sMN=sc*.64;
-  const span=(W*.5+240)/sMN;
-  const i0=F((camMN-span)/step)-1,i1=F((camMN+span)/step)+1;
-  for(let wi=i0;wi<=i1;wi++){
-   const x=W*.5+((wi+.18+hash(wi*41+9)*.48)*step-camMN)*sMN;
-   if(x<-240||x>W+240)continue;
-   const wy=midNearY+(hash(wi*29+3)-.5)*7;
-   const pick=hash(wi*17+5);
-   let sp,anchorY;
-   if(pick<.48){
-    sp=resortSideIsland(abs(wi)%2,lit);anchorY=80;
-   }else if(pick<.82){
-    sp=uninhabitedSideIsland(abs(wi)%3);anchorY=74;
-   }else{
-    sp=sandbankSideSprite(abs(wi)%3);anchorY=44;
-   }
-   const sw=sp.width*sMN,sh=sp.height*sMN;
-   drawReflection(sp,x-sw*.5,wy,sw,sh,.36,anchorY);
-   draw(sp,x-sw*.5,wy-sh*(anchorY/sp.height),sw,sh);
-   if(night>.32){
-    g.globalAlpha=night*.62;
-    for(let b=0;b<6;b++){
-     if(sin(t*1.9+wi+b*1.6)>-.25)fbox(x-sw*.26+b*sw*.1,wy+1,3,1,b%2?'#54eaff':'#a6fbff');
-    }
-    g.globalAlpha=1;
-   }
-  }
- }
-
- // 10. Atmospheric Day / Sunset / Night / Altitude Grading
- const rise=sm(0,1750,z);
- g.save();g.globalCompositeOperation='source-atop';
- const tint=(color,a)=>{if(a>.005){g.globalAlpha=min(1,a);fbox(0,0,W,H,color);}};
- tint('#c9eff7',.22*rise);
- tint('#4c6078',.34*(s.cover||0));
- tint('#f87a38',.26*dusk);
- tint('#071430',.72*night);
- g.restore();
-
- out.save();out.imageSmoothingEnabled=false;
- out.globalAlpha=1-sm(1550,2350,z);
- out.drawImage(buf,0,0,w,h);
- out.restore();
+// Metres. x runs along the flight path, v across it. Reuse the LAK scale
+// (73 model units for 7.3 m) so the lens also matches the portrait framing.
+const earth2=12742000, cruise=100/3.6;
+function camera(width,height,alt,time){
+ const near=close(alt),eye=1.5+alt,offset=30/(1+.83*near);
+ const focus=min(.96*width,1.71*height);
+ const mid=height*(.25+.30*near),limit=sqrt(earth2*eye);
+ const horizon=mid+focus*2*limit/earth2;
+ const along=time*cruise;
+ return {eye,offset,focus,mid,limit,horizon,along,
+  px:(x,v)=>width*.5+(x-along)*focus/(v+offset),
+  py:(v,h=0)=>mid+focus*((eye-h)/(v+offset)+(v+offset)/earth2),
+  distance:y=>{
+   const slope=(y-mid)/focus;
+   return 2*eye/(slope+sqrt(max(0,slope*slope-4*eye/earth2)));
+  }};
+}
+function sky(out,w,h,s={},alt=0){
+ const {horizon}=camera(w,h,max(0,alt),0);
+ const top=rgbStr(mixC('217fc1','195795',sm(650,3200,alt)));
+ const grad=out.createLinearGradient(0,0,0,horizon);
+ grad.addColorStop(0,top);grad.addColorStop(.5,'#59b9e4');grad.addColorStop(1,'#ace2ed');
+ out.save();
+ out.globalAlpha=(1-sm(3400,12000,alt))*(1-(s.night||0))*(1-.85*max(s.dawn||0,s.dusk||0))*(1-.9*(s.cover||0));
+ out.fillStyle=grad;out.fillRect(0,0,w,h);
+ out.restore()
 }
 
+const islands=[
+ [-133,328,51,27],[173,367,41,26],[54,793,88,27],[-192,986,78,52],
+ [551,1310,99,62],[-326,1920,212,87],[604,2450,140,101],[100,3260,232,106],
+ [-1140,3950,320,153],[1684,4600,210,138],[-462,5800,398,165],[260,6230,290,130],
+ [2410,7500,272,164],[-2130,9600,340,216],[1200,10120,454,258],[3080,12400,418,252],
+ [3740,13400,272,140],[-1120,14790,678,335],[-3820,17930,533,277],[0,21380,950,305],
+ [3100,24300,617,254]
+].map(([x,v,a,b],id)=>({id,x,v,a,b,period:max(1040+id*127,2*v+220*id)}));
+
+// A fixed local seabed map per island. Each visible scanline intersects
+// the water plane at its own distance. Never shift a whole sprite vertically.
+const texW=240,texH=144;
+const foliage=pal('125b45 27754c 3e884d 488e52');
+const shore=pal('f5deaa fff3cc 8be6d9 41d1c4 16b9bb 119eae 0b8fa5');
+function texture(n){
+ const map=new Uint32Array(texW*texH);
+ for(let i=0;i<texW;i++){
+  const u=6*((i+.5)/texW-.5);
+  const bend=.38*sin(u*2+n)+.24*u*cos(n*19);
+  const edge=.12*sin(u*5+n*2),shelf=.15*sin(u*6+n);
+  for(let j=0;j<texH;j++){
+   const v=6*((j+.5)/texH-.5),q=v+bend,grain=hash(i+j*637+n);
+   const r=sqrt(u*u+q*q)+edge+.053*cos(q*7+u*8)+.034*sin(u*16+v*15)+.035*grain;
+   const depth=r+.22*cos(q*3+u*3+n)+.15*sin(v*6+n);
+   if(r>=1&&depth>2.32)continue;
+   map[j*texW+i]=r<.81?foliage[F(grain*4)]:r<.94?shore[0]:r<1?shore[1]:
+    inkA(shore[depth<1.22?2:depth<1.49?3:depth<1.79?4:depth<2.02?5:6],.82*(1-sm(1.65,2.32,depth)));
+  }
+ }
+ return map
+}
+function grove(n){
+ const r=rng(192+n*734),bushes=[],trees=[];
+ for(let i=0;i<95;i++){
+  const u=r()*1.55-.78,v=(r()-.5)*1.05-.38*sin(u*2+n)-.24*u*cos(n*19);
+  bushes.push({u,v,b:2+r()*3})
+ }
+ for(const b of bushes)b.c=r()>.5?'#458337':'#32723d';
+ for(let i=0;i<min(40,13+n*4);i++){
+  const u=r()*1.52-.76,v=(r()-.5)*.77-.38*sin(u*2+n);
+  const tree=art(64,72,o=>paintPalm(o,31,69,26+r()*23,21*u+(r()-.5)*9,475+i+n*43));
+  trees.push({u,v,tree})
+ }
+ return {bushes,trees:trees.sort((a,b)=>b.v-a.v)}
+}
+
+const floorCanvas=make(1,1),floorCtx=floorCanvas.getContext('2d');
+let picture,pixels;
+function shoals(cam,visible){
+ if(!picture||picture.width!==W){
+  floorCanvas.width=W;floorCanvas.height=H;
+  picture=floorCtx.createImageData(W,H);pixels=new Uint32Array(picture.data.buffer)
+ }
+ pixels.fill(0);
+ const start=C(cam.horizon-.5);
+ for(let y=start;y<H;y++){
+  const distance=cam.distance(y+.5),v=distance-cam.offset;
+  if(v<190)break;
+  const mag=cam.focus/distance;
+  for(const place of visible){
+   const {isle:s,x,opacity}=place;
+   if(abs(v-s.v)>=3*s.b)continue;
+   const ty=F(texH*(.5+(v-s.v)/(6*s.b)));
+   const scale=6*s.a*mag/texW;
+   const left=W*.5+(x-cam.along-3*s.a)*mag;
+   const end=min(W,C(left+scale*texW-.5));
+   if(left>=W||end<=0)continue;
+   const tex=s.map||(s.map=texture(s.id));
+   for(let i=max(0,C(left-.5));i<end;i++){
+    const c=tex[ty*texW+F((i+.5-left)/scale)];
+    if(c)pixels[y*W+i]=(c&0xffffff)|(R((c>>>24)*opacity)<<24)
+   }
+  }
+ }
+ floorCtx.putImageData(picture,0,0);g.drawImage(floorCanvas,0,0)
+}
+function renderLand(cam,lit){
+ const visible=[];
+ for(let n=islands.length-1;n>=0;n--){
+  const s=islands[n],k=cam.focus/(s.v+cam.offset);
+  if(cam.py(s.v+s.b*3,26)>H+2)continue;
+  const opacity=(1-.94*sm(800,25800,s.v))*(1-sm(cam.limit,cam.limit+1750,s.v-3*s.b));
+  if(opacity<.01)continue;
+  const span=(W/2+4)*(s.v+cam.offset+s.b*3)/cam.focus+max(3*s.a,146);
+  const first=C((cam.along-span-s.x)/s.period),last=F((cam.along+span-s.x)/s.period);
+  for(let j=first;j<=last;j++)visible.push({isle:s,x:s.x+j*s.period,k,opacity});
+ }
+ if(visible.length)shoals(cam,visible);
+ for(const {isle:s,x:X,k,opacity} of visible){
+  const {id:n,v:D,a:A,b:B}=s;
+  const cx=cam.px(X,D),cy=cam.py(D);
+  if(cx+max(A,142)*k< -12||cx-max(A,142)*k>W+12)continue;
+  // Keep the thin side silhouette even when the beach is subpixel.
+  const side=1-sm(.018,.15,cam.eye/D);
+  if(side>.01){
+   g.globalAlpha=opacity*side;
+   foval(cx,cy,A*k,max(1,1.6*k),'#ffeec1');
+   foval(cx,cy-1.6*k,.86*A*k,max(1,2.3*k),'#266042')
+  }
+  if(D>=3400||cam.py(D+B,25)>H+2)continue;
+  const plants=s.plants||(s.plants=grove(n));
+  g.globalAlpha=opacity;
+  for(const {u,v,b,c} of plants.bushes){
+   const dep=D+B*v,x=cam.px(X+A*u,dep),y=cam.py(dep,1),size=b*k;
+   if(x< -10||x>W+10||y>H+14)continue;
+   foval(x,y-size*.45,size,size*.67,'#144d39');
+   foval(x-.3*k,y-size*.75,size*.76,size*.49,c)
+  }
+  for(const {u,v,tree} of plants.trees){
+   const dep=D+B*v,x=cam.px(X+A*u,dep),y=cam.py(dep,1.5),p=.42*cam.focus/(dep+cam.offset);
+   if(x+32*p<0||x-32*p>W||y-69*p>H)continue;
+   draw(tree,x-31*p,y-69*p,64*p,72*p)
+  }
+  if(n===1||n===2||n===4){
+   let prev;
+   for(let i=0;i<6;i++){
+    const dep=D-18-i*3,x=cam.px(X-A*.7-14*i,dep),y=cam.py(dep);
+    if(prev)fbox(x,y-2*k,prev-x+1,1.2*k,'#735042');
+    prev=x;
+    const house=sprite('bungalow'+i+lit,60,52,o=>paintBungalow(o,30,46,1,lit,i));
+    if(k>1)drawReflection(house,x-10.8*k,y,21.6*k,18.72*k,.25*side,46);
+    draw(house,x-10.8*k,y-16.56*k,21.6*k,18.72*k)
+   }
+  }
+ }
+ g.globalAlpha=1
+}
+
+function bank(x,y,size,seed,alpha){
+ if(alpha<.01)return;
+ const image=sprite('bank'+seed,150,42,({oval})=>{
+  for(let j=0;j<12;j++){
+   const dx=(j-6)*9,k=(1-abs(dx)/67)*(.6+.5*hash(j+seed));
+   for(let l=0;l<3;l++)oval(75+dx,32-(l*3+4)*k,(13-l*2),max(1,(6-l*.35)*k),['#85bad7','#e1f5fa','#fffdf3'][l])
+  }
+ });
+ g.globalAlpha=alpha;draw(image,x-75*size,y-32*size,150*size,42*size);g.globalAlpha=1
+}
+function ocean(cam){
+ const y=R(cam.horizon);
+ const grad=g.createLinearGradient(0,y,0,H);
+ grad.addColorStop(0,'#368fbf');
+ grad.addColorStop(.33,'#1076ab');
+ grad.addColorStop(.67,rgbStr(mixC('069cc0','08659b',sm(0,160,z))));
+ grad.addColorStop(1,rgbStr(mixC('23bfc7','075990',sm(0,120,z))));
+ g.fillStyle=grad;g.fillRect(0,y,W,H-y);
+ const spark=1/(1+z*.003);
+ if(spark<.025)return;
+ // A row's speed is proportional to the inverse range to the water.
+ for(let j=0;j<58;j++){
+  const u=(j+.5)/58,wy=y+u*(H-y);
+  const speed=cam.focus/cam.distance(wy);
+  const stride=34+u*41,drift=t*cruise*speed;
+  const first=F(drift/stride);
+  for(let i=first-1;i<=first+W/stride+1;i++){
+   const n=i*119+j*717;
+   const x=(i+hash(n))*stride-drift;
+   const length=1+hash(n+56)*u*22/(1+z*.015);
+   g.globalAlpha=(.045+hash(n+54)*.28)*spark;
+   fbox(x,wy+hash(n+31)*2,length,1,n%3?'#cffcff':'#034878')
+  }
+ }
+ g.globalAlpha=1
+}
+function scene(out,w,h,alt,time,s={},weather={}){
+ viewWidth=w;viewHeight=h;light=s;z=max(0,alt);t=time;
+ wind=Number.isFinite(weather.wind)?weather.wind:10;
+ W=min(1100,max(1,R(360*w/h)));H=360;
+ if(buf.width!==W)buf.width=W;
+ g.imageSmoothingEnabled=false;g.clearRect(0,0,W,H);
+ const cam=camera(W,H,z,t);
+ const night=sat(s.night||0),cover=sat(s.cover||0),warm=max(s.dusk||0,s.dawn||0);
+ const clear=(1-cover*.85)*(1-night*.72);
+ const high=sm(1800,6500,z);
+ for(let j=0;j<10;j++){
+  const x=mod(hash(j+7)*(W+200)-t*.48,W+200)-100;
+  bank(x,cam.horizon-7-53*hash(87+j),.24+hash(j+12)*.72,j*13,.42*clear*(1-high))
+ }
+ ocean(cam);
+ renderLand(cam,warm>.28||night>.24);
+ if(z<350){
+  const a=seaplaneSprite(),k=cam.focus/1080;
+  g.globalAlpha=1-sm(80,350,z);
+  draw(a,mod(t*29+20,W+70)-35,cam.py(1060,63)-a.height*k,a.width*k,a.height*k);
+  g.globalAlpha=1
+ }
+ const lowCloud=sm(1200,2300,z);
+ if(lowCloud>0)for(let j=0;j<12;j++){
+  const size=(.30+hash(211+j)*1.18)/(1+max(0,z-3000)/16000);
+  const x=mod(hash(j+8)*(W+220)-t*2.3*size,W+220)-110;
+  bank(x,cam.horizon+(26+hash(j+63)*204)*(.63+.37*lowCloud),size,j*27,.65*lowCloud)
+ }
+ g.save();g.globalCompositeOperation='source-atop';
+ const tint=(c,a)=>{if(a>.005){g.globalAlpha=a;fbox(0,0,W,H,c)}};
+ tint('#8496a6',cover*.55);tint('#f87a38',.31*warm);tint('#071430',.84*night);
+ tint(night>.45?'#142847':'#aecada',.55*sm(3800,26000,z));
+ g.restore();
+ out.save();out.imageSmoothingEnabled=false;
+ out.drawImage(buf,0,0,w,h);out.restore()
+}
 // Each bead retains its birth intensity as the aircraft climbs.
 const drops=Array.from({length:20},()=>({cycle:null,amount:0}));
 let lastDropTime=-1;
@@ -749,7 +639,7 @@ function framing(f,isPlaying,dt){
 }
 function show(out,time,w,h,s,alt,auto,windSpeed){
  const q=mod(time,32),up=auto?sm(7,25,q):0;
- if(auto)alt=1900*(up-sm(28,32,q));
+ if(auto)alt=3000*(up-sm(28,32,q));
  const f=close(alt),pulse=sin(PI*up);
  const py=.25+.30*f-.05*pulse;
  sky(out,w,h,s,alt);
@@ -760,8 +650,8 @@ function show(out,time,w,h,s,alt,auto,windSpeed){
 }
 
 return {
- version:'0.4.27',
- revision:'0.4.27',
+ version:'0.4.28',
+ revision:'0.4.28',
 
  sky,
  overlay,
