@@ -544,14 +544,14 @@ reset();const url=new URL(request.url),origin=request.headers.get('Origin');if(o
  if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return respond({service:'1 IN A WINDILLION API',version:'0.4.15',gemini:geminiStatus0412(env),deepseek:dsStatus047(env),ready:publicReady(env),auth:publicReady(env)?'turnstile':'setup_required',sitekey:publicReady(env)?env.TURNSTILE_SITE_KEY:null,providers:activeRoutes.filter(p=>config(p,env)).map(p=>({provider:p.provider,model:p.model})),diagnostics:diagnostics(env),diagnostics_scope:'worker_isolate_not_live_provider_quota',knowledge:{structures:0,question_engine:"free-open",storage:env.KNOWLEDGE_DB?'d1_optional':'worker_memory',external:env.KNOWLEDGE_LOOKUP!=='off'}});
  if(request.method!=='POST'||!['/api/game','/api/session','/api/account'].includes(url.pathname))return respond({error:'Nicht gefunden.'},404);
  if(!publicReady(env))return respond({error:'Worker-Browserprüfung noch nicht eingerichtet.'},503);
- const ip=request.headers.get('CF-Connecting-IP')||'unknown';if(url.pathname!=='/api/game'&&!allow(ip))return respond({error:'Zu viele Anfragen. Bitte kurz warten.',retryAfterMs:60000-Date.now()%60000+1000},429);
+ const ip=request.headers.get('CF-Connecting-IP')||'unknown';if(url.pathname!=='/api/game'&&!allow(ip))return respond({error:'Zu viele Anfragen. Bitte kurz warten.',code:'rate_limit',retryAfterMs:60000-Date.now()%60000+1000},429);
  // Optional Cloudflare rate-limit binding for cross-isolate enforcement within a location.
- if(env.GAME_LIMIT){try{if(!(await env.GAME_LIMIT.limit({key:ip})).success)return respond({error:'Zu viele Anfragen. Bitte kurz warten.',retryAfterMs:60000},429);}catch{return respond({error:'Anfragelimit nicht verfügbar.'},503);}}
+ if(env.GAME_LIMIT){try{if(!(await env.GAME_LIMIT.limit({key:ip})).success)return respond({error:'Zu viele Anfragen. Bitte kurz warten.',code:'rate_limit',retryAfterMs:60000},429);}catch{return respond({error:'Anfragelimit nicht verfügbar.'},503);}}
  if(url.pathname==='/api/session')return openSession(request,env,ip);
  if(!await validSession(request,env,ip))return respond({error:'Browser-Sitzung abgelaufen oder ungültig.'},401);
  if(url.pathname==='/api/account')return account20(request,env,ip).catch(e=>{console.warn('account20',String(e.message).slice(0,200));return respond({error:'Account-Anfrage fehlgeschlagen.'},503)});
- if(active>=12)return respond({error:'KI momentan ausgelastet. Bitte erneut versuchen.'},429);
- let req;try{if(Number(request.headers.get('content-length')||0)>128000)throw Error('Anfrage zu gross.');const text=await request.text();if(text.length>128000)throw Error('Anfrage zu gross.');const input=JSON.parse(text);if(!allow(['shown','result'].includes(input?.action)?'stats:'+ip+':'+(Math.floor(Date.now()/10000)):input?.action==='preview192'?'preview:'+ip:ip))return respond({error:'Bitte kurz warten.'},429);
+ if(active>=12)return respond({error:'KI momentan ausgelastet. Bitte erneut versuchen.',code:'rate_limit'},429);
+ let req;try{if(Number(request.headers.get('content-length')||0)>128000)throw Error('Anfrage zu gross.');const text=await request.text();if(text.length>128000)throw Error('Anfrage zu gross.');const input=JSON.parse(text);if(!allow(['shown','result'].includes(input?.action)?'stats:'+ip+':'+(Math.floor(Date.now()/10000)):input?.action==='preview192'?'preview:'+ip:ip))return respond({error:'Bitte kurz warten.',code:'rate_limit'},429);
  if(['pool','shown','result','vote'].includes(input?.action))return await poolAPI(input,env,await user20(request,env));
  if(input?.action==='generate')return respond({error:'Windillion V19 neu laden.'},409);
  if(input?.action==='deepseekBench048'){
@@ -817,7 +817,7 @@ function decisionRarityEstimate0415(req,scoreAns,source){
 }
 async function geminiDecisionPrecheck0415(req,env,data,solo){
  const dec=geminiDecisionConfig0415(env);
- if(!dec||strictSpelling04(req.user.category))return {decisionCheck:null,hit:null};
+ if(!dec||strictSpelling04(req.user.category))return {decisionCheck:null,hit:null,rarityEstimate:null};
  const started=Date.now();
  const questions={
   is_valid:{
@@ -838,38 +838,43 @@ async function geminiDecisionPrecheck0415(req,env,data,solo){
  }
  const answers=await requestGeminiDecision0415(env,dec,data,questions);
  const ms=Date.now()-started;
- if(!answers)return {decisionCheck:{model:dec.model,valid_pct:null,verdict:'error',ms},hit:null};
+ if(!answers)return {decisionCheck:{model:dec.model,valid_pct:null,verdict:'error',ms},hit:null,rarityEstimate:null};
  const v=answers.is_valid;
- if(!v||(v.type&&v.type!=='noul')||!Number.isFinite(v.noul))return {decisionCheck:{model:dec.model,valid_pct:null,verdict:'error',ms},hit:null};
+ if(!v||(v.type&&v.type!=='noul')||!Number.isFinite(v.noul))return {decisionCheck:{model:dec.model,valid_pct:null,verdict:'error',ms},hit:null,rarityEstimate:null};
  const pValid=v.noul,valid_pct=Math.round(pValid*1000)/10;
  const source={provider:'Gemini',model:dec.model};
+ const rarityEstimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source):null;
  // Clear false (<= 12% by default): skip gemini-helium completely.
  if(pValid<=dec.rejectMax){
   const decisionCheck={model:dec.model,valid_pct,verdict:'reject',ms};
-  return {decisionCheck,hit:{result:{valid:false,corrected_answer:null},source,estimate:null,gemini:true,decision_check:decisionCheck}};
+  return {decisionCheck,hit:{result:{valid:false,corrected_answer:null},source,estimate:null,gemini:true,decision_check:decisionCheck},rarityEstimate:null};
  }
- // Clear true (>= 85% by default): skip helium validity (and optionally solo rarity when GEMINI_DECISION_SOLO=on).
+ // Clear true (>= 85% by default): skip helium validity and use decision rarity directly.
  if(pValid>=dec.acceptMin){
   const decisionCheck={model:dec.model,valid_pct,verdict:'accept',ms};
-  const estimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source):null;
-  return {decisionCheck,hit:{result:{valid:true,corrected_answer:null},source,estimate,gemini:true,decision_check:decisionCheck}};
+  return {decisionCheck,hit:{result:{valid:true,corrected_answer:null},source,estimate:rarityEstimate,gemini:true,decision_check:decisionCheck},rarityEstimate};
  }
- // Borderline probability: escalate to gemini-helium while keeping decision_check for transparency.
- return {decisionCheck:{model:dec.model,valid_pct,verdict:'escalate',ms},hit:null};
+ // Borderline probability: escalate validity to gemini-helium while keeping decision rarityEstimate + decision_check.
+ return {decisionCheck:{model:dec.model,valid_pct,verdict:'escalate',ms},hit:null,rarityEstimate};
 }
 const gemSoloPrompt0412=dsPrompt046+' For valid answers ALSO include numeric any_count and choice_pct in the same JSON object. Estimate absolute worldwide spontaneous answer frequencies for this exact question. Imagine 100000 adults worldwide weighted by population, hearing it in their own language with 25 seconds, no research and one guess. First estimate any_count from the question alone: how many can give any valid answer? Include nonexperts worldwide. Then estimate choice_pct: percentage of successful respondents who would spontaneously name THIS exact answer including equivalent names. choice_pct is NEVER your confidence that the answer is valid; compare against all possible answers including the most obvious everyday ones. Expert familiarity is not worldwide recall: niche or obscure valid answers typically have very low choice_pct (e.g. 0.01 to 0.5), common everyday answers much higher (e.g. 5 to 35). Use positive numbers up to 100000 and 100 respectively, decimals allowed. For invalid answers omit them or set null. Do not score points. Example format {"valid":true,"correction":null,"any_count":65000,"choice_pct":3.2}.';
 async function geminiValidity0412(req,env,cfg,solo=false){
  const key=await cacheKey(req.user),hint=previewHints192.get(key);
  const data={category:req.user.category,lang:req.user.lang,answer:req.user.answer};
  if(hint?.until>Date.now()&&(hint.spelling||hint.evidence))data.preview_hint={spelling:hint.spelling||null,evidence:hint.evidence||null,caution:'Advisory only, not proof. Independently assess the exact submitted answer.'};
- const {decisionCheck,hit}=await geminiDecisionPrecheck0415(req,env,data,solo);
+ const {decisionCheck,hit,rarityEstimate}=await geminiDecisionPrecheck0415(req,env,data,solo);
  if(hit)return hit;
- const raw=await requestGemini0412(env,cfg,solo?gemSoloPrompt0412:dsPrompt046,data,2048,{stage:'validity'});
+ const needHeliumRarity=solo&&!rarityEstimate;
+ const raw=await requestGemini0412(env,cfg,needHeliumRarity?gemSoloPrompt0412:dsPrompt046,data,2048,{stage:'validity'});
  const result=factual046(raw,req),source={provider:'Gemini',model:cfg.model};
  let estimate=null;
  if(solo&&result.valid){
-  const x=extract(raw);
-  try{estimate=estimate047(req,x.any_count,x.choice_pct,source)}catch{}
+  if(rarityEstimate){
+   estimate=rarityEstimate;
+  }else{
+   const x=extract(raw);
+   try{estimate=estimate047(req,x.any_count,x.choice_pct,source)}catch{}
+  }
  }
  return {result,source,estimate,gemini:true,...(decisionCheck?{decision_check:decisionCheck}:{})};
 }
@@ -953,7 +958,7 @@ async function dsKey047(req,cfg,gem=null){
 }
 async function cachedDS047(req,env,cfg){
  if(!env.POOL)return null;
- const gem=geminiConfig0412(env);
+ const gem=geminiConfig0412(env),dec=geminiDecisionConfig0415(env);
  const lookup=async(key,provider)=>{
   const row=await query(env.POOL,'SELECT result FROM gamecache192 WHERE k=? AND expires>?',key,Date.now()).first();
   if(!row)return null;
@@ -964,6 +969,10 @@ async function cachedDS047(req,env,cfg){
   return null;
  };
  try{
+  if(dec&&dec.soloRarity){
+   const hit=await lookup(await dsKey047(req,cfg,dec),'Gemini');
+   if(hit)return hit;
+  }
   if(gem){
    const hit=await lookup(await dsKey047(req,cfg,gem),'Gemini');
    if(hit)return hit;
@@ -1083,7 +1092,31 @@ async function scoreVerified046(requests,env,limit=55000){
   const rarityReq={...req,user,batch196:true,system197:rare197,max:768};
   const nv=routes.find(p=>p.id==='nvjudge');
   const gem=geminiConfig0412(env);
-  if(gem){
+  const dec=geminiDecisionConfig0415(env);
+  if(dec&&dec.soloRarity){
+   const at=Date.now(),decSource={provider:'Gemini',model:dec.model};
+   try{
+    const decScores=await Promise.all(pending.map(async({r})=>{
+     const ans=await requestGeminiDecision0415(env,dec,{category:r.user.category,lang:r.user.lang,answer:r.user.answer},{
+      rarity_level:{
+       type:'score',
+       instructions:'Assuming the answer is valid for this trivia question, how rare is this exact answer among 100000 adults worldwide asked spontaneously with 25 seconds and no research?',
+       criteria:GEMINI_DECISION_RARITY_CRITERIA0415
+      }
+     });
+     return ans?decisionRarityEstimate0415(r,ans.rarity_level,decSource):null;
+    }));
+    if(decScores.every(Boolean)){
+     scores=decScores;
+     attempts.push(diagnostic0411('rarity','Gemini',dec.model,at,dec.timeoutMs));
+    }else{
+     attempts.push(diagnostic0411('rarity','Gemini',dec.model,at,dec.timeoutMs,null,'invalid_output'));
+    }
+   }catch(err){
+    attempts.push(diagnostic0411('rarity','Gemini',dec.model,at,dec.timeoutMs,err));
+   }
+  }
+  if(!scores&&gem){
    const at=Date.now(),budget=Math.min(gemTimeout0412(env,'rarity'),Math.max(1800,Math.floor(limit*.45)));
    if(budget>=1800)try{
     const raw=await requestGemini0412(env,gem,rare197,user,2048,{stage:'rarity',timeoutMs:budget});

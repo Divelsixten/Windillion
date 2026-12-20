@@ -42,7 +42,7 @@ async function verify197(p,a){
    if(p.reviewAttempts.length<20)p.reviewAttempts.push({answer:a,valid:false,score:0,comment:v.comment||""});
    p.note=game.language==='en'?'Incorrect. Try again!':'Nicht richtig – nochmals versuchen!'
   }
- }catch(e){if(!live())return;if(e.report&&p.reviewAttempts.length<20)p.reviewAttempts.push({answer:a,error:e.report.error,diagnostics:e.report});p.note=game.language==='en'?'Check failed. Submit again.':'Prüfung fehlgeschlagen. Nochmals absenden.'}
+ }catch(e){if(!live())return;const isSpam=e?.status===429||e?.code==='rate_limit'||e?.report?.http_status===429;if(!isSpam&&e.report&&p.reviewAttempts.length<20)p.reviewAttempts.push({answer:a,error:e.report.error,diagnostics:e.report});p.note=isSpam?(game.language==='en'?"Please don't spam.":'Bitte nicht spammen.'):(game.language==='en'?'Check failed. Submit again.':'Prüfung fehlgeschlagen. Nochmals absenden.')}
  p.status='answering';p.pendingAnswer=null;p.deadline=now()+p.remaining;touch()
 }
 function submit196(p,answer='',reason=''){

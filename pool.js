@@ -107,9 +107,9 @@ fetch('https://glidillion-api.lalithahettipathira.workers.dev/features',{cache:'
 async function diagnosedGame0411(body,timeout){
  const started=Date.now();let response=null,data=null;
  try{response=await windillionGameFetch033(body,timeout);data=await response.json();
- if(!response.ok)throw Error(data.error||('HTTP '+response.status));
+ if(!response.ok){const err=Error(data.error||('HTTP '+response.status));err.status=response.status;err.code=data?.code||(response.status===429?'rate_limit':undefined);throw err;}
  window.windillionReport0411?.(body,started,response,data);return data;
- }catch(e){e.report=window.windillionReport0411?.(body,started,response,data,e);throw e}
+ }catch(e){if(e?.status!==429&&e?.code!=='rate_limit'&&response?.status!==429)e.report=window.windillionReport0411?.(body,started,response,data,e);throw e}
 }
 window.judgeRound196=async(category,entries,lang)=>{
  const answered=entries.filter(e=>e.answer);const answers=answered.map(e=>e.answer),proofs=answered.map(e=>e.checkProof||null);
