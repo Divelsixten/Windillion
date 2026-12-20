@@ -195,13 +195,13 @@ function cloudBurst(t,cx,cy,dt){
 }
 
 // Side-on flight projection with independent roll, pitch and yaw.
-function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false){
+function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false,shadow=null){
  const k=zoom*Math.min(W*.0032,H*.0057),cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
  const side=(.075+yaw*.30)*(1-profile),view=Math.sqrt(Math.max(.01,1-side*side));
- const project=(x,y,z)=>{const xx=x*cr-z*sr,zz=x*sr+z*cr,yy=y*cp-zz*sp,h=y*sp+zz*cp;return [cx+k*(yy*view-xx*side),cy+k*(-h+xx*.045*(1-profile))];};
- const tint=c=>{if(gold)c=palette195[c]||c;const s=v16Scene,w=(s.dusk*.23+s.dawn*.12)*s.warm;return rgb(mix(hexRGB(c),[255,178,104],w));};const shape=(p,c)=>poly(p.map(v=>project(...v)),tint(c)),edge=(p,c,w=1)=>line(p.map(v=>project(...v)),tint(c),w);
+ const project=(x,y,z)=>{const xx=x*cr-z*sr,zz=x*sr+z*cr,yy=y*cp-zz*sp,h=y*sp+zz*cp;if(shadow)return shadow.project(xx,yy,h);return [cx+k*(yy*view-xx*side),cy+k*(-h+xx*.045*(1-profile))];};
+ const tint=c=>{if(gold)c=palette195[c]||c;const s=v16Scene,w=(s.dusk*.23+s.dawn*.12)*s.warm;return rgb(mix(hexRGB(c),[255,178,104],w));};const shape=(p,c)=>shadow?shadow.face(p.map(v=>project(...v))):poly(p.map(v=>project(...v)),tint(c)),edge=(p,c,w=1)=>!shadow&&line(p.map(v=>project(...v)),tint(c),w);
  const flex206=s=>2.6+Math.sin(t*2.1+s*.65)*.65+force*1.4;
- drawTrails206([-1,1].map(s=>project(s*101,-3,flex206(s))),t,roll,force);
+ if(!shadow)drawTrails206([-1,1].map(s=>project(s*101,-3,flex206(s))),t,roll,force);
  const wing=s=>{const flex=flex206(s);const tip=s*102;
  const leading=[[s*1,5,0],[s*25,4.5,.7],[s*68,2,flex*.5],[tip,-1,flex]],trailing=[[s*101,-3,flex],[s*68,-4.2,flex*.5],[s*25,-6,.7],[s*1,-6,0]];
  shape([...leading,...trailing],'#d3dfe4');shape([[s*1,-1,.15],[s*25,-1,.8],[s*68,-.6,flex*.5],[tip,-1,flex],...trailing],'#91a7b8');edge(leading,'#fafdf5');edge([[s*24,-5.9,.7],[s*68,-4.1,flex*.5],[s*98,-3,flex]],'#6e899d');shape([[s*96,.1,flex],[tip,-1,flex],[s*101,-3,flex],[s*96,-2.7,flex]],'#d38257');};
@@ -220,7 +220,7 @@ function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false){
   // Thin perimeter gives the shaded underside its own silhouette against the fin.
   shape(topFacing?lower:upper,'#6e899d');
   for(let i=0;i<4;i++){const j=(i+1)%4;shape([upper[i],upper[j],lower[j],lower[i]],'#91a7b8');}
-  poly((topFacing?upper:lower).map(v=>project(...v)),mixColor('#6e899d','#f1f4ed',lit));
+  if(!shadow)poly((topFacing?upper:lower).map(v=>project(...v)),mixColor('#6e899d','#f1f4ed',lit));
   edge([upper[0],upper[1]],topFacing?'#ffffff':'#d3dfe4');
   if(!topFacing)edge([lower[1],lower[2],lower[3]],'#6e899d');
  };
@@ -232,7 +232,7 @@ function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false){
   stripe([[-39.30,9.25],[-32.39,9.56],[-31.80,8.70],[-39.20,8.36]],'#f39748');
   stripe([[-39.15,8.20],[-31.76,8.44],[-31.35,7.69],[-39.09,7.40]],'#234769');
  }
- window.W20?.decal(ctx,project);
+ if(!shadow)window.W20?.decal(ctx,project);
  tailHalf(1);
  // V20.6.10: original V20.6 side profile and material bands, on a closed shell.
  const cachedMesh=paint195.mesh||(paint195.mesh=(()=>{
@@ -276,6 +276,17 @@ function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false){
  }
  return geometry;
  })());
+ if(shadow){
+  // Silhouette of each fuselage section projected on the flower canopy.
+  const spans=new Map();
+  for(const f of cachedMesh)for(const v of f.pts){
+   const p=project(...v),a=spans.get(v[1]);
+   if(!a)spans.set(v[1],[p,p]);
+   else{if(p[1]<a[0][1])a[0]=p;if(p[1]>a[1][1])a[1]=p}
+  }
+  const rings=[...spans.values()];
+  shadow.face([...rings.map(a=>a[0]),...rings.reverse().map(a=>a[1])]);wing(1);return
+ }
  // Quantized original-palette lighting and static geometry: no mesh reconstruction per frame.
  const styleTable={belly:['#91a7b8','#a4b8c4',.52,.48],boomTrim:['#566f85','#708ca1',.15,.35],rim:['#566f85','#708ca1',0,1],reflection:['#708ca1','#8ab7cf',.5,.5],glass:['#274761','#43647c',0,.35],crown:['#e8edea','#fffdf6',.55,.45],paint:['#d3dfe4','#e8edea',.60,.40]};
  const shadeTable={};for(const [style,[a,b,base,gain]] of Object.entries(styleTable))shadeTable[style]=Array.from({length:17},(_,i)=>mixColor(a,b,base+gain*i/16));

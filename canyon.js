@@ -1,4 +1,4 @@
-/* Windillion 0.4.16 · Grand Canyon
+/* Windillion 0.4.19 · Grand Canyon
    Single, periodic sandstone height field. */
 window.GrandCanyon=(()=>{
  'use strict';
@@ -63,6 +63,7 @@ window.GrandCanyon=(()=>{
    const y=-6,dy=i===54?4:0;
    box(i,y-18+dy,4,5,'#d99461');box(i-1,y-19+dy,6,2,'#422e31');
    box(i-1,y-14+dy,6,8-dy*.5,col);box(i,y-7+dy*.5,2,7,'#413443');box(i+3,y-7+dy*.5,2,7,'#413443');
+   if(i===64)line('#583444',i+3,y-10,i+7,y-12,i+8+3*sin(t*5),y-19);
    if(i===18||i===47){line('#523237',i,y-11,i-3,y-15,i,y-17);box(i-4,y-17,4,2,'#242f37')}
   }
   c.restore()
@@ -90,7 +91,7 @@ window.GrandCanyon=(()=>{
   for(let y=0,i=0;y<=1600;y++){
    if(y>=strata[i+1]&&i<strata.length-2)i++;
    const a=strata[i],b=strata[i+1],q=clamp((y-a)/(b-a));
-   table[y]=a+(b-a)*(.16*q+.22*sm(0,.55,q)+.62*sm(.49,.68,q))
+   table[y]=a+(b-a)*(.08*q+.27*sm(.07,.49,q)+.65*sm(.51,.61,q))
   }
   for(let d=0;d<N;d++){
    if(!(d%6))yield;
@@ -99,7 +100,7 @@ window.GrandCanyon=(()=>{
    for(let x=0;x<L;x++){
     const broad=field(x+413,d+17,256),fold=field(x,d,64),crack=field(x+35,d,16);
     const channel=abs(field(x+fold*24+crack*5,d+91,512));
-    const ridge=sm(.1,.57,channel);
+    const ridge=sm(.13,.49,channel);
     const e=base+380*broad+ridge*580-260+fold*81+crack*16;
     const peak=490+960*sm(0,222,d)+58*field(x,d+35,128);
     const raw=rise*max(18,min(peak,e))+8;
@@ -112,21 +113,24 @@ window.GrandCanyon=(()=>{
    for(let x=0;x<L;x++){
     const j=row+x,dx=h[row+((x+2)&mask)]-h[row+((x-2)&mask)];
     const slope=(h[j]-h[max(0,d-1)*L+x])*scale[d];
-    const a=field(x,d,16)*1.6+field(x,d,4)*1.1;
-    light[j]=min(31,max(0,round(15+6*dx/(16+abs(dx))+7/(1+abs(slope)) +a-4*sm(4,30,slope))))
+    const a=field(x,d,32)*2;
+    const side=h[row+((x+12)&mask)]-h[row+((x-12)&mask)];
+    light[j]=min(31,max(0,round(14+7*side/(23+abs(side))+10*(1-sm(1,6,slope))+a-3*sm(8,25,slope))))
    }
   }
+  // Shared swatches for the shadow, wall, ledge, rim and distant haze.
+  const ink=[[83,46,61],[114,51,58],[144,60,52],[170,72,49],[197,89,55],
+   [218,113,63],[235,142,78],[247,169,93],[255,206,126]];
   for(let y=0;y<1600;y++){
-   const vein=sin(y*.043)*7+cos(y*.22)*3+sin(y*.63)*2+noise[y]*3;
-   const seam=(y+10*sin(y*.034)+18*cos(y*.019))%141;
-   const rock=seam<4?[227,151,97]:seam<17?[213,123,77]:seam<34?[162,79,53]:
-     y<285?[153,72,60]:y<720?[188,85,53]:y<1050?[201,101,69]:[210,123,84];
+   const seam=mod(y+round(9*sin(y*.024)),182);
+   const stripe=seam<8?2:seam<29?1:seam<34?-1:seam<92?0:seam<108?-1:seam<111?1:seam<156?0:-1;
    for(let fog=0;fog<16;fog++){
-    const air=.88*(fog/15)**1.65;
+    const air=.91*(fog/15)**1.55;
     for(let i=0;i<32;i++){
-     const f=.38+i*.035;
-     const ch=(b,v,s)=>min(255,max(0,round((b*f+vein+s*(1-f))*(1-air)+v*air)));
-     palette[(fog*32+i)*1600+y]=0xff000000|ch(rock[2],190,62)<<16|ch(rock[1],177,15)<<8|ch(rock[0],225,0)
+     const id=clamp((i-2)/29);
+     const [r,g,b]=ink[min(8,max(0,round(id*6)+stripe+(y>=1180?1:0)))];
+     const ch=(base,sky)=>round(base+(sky-base)*air);
+     palette[(fog*32+i)*1600+y]=0xff000000|ch(b,190)<<16|ch(g,175)<<8|ch(r,232)
     }
    }
   }
@@ -142,10 +146,15 @@ window.GrandCanyon=(()=>{
   window.requestIdleCallback(warm)
  }
  if(window.requestIdleCallback)window.requestIdleCallback(warm);
+ function fieldShade(row,i,h){
+  const side=h[row+((i+20)&mask)]-h[row+((i-20)&mask)];
+  return 6*side/(50+abs(side))
+ }
+ function noiseChip(a,b){return hash(a+971*b)}
  function terrain(){
   if(!world)warm();
   const {h,light,scale,palette}=world;
-  const ratio=min(1,324/canvas.height,672/canvas.width);
+  const ratio=min(1,244/canvas.height,490/canvas.width);
   const W=round(canvas.width*ratio),H=round(canvas.height*ratio),u=H/360;
   if(!frame||frame.width!==W||frame.height!==H){
    surface.width=W;surface.height=H;frame=gfx.createImageData(W,H);
@@ -157,9 +166,50 @@ window.GrandCanyon=(()=>{
   // limit[x] is the first occluded scanline of this ray. Draw each
   // visible pixel once, with strata evaluated at its world elevation.
   let deck;
+  const ridgeLife=sm(90,310,z);
+  const old=new Int32Array(W);
+  function plantRow(d,row,origin,step,at,k){
+   // Clip the front of every ledge against the nearer walls.
+   function dot(x,y,col){
+    if(x>=0&&x<W&&y>=0&&y<old[x])rgba[y*W+x]=col
+   }
+   const pitch=32,lo=floor(origin/pitch),hi=ceil((origin+W*step)/pitch);
+   for(let p=lo;p<=hi;p++){
+    const seed=213*d+mod(p,128),r=hash(seed);
+    const i=(p*pitch+floor(23*r)),j=row+(i&mask);
+    if(r<.44||hash(floor(mod(p,128)/5)+d*791)<.26||h[j]<130||abs(h[j]-h[j-L])>9||abs(h[j]-h[row+((i+3)&mask)])>8)continue;
+    const x=round((i-origin)/step),y=round(at-h[j]*k);
+    if(x<0||x>=W||y>H+20||y<2||y>=old[x]+1)continue;
+    const a=round((12+19*r)*k*ridgeLife);
+    if(a<3)continue;
+    if(seed%29===0&&a>5){
+     const stride=sin(t*6+seed)>0?1:0;
+     for(let l=0;l<3;l++){
+      const px=x+l*4,py=round(at-h[row+((i+round(l*4*step))&mask)]*k);
+      for(let dy=1;dy<=5;dy++)for(let dx=0;dx<2;dx++)
+       dot(px+dx,py-dy,dy===5?0xff88c9ff:dy<3?0xff463340:[0xff3262ef,0xffd9a33b,0xff43bdfa][l]);
+      dot(px+stride,py-6,0xff332537)
+     }
+     continue
+    }
+    const dark=0xff343448,leaf=0xff384c4b,sun=0xff578288;
+    for(let dx=-2;dx<a;dx++)dot(x+dx,y,dark);
+    for(let v=0;v<a;v++)dot(x,y-v,dark);
+    for(let b=0;b<4;b++){
+     const xx=x+round((hash(seed+b*21)-.5)*a*.84),yy=y-round((.52+.38*hash(seed+b*13))*a);
+     const w=round(a*(.15+.2*hash(seed+b*49)));
+     for(let l=-w;l<=w;l++){
+      const hh=round((w-.42*abs(l))*.62);
+      for(let m=-hh;m<=hh;m++)dot(xx+l,yy+m,m<-hh*.42&&l<w*.5?sun:m<hh*.41?leaf:dark)
+     }
+    }
+   }
+  }
   for(let d=0;d<N;d++){
    const k=u*scale[d],step=.5/k,origin=cam-W*.5*step+L*100;
    const row=d*L,at=horizon+eye*k,fog=round(15*d/(N-1));
+   const plants=ridgeLife>0&&d>31&&d<141&&d%5===0;
+   if(plants)old.set(limit);
    if(d===80 && z>800){
     const dx=mod(2476-cam+L/2,L)-L/2;
     const px=W/2+dx/step,py=at-h[row+2476]*k;
@@ -173,15 +223,16 @@ window.GrandCanyon=(()=>{
     const y=max(0,(at-ht*k+.5)|0);
     if(y>=end)continue;
     const shade=(light[j]+(light[m]-light[j])*a+.5)|0;
-    const index=(fog*32+shade)*1600;
-    const prev=d&&end-y>2?light[j-L]:shade;
-    const grad=(prev-shade)/(end-y);
+    const face=end-y>2?round(12+fieldShade(row,i,h)):shade;
     for(let v=y;v<end;v++){
      const elev=max(0,min(1599,((at-v)/k+.5)|0));
-     rgba[v*W+x]=palette[index+elev+1600*round((v-y)*grad)]
+     const chip=noiseChip((i&mask)>>3,elev>>2);
+     const tone=min(31,max(0,face+(chip>.94?5:chip<.055?-4:0)+(v===y&&end-y>6?3:0)));
+     if(!rgba[v*W+x])rgba[v*W+x]=palette[(fog*32+tone)*1600+elev]
     }
     limit[x]=y
    }
+   if(plants)plantRow(d,row,origin,step,at,k);
   }
   gfx.putImageData(frame,0,0);c.drawImage(surface,0,0,canvas.width,canvas.height);
   if(deck){
@@ -325,21 +376,32 @@ window.GrandCanyon=(()=>{
   c.globalAlpha=1;
   terrain();
   river();
+  // Small flocks traverse independently of the camera, with staggered flaps.
+  if(z>350&&z<2070&&s.night<.52&&s.wet<.2){
+   const rise=sm(350,560,z)*(1-sm(1770,2070,z));
+   for(let j=0;j<9;j++){
+    const phase=t*8.2+j*2.31;
+    const x=W*(1.22-mod(t+5,19)*.091+.035*j),y=H*(.29+.08*sin(t*.64)+.12*hash(j+3)-.52*(1-rise))+4*u*sin(phase*.32);
+    const k=u*(.63+.47*hash(47*j+13)),tip=k*(1+3*sin(phase));
+    line('#39293c',x-5*k,y-tip,x-2*k,y-1.3*k,x,y,x+2*k,y-1.3*k,x+5*k,y-tip);
+    box(x-k,y-k,3*k,k,'#35263b')
+   }
+  }
   if(z>140&&z<1250&&s.night<.5&&!(s.wet>.1)){
-   c.globalAlpha=sm(140,290,z)*(1-sm(1000,1250,z));
+   c.globalAlpha=1;
    const a=mod(t+1,16);
-   c.globalAlpha*=sm(0,.85,a)*(1-sm(15,16,a));
+   
    for(let i=0;i<2;i++){
     const angle=a*.95+2.2*i;
     const x=W*(1.31-a*.13+.21*sin(angle)+i*.28);
-    const y=H*(.27+.11*cos(angle)+i*.075);
+    const y=H*(.27+.11*cos(angle)+i*.075-.54*(1-sm(140,290,z)+sm(1000,1250,z)));
     condor(c,x,y,u*(i?.55:.84)*(1+.2*cos(angle)),t+i,angle)
    }
    c.globalAlpha=1
   }
   c.save();c.globalCompositeOperation='source-atop';
   function tint(col,amount){if(amount>.003){c.globalAlpha=amount;box(0,0,W,H,col)}}
-  tint('#f0cbba',.27*sm(950,2050,z));tint('#423e58',.39*(s.cover||0));
+  tint('#f0cbba',.16*sm(950,2050,z));tint('#423e58',.39*(s.cover||0));
   tint('#f25e22',.28*max(s.dusk||0,s.dawn||0));tint('#091736',.84*(s.night||0));c.restore();
   out.save();out.globalAlpha=1-sm(2030,3050,z);out.drawImage(canvas,0,0);out.restore()
  }
@@ -356,6 +418,6 @@ window.GrandCanyon=(()=>{
   sky(out,w,h,s,alt);scene(out,w,h,alt,clock,s);
   Kilimanjaro.plane(out,w*.48,h*(.26+.068*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.66*f)
  }
- return {revision:'0.4.16',ready,sky,scene,close,showFlight,update,get time(){return tick},
+ return {revision:'0.4.19',ready,sky,scene,close,showFlight,update,get time(){return tick},
   plane:(...args)=>Kilimanjaro.plane(...args),framing:(...args)=>Kilimanjaro.framing(...args)}
 })();

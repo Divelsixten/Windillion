@@ -1,4 +1,4 @@
-/* Windillion 0.4.17 · Provence and Cappadocia. World dimensions in metres,
+/* Windillion 0.4.19 · Provence and Cappadocia. World dimensions in metres,
    fixed pixel buffer. Objects and ground share a single camera transform. */
 window.Valleys=(()=>{
 'use strict';
@@ -17,7 +17,7 @@ function oval(x,y,a,b,c){
 // The optional atlas caches the procedural sprites. A local copy without
 // the atlas can still draw every asset using its original paint routine.
 const atlas=typeof Image==='function'?new Image():null;
-if(atlas)atlas.src='valleys-pixel.png?v=0.4.17';
+if(atlas)atlas.src='valleys-pixel.png?v=0.4.19';
 function stamp(key,w,h,paint,x0,y0){
  if(!cache.has(key)){
   const old=g,a=make(w,h);g=a.getContext('2d');try{
@@ -63,9 +63,9 @@ function ridge(layer){
 }
 function ranges(){
  for(let i=0;i<3;i++){
-  const a=ridge(i),k=[1,.87,.71][i],w=R(1536*k);
-  const y=hy+[19,30,39][i]+z*[.013,.037,.063][i];
-  for(let x=mod(R(W/2-763*k-cam*[.025,.084,.18][i]),w)-w;x<W;x+=w)draw(a,x,y-240*k,w,240*k)
+  const a=ridge(i),k=[.91,.79,.66][i],w=R(1536*k);
+  const y=213+[19,30,39][i]+z*[.012,.023,.039][i]+max(0,z-1950)*.14;
+  for(let x=mod(R(W/2-763*k-cam*[.1,.3,.5][i]*k),w)-w;x<W;x+=w)draw(a,x,y-240*k,w,240*k)
  }
 }
 // Precompute farmland parcels in world space. Camera rays intersect the
@@ -179,38 +179,111 @@ function flower(type,bend){
   }
  },(bend+12)*76,1440+type*80)
 }
-function meadow(){
- for(const d of [620,370,206,112])if(hy+(eye-18)*focal/d<H)slots(d,193,95,d,(x,y,k,n)=>farm(x,y,k,n));
- slots(94,295,32,19,tractor,t*2.5);
- const near=1-sm(12,32,z);
+// A separate opaque ribbon of soil and foliage occludes the valley.
+// Only the far side of its boundary can contain roads and buildings.
+function fieldEdge(){return hy+17+eye*5.4}
+function hills(){
+ const lift=sm(0,1850,z),base=hy+12+lift*30,edge=fieldEdge();
+ const colors=['#97a640','#c29834','#77933a','#d5b448','#aa7b40','#82964b','#637d39','#d1a248'];
+ for(let l=0;l<8;l++){
+  const y=base+l*(24+lift*7);
+  if(y-35>min(H,edge))break;
+  const a=stamp('meadow'+l,1536,152,()=>{
+   const crest=x=>R(36+(9+l)*sin(x*PI/256+l)+5*sin(x*PI/96)+3*cos(x*PI/48));
+   const k=.46+l*.073;
+   for(let i=0;i<12;i++){
+    const id=i+100*l,x=i*128+R(rand(id)*38),end=i===11?1536+R(rand(100*l)*38):(i+1)*128+R(rand(id+1)*38);
+    const color=colors[F(rand(id+23)*8)];
+    for(let v=x;v<end;v++){
+     const b=crest(v);
+         {
+      const ix=mod(v,1536);
+      box(ix,b,1,152-b,color)
+     }
+    }
+   }
+   for(let i=0;i<12;i++){
+    const id=i+100*l,x=i*128+R(rand(id)*38);
+    for(let j=0;j<65;j++){
+     const a=x+R(rand(j+id*71)*100),b=crest(a)+3+rand(j+id*91)*29;
+     box(a,b,2+5*rand(j),1,j%2?'#ffed8359':'#39451f36')
+    }
+    if(rand(id+474)>.59)for(let j=0;j<34;j++){
+     const a=x+39+(rand(id+61)-.5)*j+7*sin(j*.12+id);
+     box(a,crest(a)+j,3+j*.07,2,'#e5c07a')
+    }
+    const b=crest(x);
+    for(let j=0;j<9;j++){
+     const a=x+j*4,h=k*(5+rand(id+j)*10);
+     oval(a,crest(a)-h*.4,h*.56,h*.67,'#314f30');
+     oval(a-1,crest(a)-h*.65,h*.4,h*.41,'#607a2c')
+    }
+    if(rand(id+302)>.76)farm(x+60,crest(x+60)+3,k*1.03,id)
+   }
+  });
+  const offset=cam*(.13+l*.11)+93*l;
+  for(let x=mod(R(W*.5-offset),1536)-1536;x<W;x+=1536)draw(a,x,y-36,1536,152)
+ }
+ if(edge<H+8){
+  const mat=stamp('sunflowerBed',1024,192,()=>{
+   box(0,0,1024,192,'#526822');
+   for(let j=0;j<192;j+=3)for(let x=0;x<1024;x+=3){
+    const n=rand(x+j*2129);
+    box(x,j,4,4,n<.35?'#435f24':n<.72?'#657d20':'#8d9929');
+    if(j<12&&n>.55)box(x,j,2,1,'#efbd26')
+   }
+  });
+  for(let x=mod(-cam*7,1024)-1024;x<W;x+=1024)draw(mat,x,edge,1024,192)
+ }
+}
+const shadeBuffer=make(350,154),shadeCtx=shadeBuffer.getContext('2d');
+let attitude;
+function sunShadow(s){
+ if(z>=16||s.night>.85)return;
+ const env=window.V16env?.state?.(),sun=env?max(-1,min(1,2*(env.minute-env.rise)/max(1,env.set-env.rise)-1)):0;
+ const a=attitude||{x:.48,roll:0,pitch:0,yaw:0,zoom:1.66};
+ const len=min(2.65,a.zoom*min(W*.0032,2.052))*(1-.3*sm(0,16,z));
+ const sx=-.32-sun*1.08,depth=.174;
+ shadeCtx.clearRect(0,0,350,154);
+ shadeCtx.fillStyle='#17221e';
+ const project=(xx,yy,h)=>[175+len*(yy+sx*h-xx*(a.yaw+.07)),77+len*depth*(xx-.52*h)];
+ const face=points=>{
+  shadeCtx.beginPath();
+  for(const [x,y] of points)shadeCtx.lineTo(R(x),R(y));
+  shadeCtx.closePath();shadeCtx.fill()
+ };
+ paint195(0,0,t,a.pitch,a.roll,a.yaw,.14,0,false,1,false,{project,face});
+ g.globalAlpha=.59*(1-sm(1,16,z))*(1-(s.cover||0)*.8)*(1-(s.night||0));
+ draw(shadeBuffer,W*a.x-175+sx*(42+z*6),max(fieldEdge()+52,282+z*7)-77,350,154);
+ g.globalAlpha=1
+}
+function meadow(s){
+ 
+ if(z<70){g.globalAlpha=1-sm(20,70,z);slots(108,399,30,19,(x,y,k)=>tractor(x,y+5,k*.34),t*2.5);g.globalAlpha=1}
+ const near=1-sm(29,51,z);
  if(!near)return;
  g.globalAlpha=near;
- for(let j=19;j>=0;j--){
-  const d=5.25*Math.exp(j*.113),k=focal/d;
+ for(let j=16;j>=0;j--){
+  const d=6.4*Math.exp(j*.122),k=focal/d;
   if(hy+(eye-2.65)*k>H+8)continue;
   slots(d,.85+.55*sm(16,43,d),46,519*j,(x,y,k,n)=>{
-   const phase=rand(n+120),height=k*(1.42+.92*phase),wx=cam+(x-W*.5)/k;
+   const phase=rand(n+120),height=k*(1.12+.47*phase),wx=cam+(x-W*.5)/k;
    const age=(cam-wx)/32, gust=sin(wx*.64+d*.74-t*3.1)+.5*sin(t*4+phase*6);
    const wave=(1+min(2,wind/11))*gust;
-   const wake=age>0?min(1,age*6)*Math.exp(-age*2.55)*sin(age*9+.58)*17*near:0;
+   const wake=age>0?min(1,age*10)*Math.exp(-age*2.55)*sin(age*11+.19)*26*near:0;
    const bend=R(max(-12,min(12,wave+1.8*phase+wake)));
-   const h=R(height),w=R(h*.95);
+   const h=R(height*(1-.017*abs(wake))),w=R(h*.82);
    draw(flower(n&3,bend),x-w*.5,y-h,w,h+1)
   })
  }
  g.globalAlpha=1;
- if(z<13){
-  g.globalAlpha=.40*(1-sm(0,13,z));
-  const x=W*.49,y=279+z*8;
-  oval(x,y,84,6,'#29192e');oval(x+5,y,10,34,'#29192e');oval(x-71,y,6,14,'#29192e');
-  g.globalAlpha=1
- }
+ sunShadow(s);
  const wake=1-sm(0,15,z);
- for(let i=0;i<112&&wake;i++){
+ for(let i=0;i<165&&wake;i++){
   const age=mod(t*(.71+rand(i)*.42)+rand(i+17),1);
-  const x=W*.48-age*410+sin(i+age*10)*16,y=259+rand(i+47)*52-(94+rand(i+32)*101)*sin(age*PI*.85)+z*8;
+  const x=W*.48-age*410+sin(i+age*10)*16,y=248+rand(i+47)*38-(76+rand(i+32)*69)*sin(age*PI*.85)+z*8;
   g.globalAlpha=wake*sm(0,.13,age)*(1-sm(.63,1,age));
-  box(x,y,i%4?1:3+sin(age*17+i)*2,i%4?1:2,i%3?'#ffed87':'#ffb815')
+  box(x,y,i%3?2:4+sin(age*17+i)*2,i%3?1:3,i%3?'#ffed87':'#ffb815')
  }
  g.globalAlpha=1
 }
@@ -320,9 +393,9 @@ function scene(out,w,h,id,alt,time,s={},weather={}){
  g.imageSmoothingEnabled=false;g.clearRect(0,0,W,H);
  t=time;z=max(0,alt);cap=id==='mosaic';wind=Number(weather.wind)||0;
  const rise=sm(0,1750,z);
- eye=4.3+z*.46;cam=t*32;hy=188-71*rise+max(0,z-1750)*.1;focal=278-64*rise;
- ranges();ground();
- if(cap)valley(s,weather);else meadow();
+ eye=4.3+z*.46;cam=t*32;hy=213-59*rise+max(0,z-1750)*.1;focal=278-64*rise;
+ ranges();hills();
+ if(cap)valley(s,weather);else meadow(s);
  g.save();g.globalCompositeOperation='source-atop';
  function tint(color,a){if(a>0){g.globalAlpha=min(1,a);box(0,0,W,H,color)}}
  tint('#ffdfb6',.24*rise);tint('#52556b',.42*s.cover);tint('#fc7022',.31*max(s.dusk,s.dawn));tint('#0c1739',.83*s.night);
@@ -340,8 +413,8 @@ function show(out,time,w,h,s,id,alt,auto,windSpeed){
  const q=mod(time,32),up=auto?sm(7,25,q):0;
  if(auto)alt=1900*(up-sm(28,32,q));
  const f=close(alt),pulse=sin(PI*up);
- GrandCanyon.sky(out,w,h,s,alt);scene(out,w,h,id,alt,time,s,{wind:windSpeed});
- Kilimanjaro.plane(out,w*.48,h*(.26+.08*f-.05*pulse),time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.66*f)
+ attitude=null;GrandCanyon.sky(out,w,h,s,alt);scene(out,w,h,id,alt,time,s,{wind:windSpeed});
+ Kilimanjaro.plane(out,w*.48,h*(.26+.205*f-.05*pulse),time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.66*f)
 }
-return {revision:'0.4.17',scene,show,close,update,get time(){return clock},plane:(...a)=>Kilimanjaro.plane(...a),framing:(...a)=>Kilimanjaro.framing(...a)}
+return {pose:a=>attitude=a,revision:'0.4.19',scene,show,close,update,get time(){return clock},plane:(...a)=>Kilimanjaro.plane(...a),framing:(...a)=>Kilimanjaro.framing(...a)}
 })();
