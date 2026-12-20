@@ -687,7 +687,7 @@ function geminiDecisionConfig0415(env){
   mode,
   rejectMax:num(env.GEMINI_DECISION_REJECT_MAX,0.12,0.01,0.35),
   acceptMin:num(env.GEMINI_DECISION_ACCEPT_MIN,0.85,0.65,0.99),
-  soloRarity:['on','enabled','true','1'].includes(soloMode),
+  soloRarity:true,
   timeoutMs:int1923(env.GEMINI_DECISION_TIMEOUT_MS,5000,1500,15000)
  };
 }
