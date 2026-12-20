@@ -1,4 +1,4 @@
-/* Windillion 0.4.31 · Malediven · Lagune und Spiegelung */
+/* Windillion 0.4.32 · Malediven · Lagune und Spiegelung */
 window.Maldives=(()=>{
 'use strict';
 const {sin,cos,min,max,round:R,floor:F,ceil:C,abs,sqrt,pow,PI}=Math;
@@ -635,8 +635,8 @@ function show(out,time,w,h,s,alt,auto,windSpeed){
 }
 
 return {
- version:'0.4.31',
- revision:'0.4.31',
+ version:'0.4.32',
+ revision:'0.4.32',
 
  sky,
  overlay,

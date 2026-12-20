@@ -328,11 +328,13 @@ function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v1
  const ground=H*.59+depth/1500*H*.68+(activeBiome.id==='ebf'?H*.10:activeBiome.id==='dbf'?H*.015:shift);
  if(activeBiome.id==='sav'&&window.Kilimanjaro){const k=window.Kilimanjaro;k.backdrop(ctx,W,H,depth,k.time,s);}
  WindClouds.tick(dt,weather206?.wind,reduce);
+ const canyonView=activeBiome.id==='barren'&&window.GrandCanyon?.ready();
+ if(canyonView)GrandCanyon.scene(ctx,W,H,depth,GrandCanyon.time,s);
  if(maldives)maldives.scene(ctx,W,H,depth,maldives.time,s,weather206||{});
  else WindClouds.draw(ctx,W,H,depth,s,activeBiome.id,t,weather206?.wind);
  if(!(valley&&activeBiome.id==='mosaic'&&depth<=2000))Objects03.draw(ctx,W,H,depth,dt,s,weather206,!reduce&&document.body.dataset.screen==='game');
  if(valley)valley.scene(ctx,W,H,activeBiome.id,depth,valley.time,s,weather206||{});
- else if(!maldives&&(activeBiome.id==='urban'?depth<2050:activeBiome.id==='sav'?depth<2130:activeBiome.id==='barren'&&window.GrandCanyon?.ready()?depth<3050:ground-H*(activeBiome.id==='ebf'?.85:.45)<H)){v16GroundLight(s);v16Biome(activeBiome,ground,flightDistance,t);v16Light=null;}if(s.kind==='fog')v18611Fog(s,ground,t);
+ else if(!maldives&&!canyonView&&(activeBiome.id==='urban'?depth<2050:activeBiome.id==='sav'?depth<2130:ground-H*(activeBiome.id==='ebf'?.85:.45)<H)){v16GroundLight(s);v16Biome(activeBiome,ground,flightDistance,t);v16Light=null;}if(s.kind==='fog')v18611Fog(s,ground,t);
  Objects03.upper(ctx,W,H,depth,t,s);
  V184Traffic.draw(ctx,W,H,depth,dt,s,!reduce&&document.body.dataset.screen==='game');
 
@@ -481,7 +483,7 @@ if(window.Maldives){
 if(window.GrandCanyon){
  const canyon=window.GrandCanyon;
  add('Landschaften','grand-canyon','Grand Canyon · Seitenflug',(c,t)=>canyon.showFlight(c,t,W,H,v16Scene,options.height,false),'Höhe in Metern',0);
- add('Landschaften','grand-canyon-flight','Grand Canyon · Aufstieg',(c,t)=>canyon.showFlight(c,t,W,H,v16Scene,0,true),'Colorado River bis 1’950 m · 1×',0);
+ add('Landschaften','grand-canyon-flight','Grand Canyon · Aufstieg',(c,t)=>canyon.showFlight(c,t,W,H,v16Scene,0,true),'Colorado River bis 8’000 m · 1×',0);
 }
 if(window.Kilimanjaro){
  const k=window.Kilimanjaro;

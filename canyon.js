@@ -1,4 +1,4 @@
-/* Windillion 0.4.19 · Grand Canyon
+/* Windillion 0.4.32 · Grand Canyon
    Single, periodic sandstone height field. */
 window.GrandCanyon=(()=>{
  'use strict';
@@ -38,19 +38,12 @@ window.GrandCanyon=(()=>{
    for(let i=1;i<cut.length;i+=2)c.fillRect(cut[i-1],y,cut[i]-cut[i-1],1)
   }
  }
- function cloud(x,y,s,seed){
-  for(let i=0;i<24;i++){
-   const q=hash(seed+i),k=sin(q*PI),a=(6+hash(seed+i+44)*28)*s,b=k*(3+hash(i+seed*11)*12)*s;
-   oval(x+q*164*s,y-b,a,b,'#fff1cf')
-  }
-  for(let i=0;i<10;i++)box(x+hash(seed+i)*151*s,y+hash(i)*6*s,(13+hash(31+i)*26)*s,s,'#ffe5bb')
- }
  function sky(out,w,h,s,alt){
-  if(!ready()||alt>=3000)return;
+  if(!ready()||alt>=13000)return;
   const dawn=max(s.dusk||0,s.dawn||0),night=s.night||0;
   const g=out.createLinearGradient(0,0,0,h*.65);
   ['#3388be','#81c9dc','#fbd7ae'].forEach((v,i)=>g.addColorStop(i/2,v));
-  out.save();out.globalAlpha=(1-sm(1550,3000,alt))*(1-night)*(1-dawn)*(1-(s.cover||0));
+  out.save();out.globalAlpha=(1-sm(2400,13000,alt))*(1-night)*(1-dawn)*(1-(s.cover||0));
   out.fillStyle=g;out.fillRect(0,0,w,h);out.restore()
  }
  function overlook(x,y,k){
@@ -125,7 +118,7 @@ window.GrandCanyon=(()=>{
    const seam=mod(y+round(9*sin(y*.024)),182);
    const stripe=seam<8?2:seam<29?1:seam<34?-1:seam<92?0:seam<108?-1:seam<111?1:seam<156?0:-1;
    for(let fog=0;fog<16;fog++){
-    const air=.91*(fog/15)**1.55;
+    const air=.46*(fog/15)**1.75;
     for(let i=0;i<32;i++){
      const id=clamp((i-2)/29);
      const [r,g,b]=ink[min(8,max(0,round(id*6)+stripe+(y>=1180?1:0)))];
@@ -134,7 +127,23 @@ window.GrandCanyon=(()=>{
     }
    }
   }
-  return {h,light,scale,palette}
+  // Distant mesa relief. Samples lie on fixed world-space depth slices.
+  const rows=492,far=new Uint16Array(rows*L);
+  for(let j=0;j<rows;j++){
+   if(!(j%8))yield;
+   const dist=3200*Math.exp(j*.0116),v=dist/600;
+   for(let i=0;i<L;i++){
+    const m=field(i,v,128),n=field(i,v,32),q=field(i,v,8);
+    const warp=i+36*m+7*n+2*q;
+    const main=abs(field(warp,v+97,128));
+    const fork=abs(field(warp+71,v+7,32));
+    const channel=min(main,fork*.88+.095+main*.24);
+    const h0=sm(.018,.21,channel);
+    const height=125+1110*(.44*h0+.34*sm(.075,.091,channel)+.22*sm(.14,.16,channel))+m*210+n*87+q*26;
+    far[j*L+i]=max(65,min(1580,round(height)))
+   }
+  }
+  return {h,light,scale,palette,far,rows}
  }
  const builder=makeWorld();
  function warm(deadline){
@@ -205,9 +214,9 @@ window.GrandCanyon=(()=>{
     }
    }
   }
-  for(let d=0;d<N;d++){
+  for(let d=0;d<195;d++){
    const k=u*scale[d],step=.5/k,origin=cam-W*.5*step+L*100;
-   const row=d*L,at=horizon+eye*k,fog=round(15*d/(N-1));
+   const row=d*L,at=horizon+eye*k,fog=round(12*d/(N-1));
    const plants=ridgeLife>0&&d>31&&d<141&&d%5===0;
    if(plants)old.set(limit);
    if(d===80 && z>800){
@@ -233,6 +242,37 @@ window.GrandCanyon=(()=>{
     limit[x]=y
    }
    if(plants)plantRow(d,row,origin,step,at,k);
+  }
+  // Continue behind the nearest visible rim, keeping the same occlusion buffer.
+  const focal=min(.96*W,1.71*H),R2=12742000;
+  const blend=sm(800,2400,z),height=max(0,z-1400);
+  const centre=horizon+blend*(H*.25-horizon);
+  const x0=cam*2.1/100;
+  for(let j=0;j<world.rows;j++){
+   const D=3200*Math.exp(j*.0116),k=focal/D;
+   if(D>Math.sqrt(R2*(z+1550)))break;
+   const at=centre+k*(z+D*D/R2);
+   if(at-1600*k>=H+1)continue;
+   const step=.01/k,row=j*L;
+   const haze=sm(17000,165000+height*3,D);
+   const fog=round(15*sm(1000,40000,D));
+   for(let x=0;x<W;x++){
+    const end=limit[x];if(end<=centre)continue;
+    const q=x0+(x-W*.5)*step,i=floor(q),a=q-i;
+    const l=world.far[row+(i&mask)],r=world.far[row+((i+1)&mask)];
+    const elev=l+(r-l)*a;
+    const y=max(0,round(at-elev*k+(x-W*.5)**2*D/(R2*focal)));
+    if(y>=end)continue;
+    const slope=r-l,side=(elev-world.far[max(0,j-1)*L+(i&mask)])*11000/D;
+    const shade=round(17+7*slope/(30+abs(slope))-7*side/(28+abs(side))+4*sm(980,1320,elev));
+    for(let p=y;p<end;p++){
+     const tone=min(31,max(0,shade-(p>y?5:0)));
+     const col=palette[(fog*32+tone)*1600+max(0,min(1599,round(elev-(p-y)/k)))];
+     const mix=haze*.92;
+     rgba[p*W+x]=0xff000000|round((col&255)*(1-mix)+164*mix)|round(((col>>8)&255)*(1-mix)+188*mix)<<8|round(((col>>16)&255)*(1-mix)+203*mix)<<16
+    }
+    limit[x]=y
+   }
   }
   gfx.putImageData(frame,0,0);c.drawImage(surface,0,0,canvas.width,canvas.height);
   if(deck){
@@ -366,14 +406,10 @@ window.GrandCanyon=(()=>{
   })
  }
  function scene(out,w,h,alt,clock,s){
-  if(!ready()||alt>=3050)return;
+  if(!ready())return;
   W=w;H=h;z=alt;t=clock;u=H/360;
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
   c.imageSmoothingEnabled=false;c.clearRect(0,0,W,H);
-  c.globalAlpha=.65*(1-(s.cover||0))*(1-(s.night||0));
-  cloud(W*.19+cos(t*.03)*11,H*.13,u,872);
-  cloud(W*.69+sin(t*.02)*21,H*.25,u*.77,73);
-  c.globalAlpha=1;
   terrain();
   river();
   // Small flocks traverse independently of the camera, with staggered flaps.
@@ -401,9 +437,9 @@ window.GrandCanyon=(()=>{
   }
   c.save();c.globalCompositeOperation='source-atop';
   function tint(col,amount){if(amount>.003){c.globalAlpha=amount;box(0,0,W,H,col)}}
-  tint('#f0cbba',.16*sm(950,2050,z));tint('#423e58',.39*(s.cover||0));
+  tint('#f0cbba',.035*sm(2800,9700,z));tint('#423e58',.39*(s.cover||0));
   tint('#f25e22',.28*max(s.dusk||0,s.dawn||0));tint('#091736',.84*(s.night||0));c.restore();
-  out.save();out.globalAlpha=1-sm(2030,3050,z);out.drawImage(canvas,0,0);out.restore()
+  out.save();out.globalAlpha=1;out.drawImage(canvas,0,0);out.restore()
  }
  function update(on,playing,dt,still){
   if(on&&(!active||playing&&!wasGame))tick=0;
@@ -413,11 +449,12 @@ window.GrandCanyon=(()=>{
  const close=z=>1-sm(45,980,z);
  function showFlight(out,clock,w,h,s,alt,auto){
   const q=mod(clock,34),rise=auto?sm(5,27,q):0;
-  if(auto)alt=(rise-sm(29,34,q))*1950;
+  if(auto)alt=(rise-sm(29,34,q))*8000;
   const f=close(alt),pulse=sin(PI*rise);
   sky(out,w,h,s,alt);scene(out,w,h,alt,clock,s);
-  Kilimanjaro.plane(out,w*.48,h*(.26+.068*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.66*f)
+  const mist=WindClouds.draw(out,w,h,alt,s,"barren",clock,10,true);
+  Kilimanjaro.plane(out,w*.48,h*(.26+.068*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.66*f);WindClouds.veil(out,w,h,mist)
  }
- return {revision:'0.4.19',ready,sky,scene,close,showFlight,update,get time(){return tick},
+ return {revision:'0.4.32',ready,sky,scene,close,showFlight,update,get time(){return tick},
   plane:(...args)=>Kilimanjaro.plane(...args),framing:(...args)=>Kilimanjaro.framing(...args)}
 })();
