@@ -1,4 +1,4 @@
-const sceneryBuild2067="0.4.38";
+const sceneryBuild2067="0.4.39";
 const rarityColors=['#657080','#C5D2DE','#50F5B0','#57B9FF','#FF4055','#A58AFF','#FFD45C'];
 function rarityHUD(value){
  const el=document.getElementById('total');
@@ -432,7 +432,7 @@ const WindClouds=(()=>{
   const focus=WindWorld.lens(w,h);
   const canyonMid=.534-.26*smooth(z/1750),canyonBlend=smooth((z-800)/1600);
   const mid=plains?h*plains.midAt(z):sav?h*sav.midAt(z):canyon?h*(canyonMid+canyonBlend*(.25-canyonMid)):h*(.25+(sea?.30:prov?.22:city?.17:enf?.21:0)*near);
-  const eye=plains?plains.cameraEye(z):sav?z+4:enf&&EvergreenForest.cameraEye?EvergreenForest.cameraEye(z,time,viewer):max(1.5,z+1.5),horizon=mid+focus*sqrt(eye/3185500);
+  const eye=plains?plains.cameraEye(z):sav?sav.cameraEye(z):enf&&EvergreenForest.cameraEye?EvergreenForest.cameraEye(z,time,viewer):max(1.5,z+1.5),horizon=mid+focus*sqrt(eye/3185500);
   const kind=['clear','cloudy','overcast','rain','storm','fog','snow'].includes(s.kind)?s.kind:'clear';
   const wet=s.cloud??s.cover??0,night=s.night||0,warm=max(s.dawn||0,s.dusk||0);
   const base=v18611CloudBase(id,kind),dayBucket=round((1-night)*10),warmBucket=round(warm*7);

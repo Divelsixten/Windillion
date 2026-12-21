@@ -6,7 +6,7 @@
 
 **Think beyond the obvious. Fly beyond the ordinary.**
 
-![Version](https://img.shields.io/badge/version-0.4.38-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.4.39-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
 
 [**START FLYING**](https://divelsixten.github.io/Windillion/) · [Solo](https://divelsixten.github.io/Windillion/solo.html?mode=solo) · [Local multiplayer](https://divelsixten.github.io/Windillion/solo.html?mode=local)
 
@@ -33,6 +33,14 @@ A door is a natural first thought. But a piano lid, a folding spectacle arm or a
 | 01 · Think | 02 · Answer | 03 · Climb |
 | :--- | :--- | :--- |
 | Read a question with many possible answers. | Submit one answer before the timer expires. | Correct answers gain altitude according to their rarity. |
+
+## Steppe, Kilimanjaro and Tokyo 0.4.39
+
+Fly low over the [steppe](solo.html?viewer=1&object=biome-grass) to see a larger herd, grazing horses, hoof dust, grass movement, ripples and reflected wings. The slight camera motion fades with altitude and respects reduced motion.
+
+Climb past 400 m in [Kilimanjaro](solo.html?viewer=1&object=biome-sav) to see the savanna and distant terrain in a single perspective. In [Tokyo](solo.html?viewer=1&object=biome-urban), the disconnected bridge at Odaiba has been removed. City river crossings remain.
+
+To update a 0.4.38 installation, copy the contents of the patch’s GitHub folder into your project. Merge local edits to shared files first. No worker or relay update is required.
 
 ## Mongolian steppe 0.4.38
 
@@ -117,6 +125,7 @@ The deployed backend configuration can differ from the worker source included in
 
 | Build | Changes |
 | :--- | :--- |
+| 0.4.39 | Steppe herd and water improvements, continuous savanna terrain and Odaiba bridge fix. |
 | 0.4.38 | Mongolian steppe, galloping herds, grass wakes and water reflections. |
 | 0.4.37 | Evergreen valley, freight railway and canyon colours. |
 | 0.4.36 | Shared climb curve, 32,000 m ceiling, distance haze, atolls, Tokyo Bay, canyon relief and Kilimanjaro terrain. |

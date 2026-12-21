@@ -1,4 +1,4 @@
-/* Windillion · Kilimandscharo 0.4.36
+/* Windillion · Kilimandscharo 0.4.39
  * All artwork is rasterised locally from paths, palettes and deterministic noise.
  * Distances are in landscape units. The near track travels past a stationary
  * observer in the air, so movement is independent of the frame rate and zoom.
@@ -55,8 +55,7 @@ window.Kilimanjaro = (() => {
  const atlas=new Map();
  // A lossless copy of the costliest layers saves the first flight a long
  // drawing pause. Missing or unfinished images use the same drawing code.
- const baked={kibo:[0,0],mawenzi:[1190,0],field0:[0,224],field1:[0,352],
-  ridge0:[0,480],ridge1:[0,600],ridge2:[0,720],grass1:[0,918],grass2:[0,996]};
+ const baked={grass1:[0,918],grass2:[0,996]};
  let sheet=null;
  if(typeof Image!=='undefined'){
   const img=new Image();
@@ -79,22 +78,6 @@ window.Kilimanjaro = (() => {
   const i=floor(x),j=floor(y),id=i+j*173;let u=x-i,v=y-j;
   u=u*u*(3-2*u);v=v*v*(3-2*v);
   return (tab[id&8191]*(1-u)+tab[id+1&8191]*u)*(1-v)+(tab[id+173&8191]*(1-u)+tab[id+174&8191]*u)*v
- }
- function ridgeTile(n){
-  return sprite('ridge'+n,1184,120,({pt,box,oval,w,h})=>{
-   const p=[palette('9f9aaa b0afb2 bdb4af c3beb5 c9b7a6'),palette('77878e 8c9792 a2a393 b2aa90 beac8b'),palette('657360 7e835d 95965e adb069 c6af6c')][n];
-   const r=rng(4725+n*984);
-   for(let x=0;x<w;x++){
-    const a=x/w*PI*2,dy=sin(a*(n+2)+n)*10+sin(a*7+5)*3.5+sin(a*14)*2+noise(x/16,n)*3;
-    const y0=round(47+dy*(1-n*.29)+r()*2);
-    for(let y=y0;y<96;y++){
-     const u=(y-y0)*.16+noise(x/38,y/3)*1.37+.5*r();
-     pt(x,y,p[max(0,min(4,floor(u+.9)))])
-    }
-    box(x,95,1,h-95,p[4]);
-    if(n===2&&r()<.35){oval(x,y0,2+r()*5,1+r()*2,p[0]);if(r()<.25){box(x,y0-6,1,7,p[0]);oval(x-1,y0-6,3+r()*3,1+r(),p[0])}}
-   }
-  })
  }
  function acacia(seed){
   return sprite('umbrella'+seed,218,136,({poly,line,oval,box,pt})=>{
@@ -143,44 +126,6 @@ window.Kilimanjaro = (() => {
 
  // Track with two tyre ruts. Each band shares its phase with the contact shadows.
  const track=x=>3.3*sin(x*PI*4/1600+1.1)+1.8*sin(x*PI*12/1600);
- function field(near){
-  const width=1600;
-  return sprite('field'+near,width,128,({pt,box,oval,line,w,h})=>{
-   const r=rng(473+near),p=near?palette('a95e37 b67439 c7893b d89944 e6ac52 f1be64 f9ce76 e8b458'):palette('998442 ae994b b49f4c c5ac55 d0b65b e1c36c efce77 f4d88a');
-   for(let x=0;x<w;x++){
-    const q=round(5+noise(x/52,1)*2+r()*3);
-    for(let y=q;y<h;y++){
-     let k=3.6+1.6*noise(x/124,y/12)+1.7*noise(x/29,y/4)+noise(x/5,y/2)+r()*.9;
-     pt(x,y,p[min(7,max(0,floor(k)))])
-    }
-   }
-   for(let i=0;i<5200;i++){const x=r()*w,y=7+r()*121;box(x,y,r()*12+1,1,p[floor(1+r()*7)])}
-   if(!near){
-    // Tufts share the ground texture and always sit behind the wildlife.
-    for(let i=0;i<440;i++){
-     const x=r()*w,y=13+r()*108;
-     for(let j=-2;j<=2;j++){
-      const length=1+r()*2.6;
-      line(j<0?p[2]:p[5],x+j*.6,y,x+j*1.5,y-length);
-     }
-    }
-   }
-   if(near){
-    const sand=palette('ad673d c88048 dd985c e9a967 f2b575 f6c689 f8d49f');
-    for(let x=0;x<w;x++){
-     const yy=48+track(x);
-     for(let y=-11;y<=10;y++){
-      const b=abs(y+noise(x/42,8)*.85+noise(x/8,2)*.6);
-      let j=(b>8?2:b>6?5:b>4?3:b>2?5:4)+noise(x*.04,y*.83)+r()-.4;
-      if(b<9+r()*2)pt(x,yy+y,sand[max(0,min(6,round(j)))])
-     }
-     if(r()>.35)box(x,yy+r()*17-8,r()*6+1,1,sand[floor(1+r()*6)]);
-     if(r()<.13)box(x,yy+6+r()*5,1+r()*3,1,sand[0])
-    }
-   }
-   return
-  })
- }
  function grassBand(n){
   const close=n===2,sz=close?1:n===1?.48:.23;
   return sprite('grass'+n,1080,78,({line,box,oval,pt,w})=>{
@@ -202,17 +147,6 @@ window.Kilimanjaro = (() => {
     box(x+lean-1,y-h*1.05,2,2,pal[6])
    }
    if(close)for(let i=0;i<2400;i++){const x=r()*w,y=51+r()*27;box(x,y,1+7*r(),1,pal[floor(2+r()*4)])}
-  })
- }
- function pool(seed){
-  return sprite('pool'+seed,430,49,({box,oval,pt})=>{
-   const r=rng(981+seed);
-   for(let k=0;k<6;k++)oval(225,23,195-7*k,20-1.1*k,['b38942','998049','869269','84b4b1','79b6bc','80bcc1'][k]);
-   for(let i=0;i<570;i++){
-    const y=r()*31+6,x=218+sqrt(max(0,1-((y-21)/17)**2))*(r()-.5)*368;
-    box(x,y,1+18*r(),1,y<14?(r()>.5?'759b93':'669184'):r()>.67?'f3e5b7':r()>.36?'a3d3c6':'65a5b0')
-   }
-   for(let i=0;i<98;i++){const x=26+r()*371;box(x,36+r()*8,3+r()*25,2+r()*4,r()>.5?'c5a449':'e1b758')}
   })
  }
  function jeep(phase,style){
@@ -339,19 +273,18 @@ window.Kilimanjaro = (() => {
  let tick=0,wasActive=false,wasPlaying=false;
  const close=alt=>1-sm(20,640,alt);
  const surface=cv(1,1),layer=surface.getContext('2d');
- let c,ww,hh,alt,clock,state,unit,horizon,focal,altFade,near,wind;
+ let c,ww,hh,alt,clock,state,unit,horizon,near,wind;
  // All distances use the same camera displacement. Density is per unit of ground.
- const groundSpeed=109*2.5;
+ // Assets use 9.81 design pixels per metre. Depth, feet, soil texture
+ // and flight distance use one pinhole projection at every altitude.
+ const pxPerM=9.81,groundSpeed=100/3.6*pxPerM,cameraEye=z=>10+z;
  const density={herds:.75,water:.75,jeeps:.25};
  const distance=t=>groundSpeed*t;
- function project(base,k,offset=0){
-  // The pasture is a single terrain plane. k controls sprite size and
-  // spacing, not the movement of the earth beneath the herds.
-  const scale=unit*k*focal;
-  const meadow=base>=9&&base<=72;
-  const shift=meadow?round(distance(clock)*unit*.58*focal):base<=120?round(distance(clock)*scale):distance(clock)*scale;
-  const camera=shift/scale;
-  return {s:scale,camera,base:round(horizon+(base+offset)*hh/360*(1+sm(100,680,alt)*.38)),x:world=>ww*.5+world*scale-shift}
+ function project(k){
+  const d=615.6/(k*pxPerM),f=WindWorld.lens(ww,hh),scale=f/(d*pxPerM);
+  const camera=distance(clock);
+  return {s:scale,camera,base:round(horizon+f*(cameraEye(alt)/d+d/earth)),
+          x:world=>ww*.5+(world-camera)*scale}
  }
  function draw(img,x,y,width,height,flip=false){
   const x0=round(x),x1=round(x+width),y0=round(y),y1=round(y+height);
@@ -372,9 +305,7 @@ window.Kilimanjaro = (() => {
  function begin(w,h,z,t,s,speed){
   if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
   ww=w;hh=h;alt=max(0,z);clock=t;state=s;near=close(alt);wind=min(50,speed||0);
-  unit=min(h/360,w/405);horizon=h*midAt(alt)+WindWorld.lens(w,h)*alt/1710;
-  focal=1/(1+alt*.0033);
-  altFade=1-sm(310,720,alt);
+  unit=min(h/360,w/405);horizon=h*midAt(alt);
   c=layer;c.imageSmoothingEnabled=false;c.clearRect(0,0,w,h)
  }
  function finish(out,mountain){
@@ -386,7 +317,7 @@ window.Kilimanjaro = (() => {
   if(mountain)tint('#abb4bd',.35*over*(1-n));
   if(!mountain)tint('#bdd5de',.18*sm(180,1050,alt)*(1-n));
   c.restore();
-  out.save();out.globalAlpha*=mountain?1:altFade;out.imageSmoothingEnabled=false;out.drawImage(surface,0,0);out.restore()
+  out.save();out.imageSmoothingEnabled=false;out.drawImage(surface,0,0);out.restore()
  }
  function sky(out,w,h,s,z){
   if(z>=2130)return;
@@ -427,9 +358,85 @@ window.Kilimanjaro = (() => {
   const shade=(v,light,sky)=>round(min(255,max(0,v+l*light))*(1-fog)+sky*fog);
   ramp[(f<<10)+(i<<4)+k]=0xff000000|shade(col&255,9,166)|shade(col>>8&255,8,192)<<8|shade(col>>16&255,6,208)<<16
  }
+ const joinD=820;
+ const straw=palette('977b3a b59949 c6a450 d4b55d e1c36c ecca72 f4da8a f8e39c');
+ const sand=palette('b46c3e cb8144 db9753 e9ac62 f5c476 f6d188');
+ const spring=palette('516950 829153 a4a35c 537c71 4e9084 62a493 8bb9a0 c8d7b2');
+ function plainTone(x,d){
+  const dry=noise(x/145,d/95),tuft=noise(x/42,d/34),broad=noise(x/530,d/462);
+  const p=.52*dry+.32*tuft+.37*broad;
+  const col=p<-.56?6:p<-.31?7:p<-.16?24:p>.42?4:p>.02?3:2;
+  return 16*col+7+round(1.7*tuft+1.4*broad)
+ }
+ function plain(W,H,X,Y,F,mid,t,s){
+  const first=max(0,round(mid+F*(Y/joinD+joinD/earth)));
+  if(first>=H)return;
+  const air=WindWorld.atmosphere(Y,s),span=1730/density.water/pxPerM;
+  for(let y=first;y<H;y++){
+   const slope=(y+.5-mid)/F;
+   const d=2*Y/(slope+sqrt(max(0,slope*slope-4*Y/earth)));
+   const step=d/F,far=sm(120,625,d),mist=round(31*air(d))<<10;
+   const trackOffset=(615.6/(pxPerM*.93*d)-1)*102;
+   const fine=1-sm(55,350,d);
+   for(let j=0;j<W;j++){
+    const x=X+(j+.5-W*.5)*step,off=y*W+j;
+    const grain=noise(x*.54,d*1.09),flock=noise(x*.078,d*.167);
+    const micro=fine*noise(x*3,d*4.1);
+    let color=straw[max(0,min(7,round(4.1+1.46*flock+1.34*grain+1.45*micro)))];
+    if(far)color=mix(color,ramp[mist+plainTone(x,d)],far);
+    if(abs(trackOffset)<18){
+     const v=abs(trackOffset-track(mod(x*pxPerM+800,1600))+grain+.5*micro);
+     if(v<10+micro)color=sand[max(0,min(5,round((v>8?1:v>6?4:v>3?2:4)+grain+micro)))];
+    }
+    if(d>87&&d<208){
+     const id=round((x-114)/span),cx=id*span+114+21*(hash(id+401)-.5);
+     const u=x-cx,v=d-146-8*hash(id+13);
+     const radius=(u/(26+8*hash(id+35)))**2+(v/37)**2+.12*flock+.044*grain;
+     if(mod(id,4)!==2&&radius<1.27){
+      const wave=noise(x*.23+t*.54,d*1.4+.37*t);
+      color=spring[radius>1.13?2:radius>1?1:radius>.91?0:wave>.64?7:wave>.36?6:wave>0?5:wave>-.46?4:3];
+     }
+    }
+    pixels[off]=color;
+   }
+  }
+ }
+ // Sparse groups above the relief. Tiny unresolved foliage becomes the
+ // grove colour in the ground raster, never a stretched vertical sample.
+ const probe={e:[0],paint:[0],top:0};
+ function groves(){
+  const f=WindWorld.lens(ww,hh),eye=cameraEye(alt),along=clock*100/3.6;
+  for(let row=32;row>=0;row--){
+   const base=276*1.064**row;
+   if(f*10/base<1.8||horizon+f*(eye-160)/base>hh+20)continue;
+   const span=ww*.56*base/f+42;
+   for(let i=floor((along-span)/59);i<=ceil((along+span)/59);i++){
+    const id=row*9329+i*17,dx=(i+.7*hash(id))*59;
+    if(hash(id+73)<.57+.27*noise(dx/163,base/170))continue;
+    const d=base*(1+.052*hash(id+64)),k=f/d;
+    let h=0;
+    if(d>=joinD){
+     probe.pitch=dx;probe.d=d;probe.id=round(d);sample(probe,1);h=probe.e[1]
+    }
+    const x=round(ww*.5+(dx-along)*k),y=round(horizon+(eye-h+(d*d+(dx-along)**2)/earth)*k);
+    const hp=round(k*(6+6*hash(id+9)));
+    if(y-hp>=hh||x< -hp||x>ww+hp||hp<2)continue;
+    const old=c.globalAlpha;c.globalAlpha=.84*(1-sm(1100,2180,d))*.94;
+    if(hp>=7){
+     shadow(x+hp*.32,y,hp*.57,max(1,hp*.07),.22);
+     c.globalAlpha=.85;draw(acacia(floor(6*hash(id+47))),x-hp*.79,y-hp,hp*1.6,hp,hash(id+12)>.5)
+    }else{
+     const r=max(1,round(.64*hp));
+     c.fillStyle='#5d633c';c.fillRect(x-r,y-hp+1,2*r+1,1);c.fillRect(x,y-hp+1,1,hp-1);
+     c.fillStyle='#808539';c.fillRect(x-r+1,y-hp,2*r-1,1)
+    }
+    c.globalAlpha=old
+   }
+  }
+ }
  function init(){
   if(tiles.length)return;
-  for(let d=205;d<720000;d+=max(6,d*(d<2200?.024:d<12000?.015:d<31000?.0037:d<120000?.009:.014))){
+  for(let d=joinD;d<720000;d+=max(6,d*(d<2200?.008:d<5400?.012:d<12000?.015:d<31000?.0037:d<120000?.009:.014))){
    tiles.push({d,pitch:max(2,d*.00235),start:Infinity,end:-Infinity,id:round(d),top:0})
   }
  }
@@ -500,10 +507,13 @@ window.Kilimanjaro = (() => {
     const grove=patch*.38+swale*.67+fold*.32+groups*.38+.26*grain+.3*relief+(river<1280?.61:0)+rise*.24;
     c=grove>.69?8:grove>.49?5:grove>.36?6:grove>.21?7:swale<-.51?1:patch<-.05?2:3;
     if(grove>.34){h+=sm(1400,4800,d)*(2+g*2);t=round(5+4*g)}
-    if(d<5400&&g>.92&&groups>.1)c=5
+    if(d<2550){
+     const cover=plainTone(x,d),f=sm(joinD,2550,d);
+     if(f<.5+.42*groups){c=cover>>4;t=cover&15}
+    }
     if(d>10000&&abs(x-d*.31-1620*fold)<94&&h<250)c=27;
    }
-   t+=round(1.3*grain+1.7*fold+patch+g-.5)
+   t+=round(sm(joinD,2400,d)*(1.3*grain+1.7*fold+patch+g-.5))
   }
   row.e[at]=h;row.top=max(row.top,h);row.paint[at]=(c<<4)+max(0,min(15,t));
  }
@@ -535,9 +545,14 @@ window.Kilimanjaro = (() => {
    pixels=new Uint32Array(frame.data.buffer);occ=new Int32Array(W);
    edges=bands.map(()=>new Int32Array(W))
   }
-  const X=t*100/3.6,Y=z+4,mid=H*midAt(z),F=WindWorld.lens(W,H);
+  const X=t*100/3.6,Y=cameraEye(z),mid=H*midAt(z),F=WindWorld.lens(W,H);
   const air=WindWorld.atmosphere(Y,s),end=WindWorld.horizon(Y)+WindWorld.horizon(5100);
-  occ.fill(H);pixels.fill(0);
+  pixels.fill(0);
+  // End the near field on the same curved scanline as the first slope.
+  for(let x=0;x<W;x++){
+   const rim=mid+F*(Y/joinD+joinD/earth*(1+((x-W*.5)/F)**2));
+   occ[x]=min(H,round(rim));
+  }
   let band=0;
   for(const row of tiles){
    const d=row.d;if(d>end)break;
@@ -560,23 +575,12 @@ window.Kilimanjaro = (() => {
     const value=row.paint[idx],slope=(row.e[(idx+1)&mask]-row.e[(idx-1)&mask])/(2*row.pitch);
     const tone=min(15,max(0,(value&15)+round(4.8*slope/(.25+abs(slope)))));
     const color=ramp[mist+(value&~15)+tone];
-    // Separate crowns from the height field so a tree never stretches a
-    // terrain sample vertically. Clip to the previous foreground silhouette.
-    if(d>1100&&d<5200&&k>.11&&y>max(4,round(k*8))&&(value>>4)===5&&hash(i+row.id*31)>.8&&y<occ[x]){
-     const tw=round(k*5),th=max(2,round(k*8));
-     for(let u=-tw;u<=tw;u++){
-      const xx=x+u,top=y-th+(abs(u)===tw?1:0);
-      if(xx<0||xx>=W||top>=occ[xx])continue;
-      pixels[top*W+xx]=ramp[mist+5*16+7];
-      if(top+1<occ[xx]&&abs(u)<tw)pixels[(top+1)*W+xx]=ramp[mist+8*16+5];
-     }
-     for(let p=y-th+1;p<y;p++)pixels[p*W+x]=ramp[mist+8*16+3];
-    }
     for(let p=y,off=p*W+x;p<occ[x];p++,off+=W)pixels[off]=color;
     occ[x]=y
    }
   }
   while(band<bands.length)edges[band++].set(occ);
+  plain(W,H,X,Y,F,mid,t,s);
   pen.putImageData(frame,0,0);begin(w,h,z,t,s,0);
   c.drawImage(view,0,0,w,h);finish(out,true)
  }
@@ -586,8 +590,8 @@ window.Kilimanjaro = (() => {
    const world=i*interval+offset+clock*velocity;fn(world,row.x(world),i)
   }
  }
- function treeLine(y,k,spacing,off,size,seed,n){
-  const r=project(y,k);
+ function treeLine(k,spacing,off,size,seed,n){
+  const r=project(k);
   if(r.base-r.s*size*1.4>hh)return;
   stream(r,spacing,off,2*size+spacing*.29,(wx,x,i)=>{
    if(mod(i+seed,7)===2||mod(i+seed,7)===3)return;
@@ -599,8 +603,8 @@ window.Kilimanjaro = (() => {
    draw(tex,x-.8*hp,b-.976*hp,hp*tex.width/tex.height,hp,hash(j+4)>.5)
   })
  }
- function herd(y,k,spacing,off,seed,order){
-  const row=project(y,k),dir=seed%3===0?-1:1;
+ function herd(k,spacing,off,seed,order){
+  const row=project(k),dir=seed%3===0?-1:1;
   if(row.base-95*row.s>hh)return;
   stream(row,spacing/density.herds,off,335,(wx,x,i)=>{
    const kind=order[mod(i,order.length)];
@@ -616,30 +620,16 @@ window.Kilimanjaro = (() => {
    }
   },dir*8.6)
  }
- function water(){
-  const row=project(34,.29);
-  stream(row,1730/density.water,-468,730,(wx,x,i)=>{
-   if(mod(i,4)===2)return;
-   x+=row.s*(hash(i+401)-.5)*350;
-   const k=row.s*(1.6+hash(i+43)*.75),y=row.base+round((hash(i+38)-.5)*23*row.s);
-   draw(pool(mod(i,2)),x-208*k,y-16*k,430*k,49*k);
-   c.fillStyle='#fff1c4';
-   for(let j=0;j<28;j++){
-    const z=clock*1.55+j*4.8;
-    if(sin(z)<.14)continue;
-    c.fillRect(round(x+(hash(22+j)*278-132+cos(z)*3)*k),round(y+(hash(90+j)*15-3)*k),max(1,round((3+7*sin(z))*k)),1)
-   }
-  })
- }
  function jeepTraffic(row){
-  const travel=round(distance(clock)*row.s)/row.s;
+  const travel=distance(clock);
   for(let lane=0;lane<2;lane++){
    const dir=lane?1:-1,velocity=lane?27:-23,offset=lane?3570:1030;
    const span=.5*ww/row.s+175,step=1440/density.jeeps;
    const shift=offset+velocity*clock-travel;
    for(let i=ceil((-span-shift)/step);i<=floor((span-shift)/step);i++){
     const xx=i*step+shift,x=round(ww*.5+xx*row.s),s=row.s*(lane?1.05:.95);
-    const baseline=row.base+round((track(mod(xx+travel+800,1600))+(lane?4:-3))*row.s);
+    const offsetY=track(mod(xx+travel+800,1600))+(lane?4:-3);
+    const baseline=round(horizon+(row.base-horizon)*(1+offsetY/102));
     if(baseline-50*s>hh)continue;
     shadow(x,baseline,46*s,4*s,.4);
     if(!(state.wet>.07)&&state.kind!=='fog'){
@@ -699,33 +689,24 @@ window.Kilimanjaro = (() => {
   })
  }
  function scene(out,w,h,z,t,s,still=false,windSpeed=0){
-  if(z>=720)return;
   begin(w,h,z,t,s,windSpeed);
-  if(horizon>hh+80*unit)return;
-  c.fillStyle='#cdb067';c.fillRect(0,round(horizon),ww,max(0,hh-round(horizon)));
-  strip(ridgeTile(2),-distance(clock)*.019*unit,horizon-48*unit,unit);
-  const far=project(9,.12),stretch=hh/360;
-  strip(field(0),far.x(-800),far.base-6*stretch,far.s*4.4,stretch*1.4);
-  const road=project(98,.93),sc=road.s;
-  if(road.base-100*sc<hh){
-   // Keep the faster sandy track below the last row of feet.
-   c.save();c.beginPath();c.rect(0,road.base-18*sc,ww,hh);c.clip();
-   strip(field(1),road.x(-800),road.base-48*sc,sc,sc);c.restore()
-  }
-  treeLine(15,.12,194,-350,96,127,6);
-  treeLine(27,.22,346,97,104,38,6);
-  water();
-  herd(28,.31,1630,535,326,[3,2,0,3,1]);
-  treeLine(45,.41,541,-355,114,429,8);
-  herd(53,.58,841,368,778,[1,3,0,2]);
-  herd(72,.73,950,-405,434,[0,2,3,1]);
+  const road=project(.93),sc=road.s;
+  // Dispersed trees keep their size and position as the full plain opens up.
+  groves();
+  if(project(.12).base-155*project(.12).s>hh){finish(out,false);return}
+  treeLine(.12,194,-350,96,127,6);
+  treeLine(.22,346,97,104,38,6);
+  herd(.31,1630,535,326,[3,2,0,3,1]);
+  treeLine(.41,541,-355,114,429,8);
+  herd(.58,841,368,778,[1,3,0,2]);
+  herd(.73,950,-405,434,[0,2,3,1]);
   if(road.base-100*sc<hh)jeepTraffic(road);
-  const verge=project(119,1.13);
+  const verge=project(1.13);
   strip(grassBand(1),verge.x(-90),verge.base-49*verge.s,verge.s,verge.s);
-  treeLine(120,1.13,637,-173,134,2802,10);
-  const birdsRow=project(132-15*sm(1,2.2,hh/(360*unit)),1.12);
+  treeLine(1.13,637,-173,134,2802,10);
+  const birdsRow=project(1.12);
   birds(birdsRow,still);
-  const front=project(163,1.53);
+  const front=project(1.53);
   strip(grassBand(2),front.x(-450),front.base-47*front.s,front.s,front.s);
   finish(out,false)
  }
@@ -754,7 +735,7 @@ window.Kilimanjaro = (() => {
   scene(out,w,h,z,t,s,false,windSpeed);
   plane(out,w*.474,h*(.265+.075*f-.05*rise),t,f,.021*sin(1.36*t)+.11*rise,.029*sin(2.21*t),.02*cos(t),.13+.5*rise,rise*(1-.83*f),rise,1+.66*f);WindClouds.veil(out,w,h,mist)
  }
- return {clipClouds,cloudBand,midAt,revision:'0.4.36',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
+ return {clipClouds,cloudBand,midAt,cameraEye,revision:'0.4.39',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
   get time(){return tick},get airborne(){return flocks.size},
   jeep,acacia,bird,walker}
 })();

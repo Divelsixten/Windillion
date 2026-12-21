@@ -1,4 +1,4 @@
-/* Windillion 0.4.36 – Tokyo (Sumida to Greater Tokyo, Tokyo Bay & Mount Fuji).
+/* Windillion 0.4.39 – Tokyo (Sumida to Greater Tokyo, Tokyo Bay & Mount Fuji).
  * Same camera, pixel art and scene in game and viewer.
  * X follows the Sumida river, y is altitude above water, z measures distance across.
  * Close-up Sumida Z-buffer transitions continuously into curved earth Greater Tokyo,
@@ -6,7 +6,7 @@
  */
 window.Tokio048 = (() => {
   'use strict';
-  const version = '0.4.8', revision = '0.4.36', base = 2.4, R2 = WindWorld.diameter;
+  const version = '0.4.8', revision = '0.4.39', base = 2.4, R2 = WindWorld.diameter;
   const {min,max,sin,cos,abs,round,floor,ceil,exp,sqrt,PI} = Math;
   const mod = (x,n) => ((x%n)+n)%n;
   const sat = x => min(1,max(0,x));
@@ -1398,7 +1398,7 @@ window.Tokio048 = (() => {
         }
       }
     }
-    // 4. Stationary Iconic Tokyo Districts & Hand-Crafted Landmarks (Shibuya, Shinjuku, Minato/Tokyo Tower, Marunouchi, Odaiba/Rainbow Bridge, Yokohama)
+    // 4. Stationary Iconic Tokyo Districts & Hand-Crafted Landmarks (Shibuya, Shinjuku, Minato/Tokyo Tower, Marunouchi, Odaiba, Yokohama)
     {
       const periodC=clusterPeriod;
       for(const cl of clusters){
@@ -1543,77 +1543,10 @@ window.Tokio048 = (() => {
             }
           }
 
-          // --- ICONIC TOKYO LANDMARK 4: TOKYO BAY RAINBOW BRIDGE + ODAIBA FERRIS WHEEL + FUJI TV ORB + BAY FERRIES ---
+          // --- ICONIC TOKYO LANDMARK 4: ODAIBA FERRIS WHEEL + FUJI TV ORB + BAY FERRIES ---
           if(cl.landmark==='odaiba'){
             const bdM=cl.d-380+D,bk=F/bdM,bInv=1/bdM;
             const bWaterY=horizon+bk*(eyeH+bdM*bdM/R2);
-            // 4a) Rainbow Bridge (twin tall white suspension towers + catenary cables + lit double deck + bay water reflection!)
-            const brSpan=920,pL=cx-320,pR=cx+260;
-            const sxL=ox+(pL-X)*bk,sxR=ox+(pR-X)*bk;
-            if(sxR>-40&&sxL<width+40){
-              const pylonCol=rgba((232*lightR+24*nightGlow)*invFog+hazeR*fog,(236*lightG+24*nightGlow)*invFog+hazeG*fog,(244*lightB+20*nightGlow)*invFog+hazeB*fog);
-              const cableCol=rgba((210*lightR+42*nightGlow)*invFog+hazeR*fog,(220*lightG+30*nightGlow)*invFog+hazeG*fog,(236*lightB+20*nightGlow)*invFog+hazeB*fog);
-              const deckCol=rgba((184*lightR+62*nightGlow)*invFog+hazeR*fog,(190*lightG+42*nightGlow)*invFog+hazeG*fog,(202*lightB+16*nightGlow)*invFog+hazeB*fog);
-              // Twin suspension pylons (126 m tall)
-              for(const pxW of [pL,pR]){
-                const sx=round(ox+(pxW-X)*bk);
-                if(sx<-10||sx>width+10)continue;
-                const lat=(sx-ox)**2*bdM/(R2*F);
-                const py1=round(bWaterY+lat),py0=round(py1-126*bk);
-                const pw=max(1,round(11*bk));
-                for(let y=max(0,py0);y<min(height,py1);y++){
-                  const u=(y-py0)/max(1,py1-py0);
-                  const crossBar=abs(u-.12)<.05||abs(u-.50)<.05;
-                  for(let x=max(0,sx-pw);x<=min(width-1,sx+pw);x++){
-                    if(!crossBar&&pw>=3&&abs(x-sx)<pw-1)continue;
-                    putPx(x,y,bInv,pylonCol);
-                  }
-                }
-                // Night shimmer reflection under bridge tower on Tokyo Bay!
-                if(nightGlow>.18){
-                  const reflC=rgba(255*invFog+hazeR*fog,216*invFog+hazeG*fog,142*invFog+hazeB*fog);
-                  for(let ry=1;ry<=min(16,round(50*bk));ry++){
-                    if((ry&1)===0)putPx(sx+round(sin(clock*3+ry)*1.2),py1+ry,bInv,reflC);
-                  }
-                }
-              }
-              // Sweeping catenary cables & lit bridge roadway
-              const xStart=max(0,round(ox+(cx-brSpan*.55-X)*bk));
-              const xEnd=min(width,round(ox+(cx+brSpan*.48-X)*bk));
-              const deckH=52;
-              for(let x=xStart;x<xEnd;x++){
-                const wxCur=X+(x-ox)/bk;
-                const lat=(x-ox)**2*bdM/(R2*F);
-                const yDeck=round(bWaterY+lat-deckH*bk);
-                // Rainbow-accented deck lights at night!
-                let dCol=deckCol;
-                if(nightGlow>.18&&((x&3)===0)){
-                  const nRGB=NEON_PAL[((x>>2)+floor(clock))%NEON_PAL.length];
-                  dCol=rgba(nRGB[0]*invFog+hazeR*fog,nRGB[1]*invFog+hazeG*fog,nRGB[2]*invFog+hazeB*fog);
-                }
-                putPx(x,yDeck,bInv,dCol);
-                putPx(x,yDeck+1,bInv,deckCol);
-                // Parabolic main suspension cable between towers & anchorages
-                let cabH=deckH;
-                if(wxCur>=pL&&wxCur<=pR){
-                  const u=(wxCur-pL)/(pR-pL)*2-1;
-                  cabH=deckH+10+(122-deckH-10)*u*u;
-                }else if(wxCur<pL){
-                  const u=sat((wxCur-(cx-brSpan*.55))/(pL-(cx-brSpan*.55)));
-                  cabH=deckH+(122-deckH)*u*u;
-                }else{
-                  const u=sat(((cx+brSpan*.48)-wxCur)/((cx+brSpan*.48)-pR));
-                  cabH=deckH+(122-deckH)*u*u;
-                }
-                const yCab=round(bWaterY+lat-cabH*bk);
-                putPx(x,yCab,bInv,cableCol);
-                // Vertical suspender cables
-                if(((x&5)===0)&&yCab<yDeck){
-                  for(let sy=yCab+1;sy<yDeck;sy+=2)putPx(x,sy,bInv,cableCol);
-                }
-              }
-            }
-
             // 4b) Odaiba Giant Ferris Wheel (Daikanransha, 115 m diameter — glowing neon rainbow ring at night!)
             const fwX=cx+580,fsx=ox+(fwX-X)*k;
             const fwR=max(4,round(56*k));

@@ -69,7 +69,7 @@ console.log('OK · offline multiplayer host, cap and recalculation');
 assert(!/Map Tester/i.test(load('solo.html')));
 assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
- for(const name of ['steppe-horses','steppe','scenery','viewer03']){
+ for(const name of ['steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
   assert(load(html).includes(name+'.js?v='+JSON.parse(load('package.json')).version));
  }
@@ -156,3 +156,24 @@ assert.equal(poses.size,32);
 assert.equal(steppe.cameraEye(0),2.94);
 steppe.reset();assert.equal(steppe.time,0);
 console.log('OK · steppe, wind, rain, gallop, pause, altitude and deterministic revisit');
+
+const offsets=Array.from({length:60},(_,i)=>steppe.cameraOffset(0,i/30,10,false).join());
+assert(new Set(offsets).size>2,'missing low-level camera movement');
+for(let i=0;i<60;i++){
+ assert(steppe.cameraOffset(100,i/30,30,false).every(n=>n===0));
+ assert(steppe.cameraOffset(0,i/30,30,true).every(n=>n===0));
+}
+assert(!Buffer.from(root.SteppeHorses.frame(0,3).data).equals(Buffer.from(root.SteppeHorses.frame(.5,3).data)));
+vm.runInNewContext(load('kilimanjaro.js'),root);
+const sav=root.Kilimanjaro;
+assert.equal(sav.revision,steppe.revision);
+function plainShot(z){
+ sav.backdrop(forestContext,384,216,z,6,{kind:'clear'});
+ return forestContext.last;
+}
+const plain400=plainShot(400);
+assert(!plain400.equals(plainShot(0)));
+assert(plain400.equals(plainShot(400)),'savanna changed on revisit');
+const bay=load('tokio.js');
+assert(!bay.includes('const brSpan=920') && bay.includes('function bridge()') && bay.includes('const fwX=cx+580'));
+console.log('OK · low flight, reduced motion, grazing, savanna revisit and Odaiba');

@@ -52,6 +52,27 @@ window.SteppeHorses=(()=>{
    egg(x,y,r,r,c);egg(X,Y,q,q,c);
   }
   const p=phase/frames,angle=2*PI*p;
+  if(style===3){
+   // One slow head lift, a bite and a tail flick. Feet stay planted.
+   const lift=max(0,cos(angle))**4,neck=R(75-43*lift+1.5*sin(2*angle));
+   const muzzle=R(131+7*lift+2*cos(angle)),tail=R(9*sin(angle*2)+4*cos(angle*5));
+   for(const [x,dx] of [[54,4],[91,8],[46,-8],[100,-2]]){
+    const knee=x+(x<69?-4:1),toe=x+dx,far=x===54||x===91;
+    shaft(x,54,knee,76,6,2.8,far?1:3);shaft(knee,76,toe,95,2.7,1.8,far?1:2);
+    row(97,toe-2,toe+5,1);row(98,toe-2,toe+6,1)
+   }
+   shaft(38,41,30,67,5,4,1);shaft(30,66,23+tail,88,5,2,1);
+   egg(72,49,35,16,3);egg(49,46,17,17,4);egg(92,47,17,16,4);
+   poly(4,48,33,72,36,96,31,99,48,82,55,50,50);
+   poly(5,34,41,42,31,51,29,68,36,47,34);
+   poly(3,86,33,103,34,124,neck-6,122,neck+8,95,56);
+   poly(4,94,34,103,35,124,neck-6,120,neck+3,102,51);
+   shaft(99,33,124,neck-4,3.6,3,1);
+   egg(124,neck+1,8,9,4);shaft(124,neck,muzzle,neck+14,7,4,4);
+   egg(muzzle,neck+15,6,4,2);egg(128,neck+1,2,2,1);
+   poly(1,119,neck-4,119,neck-13,125,neck-7,129,neck-13,129,neck-4);
+   const asset={data,feet:[]};poses.set(key,asset);return asset
+  }
   const lift=R(4.3*cos(angle-4.7)),hip=45+lift-R(2*sin(angle)),chest=44+lift+R(2*sin(angle));
   const feet=[];
   function leg(back,near){
