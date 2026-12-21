@@ -405,9 +405,11 @@ window.GrandCanyon=(()=>{
    }
   })
  }
- function scene(out,w,h,alt,clock,s){
-  if(!ready())return;
+ function scene(out,w,h,alt,clock,s,weather={},viewer=false){
+  if(!ready())return 0;
   W=w;H=h;z=alt;t=clock;u=H/360;
+  const low=alt<1620,wind=Number(weather?.wind)||10;
+  if(low&&typeof WindClouds!=='undefined')WindClouds.draw(out,w,h,alt,s,'barren',clock,wind,viewer);
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
   c.imageSmoothingEnabled=false;c.clearRect(0,0,W,H);
   terrain();
@@ -439,7 +441,8 @@ window.GrandCanyon=(()=>{
   function tint(col,amount){if(amount>.003){c.globalAlpha=amount;box(0,0,W,H,col)}}
   tint('#f0cbba',.035*sm(2800,9700,z));tint('#423e58',.39*(s.cover||0));
   tint('#f25e22',.28*max(s.dusk||0,s.dawn||0));tint('#091736',.84*(s.night||0));c.restore();
-  out.save();out.globalAlpha=1;out.drawImage(canvas,0,0);out.restore()
+  out.save();out.globalAlpha=1;out.drawImage(canvas,0,0);out.restore();
+  return low||typeof WindClouds==='undefined'?0:WindClouds.draw(out,w,h,alt,s,'barren',clock,wind,viewer)
  }
  function update(on,playing,dt,still){
   if(on&&(!active||playing&&!wasGame))tick=0;
@@ -447,13 +450,14 @@ window.GrandCanyon=(()=>{
   active=on;wasGame=playing
  }
  const close=z=>1-sm(45,980,z);
- function showFlight(out,clock,w,h,s,alt,auto){
+ function showFlight(out,clock,w,h,s,alt,auto,wind=10){
   const q=mod(clock,34),rise=auto?sm(5,27,q):0;
   if(auto)alt=(rise-sm(29,34,q))*8000;
   const f=close(alt),pulse=sin(PI*rise);
-  sky(out,w,h,s,alt);scene(out,w,h,alt,clock,s);
-  const mist=WindClouds.draw(out,w,h,alt,s,"barren",clock,10,true);
-  Kilimanjaro.plane(out,w*.48,h*(.26+.068*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.66*f);WindClouds.veil(out,w,h,mist)
+  sky(out,w,h,s,alt);
+  const mist=scene(out,w,h,alt,clock,s,{wind},true);
+  Kilimanjaro.plane(out,w*.48,h*(.26+.068*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.66*f);
+  if(typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,mist)
  }
  return {revision:'0.4.32',ready,sky,scene,close,showFlight,update,get time(){return tick},
   plane:(...args)=>Kilimanjaro.plane(...args),framing:(...args)=>Kilimanjaro.framing(...args)}
