@@ -1,5 +1,5 @@
 /* Durable checkpoint + elected browser game coordinator. */
-(()=>{let socket,keepalive,hostMode=false,room,seq=0;const pending=new Map(),players=new Map(),history=[];try{const h=JSON.parse(localStorage.getItem('glidillion-history')||'[]');if(Array.isArray(h))history.push(...h.filter(x=>typeof x==='string').slice(-500));}catch{}let game={phase:'lobby',id:0,round:0,rounds:10,categories:[],prepared_count:0};const now=()=>Date.now()/1000,fail=(m,status=409)=>{throw Object.assign(Error(m),{status})};const norm=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();function altitudeDelta(s){const v=[0,100,200,300,400,525,650,825,1000,1200,1400,1650,1900,2200,2500,2900,3300,3800,4300,4900,5500];const k=Math.max(0,Math.min(20,(Number(s)||0)/5));return Math.round(v[Math.floor(k)]+(v[Math.ceil(k)]-v[Math.floor(k)])*(k%1));}const delta=altitudeDelta;const alt=p=>Math.min(100000,p.results.reduce((a,r)=>a+delta(r.score),0));
+(()=>{let socket,keepalive,hostMode=false,room,seq=0;const pending=new Map(),players=new Map(),history=[];try{const h=JSON.parse(localStorage.getItem('glidillion-history')||'[]');if(Array.isArray(h))history.push(...h.filter(x=>typeof x==='string').slice(-500));}catch{}let game={phase:'lobby',id:0,round:0,rounds:10,categories:[],prepared_count:0};const now=()=>Date.now()/1000,fail=(m,status=409)=>{throw Object.assign(Error(m),{status})};const norm=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();const alt=p=>WindWorld.total(p.results);
 function scoreFor(v){return window.v17Score(v);}
 function result(p,valid=false,score=0,answer='',corrected_answer=null,comment='Zeit abgelaufen. Abwind.',assessment=null){const before=alt(p),r={attempts:p.attempts,reason:p.reason||"",valid,score,answer,corrected_answer,comment,assessment,review_attempts:(p.reviewAttempts||[]).slice(),category:game.categories[game.round].category};W19.record(game.categories[game.round],[p.uid],r,game.limit-(p.status==="answering"?Math.max(0,p.deadline-now()):p.remaining));p.results.push(r);r.altitude_delta=alt(p)-before;p.total=alt(p);void auditResult047(p,r);Object.assign(p,{status:'done',remaining:0,result:r,note:'',proposal:null});}
 
@@ -22,8 +22,7 @@ async function auditResult047(p,r){
   const old=r.score,change=score-old;
   r.valid=v.valid;r.score=score;r.auditDone=true;
   if(v.valid)r.answer=answer;
-  r.altitude_delta=delta(score);
-  p.total=alt(p);
+  WindWorld.rescore(p);
   const notice={id:crypto.randomUUID(),name:p.name,delta:change,number:p.results.indexOf(r)+1,category:r.category,answer:r.corrected_answer||answer,reason:v.reason};
   game.auditNotices=[...(game.auditNotices||[]),notice].slice(-40);touch()
  }catch{}finally{auditing047.delete(r)}
@@ -198,7 +197,7 @@ function snapshot(reply){
 function touch(){snapshot()}
 function restoreRole(m){
  epoch=m.epoch;hostMode=true;roleReady=true;roomSecret=m.secret;
- players.clear();if(m.checkpoint){game=m.checkpoint.game;for(const [id,p] of m.checkpoint.players)if(m.roster.includes(id)){p.host=id===selfId;players.set(id,p)}}
+ players.clear();if(m.checkpoint){game=m.checkpoint.game;for(const [id,p] of m.checkpoint.players)if(m.roster.includes(id)){p.host=id===selfId;WindWorld.rescore(p);players.set(id,p)}}
  else game={phase:'lobby',id:0,round:0,rounds:10,categories:[],prepared_count:0,publicRoom};
  publicRoom=game.publicRoom!==false;
  for(const p of players.values())for(const r of p.results)if(!r.auditDone)void auditResult047(p,r);

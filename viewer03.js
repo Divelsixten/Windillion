@@ -35,7 +35,7 @@
   #viewer03 #ovbuild{margin:0 0 8px;font-size:12px;color:#9de8c4}
  </style>
  <div class="ov-top">
-  <div><h1>Object & Map Viewer · V0.4.35</h1><p class="ov-sub">Live-Katalog direkt aus den Spiel-Renderern · aktualisiert sich automatisch mit neuen Maps</p></div>
+  <div><h1>Object & Map Viewer · V0.4.36</h1><p class="ov-sub">Live-Katalog direkt aus den Spiel-Renderern · aktualisiert sich automatisch mit neuen Maps</p></div>
   <div style="display:flex;gap:8px;align-items:center"><button id="ovwide" type="button">Vollbreite</button><a class="ov-back" href="index.html">← Spiel</a></div>
  </div>
  <p id="ovbuild" role="status"></p>
@@ -56,7 +56,7 @@
  <div class="alt-bar">
   <strong style="font-size:13px">Höhe</strong>
   <input id="ovaltslider" type="range" min="0" max="1000" step="1" value="0" aria-label="Höhenregler (nicht-linear 0 bis 32000 m)">
-  <label><input id="ovheight" type="number" min="0" max="100000" value="0" step="10" style="width:92px"> m</label>
+  <label><input id="ovheight" type="number" min="0" max="32000" value="0" step="10" style="width:92px"> m</label>
  </div>
  <div class="alt-jumps">
   <span style="font-size:12px;opacity:.75">Sprung:</span>
@@ -85,17 +85,17 @@
  const $v=id=>document.getElementById(id),canvas=$v('ovcanvas'),vc=canvas.getContext('2d');
  const options={dir:1,elev:0,roll:0,humid:85,height:0,wind:15};
  const stamp=$v('ovbuild');
- const current=typeof Objects03!=='undefined'&&Objects03.version==='0.4.2.1'&&Objects03.revision==='0.4.10'&&typeof Aircraft040!=='undefined'&&Aircraft040.version==='0.4.0'&&Objects03.rendererFor('c130')==='Hercules R2'&&typeof Special042!=='undefined'&&Special042.version==='0.4.2.1'&&Special042.revision==='0.4.10'&&window.Tokio048?.version==='0.4.8'&&window.Tokio048?.revision==='0.4.35'&&window.SumidaPixels?.version==='0.4.8'&&typeof sceneryBuild2067!=='undefined'&&sceneryBuild2067==='0.4.19'&&window.Maldives?.revision==='0.4.32'&&window.Valleys?.revision==='0.4.33'&&window.EvergreenForest?.revision==='0.4.35'&&window.Kilimanjaro?.revision==='0.4.14'&&window.GrandCanyon?.revision==='0.4.32';
- stamp.textContent=current?'V0.4.35 · alle Renderer synchron · Live-Katalog aktiv':'Hinweis: Einzelne Renderer-Versionen weichen ab – Anzeige läuft mit vorhandenen Modulen.';
+ const current=typeof Objects03!=='undefined'&&Objects03.version==='0.4.2.1'&&Objects03.revision==='0.4.10'&&typeof Aircraft040!=='undefined'&&Aircraft040.version==='0.4.0'&&Objects03.rendererFor('c130')==='Hercules R2'&&typeof Special042!=='undefined'&&Special042.version==='0.4.2.1'&&Special042.revision==='0.4.10'&&window.Tokio048?.version==='0.4.8'&&window.Tokio048?.revision==='0.4.36'&&window.SumidaPixels?.version==='0.4.8'&&typeof sceneryBuild2067!=='undefined'&&sceneryBuild2067==='0.4.36'&&window.Maldives?.revision==='0.4.36'&&window.Valleys?.revision==='0.4.36'&&window.EvergreenForest?.revision==='0.4.35'&&window.Kilimanjaro?.revision==='0.4.36'&&window.GrandCanyon?.revision==='0.4.36';
+ stamp.textContent=current?'V0.4.36 · alle Renderer synchron · Live-Katalog aktiv':'Hinweis: Einzelne Renderer-Versionen weichen ab – Anzeige läuft mit vorhandenen Modulen.';
  if(!current)stamp.style.color='#ffbd92';
 
  // Non-linear altitude slider mapping: plenty of precision from 0–500 m, smoothly reaching 32,000 m.
- const ALT_MAX=32000,ALT_EXP=2.6;
+ const ALT_MAX=WindWorld.maximum,ALT_EXP=2.6;
  const sliderToAlt=s=>Math.round(ALT_MAX*Math.pow(Math.max(0,Math.min(1,s/1000)),ALT_EXP));
  const altToSlider=a=>Math.round(1000*Math.pow(Math.max(0,Math.min(1,a/ALT_MAX)),1/ALT_EXP));
  const hInput=$v('ovheight'),hSlider=$v('ovaltslider');
  function setAlt(val,stopLift=true){
-  const a=Math.max(0,Math.min(100000,Math.round(Number(val)||0)));
+  const a=Math.max(0,Math.min(ALT_MAX,Math.round(Number(val)||0)));
   hInput.value=a;
   hSlider.value=altToSlider(a);
   if(stopLift)liftAnim=null;

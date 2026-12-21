@@ -1,4 +1,4 @@
-/* Windillion 0.4.32 · Grand Canyon
+/* Windillion 0.4.36 · Grand Canyon
    Single, periodic sandstone height field. */
 window.GrandCanyon=(()=>{
  'use strict';
@@ -128,10 +128,13 @@ window.GrandCanyon=(()=>{
    }
   }
   // Distant mesa relief. Samples lie on fixed world-space depth slices.
-  const rows=492,far=new Uint16Array(rows*L);
+  const rows=492,far=new Uint16Array(rows*L),biome=new Uint8Array(rows*L);
   for(let j=0;j<rows;j++){
    if(!(j%8))yield;
    const dist=3200*Math.exp(j*.0116),v=dist/600;
+   // Continuous river axis and tributaries in 100 m cells, periodic in x.
+   const axis=101*Math.sin(dist*.000097)+32*Math.sin(dist*.00036)+143*Math.sin(dist*.000024);
+   const extent=sm(5000,16000,dist);
    for(let i=0;i<L;i++){
     const m=field(i,v,128),n=field(i,v,32),q=field(i,v,8);
     const warp=i+36*m+7*n+2*q;
@@ -140,10 +143,17 @@ window.GrandCanyon=(()=>{
     const channel=min(main,fork*.88+.095+main*.24);
     const h0=sm(.018,.21,channel);
     const height=125+1110*(.44*h0+.34*sm(.075,.091,channel)+.22*sm(.14,.16,channel))+m*210+n*87+q*26;
-    far[j*L+i]=max(65,min(1580,round(height)))
+    const bend=mod(i-axis+L*.5+14*q+25*n+7*m,L)-L*.5;
+    const feeder=abs(bend+210*sin(.0031*bend+.000077*dist)+31*m);
+    const water=min(abs(bend),feeder+2.6);
+    const valley=sm(1,31,water)*.6+.22*sm(6,9,water)+.18*sm(18,23,water);
+    const mesa=height+extent*125*field(i+35,v+940,256);
+    const relief=mesa+(min(mesa,85+valley*1450)-mesa)*extent;
+    far[j*L+i]=max(65,min(1580,round(relief)));
+    biome[j*L+i]=water<1.65?1:relief>1120&&m+n*.4>.12?2:relief>970&&m<-.15?3:0;
    }
   }
-  return {h,light,scale,palette,far,rows}
+  return {h,light,scale,palette,far,rows,biome}
  }
  const builder=makeWorld();
  function warm(deadline){
@@ -160,7 +170,7 @@ window.GrandCanyon=(()=>{
   return 6*side/(50+abs(side))
  }
  function noiseChip(a,b){return hash(a+971*b)}
- function terrain(){
+ function terrain(s){
   if(!world)warm();
   const {h,light,scale,palette}=world;
   const ratio=min(1,244/canvas.height,490/canvas.width);
@@ -244,18 +254,17 @@ window.GrandCanyon=(()=>{
    if(plants)plantRow(d,row,origin,step,at,k);
   }
   // Continue behind the nearest visible rim, keeping the same occlusion buffer.
-  const focal=min(.96*W,1.71*H),R2=12742000;
-  const blend=sm(800,2400,z),height=max(0,z-1400);
+  const focal=WindWorld.lens(W,H),R2=WindWorld.diameter,airAt=WindWorld.atmosphere(z,s);
+  const blend=sm(800,2400,z);
   const centre=horizon+blend*(H*.25-horizon);
   const x0=cam*2.1/100;
   for(let j=0;j<world.rows;j++){
    const D=3200*Math.exp(j*.0116),k=focal/D;
-   if(D>Math.sqrt(R2*(z+1550)))break;
+   if(D>WindWorld.horizon(z+1550))break;
    const at=centre+k*(z+D*D/R2);
    if(at-1600*k>=H+1)continue;
    const step=.01/k,row=j*L;
-   const haze=sm(17000,165000+height*3,D);
-   const fog=round(15*sm(1000,40000,D));
+   const mist=airAt(D),clear=1-mist,regional=sm(5800,24000,D);
    for(let x=0;x<W;x++){
     const end=limit[x];if(end<=centre)continue;
     const q=x0+(x-W*.5)*step,i=floor(q),a=q-i;
@@ -265,11 +274,23 @@ window.GrandCanyon=(()=>{
     if(y>=end)continue;
     const slope=r-l,side=(elev-world.far[max(0,j-1)*L+(i&mask)])*11000/D;
     const shade=round(17+7*slope/(30+abs(slope))-7*side/(28+abs(side))+4*sm(980,1320,elev));
+    const land=world.biome[row+(round(q)&mask)];
+    // A scanline can cover hundreds of metres. Only exposed cliffs show
+    // vertical strata. Flat tops keep their surface colour across the sample.
+    const cliff=abs(side)>53&&end-y>2;
+    const grain=noiseChip((round(q)&mask)>>1,j*7);
     for(let p=y;p<end;p++){
-     const tone=min(31,max(0,shade-(p>y?5:0)));
-     const col=palette[(fog*32+tone)*1600+max(0,min(1599,round(elev-(p-y)/k)))];
-     const mix=haze*.92;
-     rgba[p*W+x]=0xff000000|round((col&255)*(1-mix)+164*mix)|round(((col>>8)&255)*(1-mix)+188*mix)<<8|round(((col>>16)&255)*(1-mix)+203*mix)<<16
+     const tone=min(31,max(0,shade-(cliff&&p>y?5:0)+round(grain*3-1.5)));
+     const col=palette[tone*1600+max(0,min(1599,round(elev-(cliff?(p-y)/k:0))))];
+     let red=col&255,green=col>>8&255,blue=col>>16&255;
+     // Woodland and sagebrush only on upper shelves, never painted down cliff faces.
+     if(land&&regional>0&&(land===1||abs(slope)<43&&(!cliff||p-y<2))){
+      const f=regional*(land===1?.94:land===2?.68:.54);
+      red+=((land===1?31:land===2?62:118)+tone*2-red)*f;
+      green+=((land===1?97:land===2?74:79)+tone*2-green)*f;
+      blue+=((land===1?115:land===2?52:45)+tone-blue)*f;
+     }
+     rgba[p*W+x]=0xff000000|round(red*clear+166*mist)|round(green*clear+192*mist)<<8|round(blue*clear+208*mist)<<16
     }
     limit[x]=y
    }
@@ -412,7 +433,7 @@ window.GrandCanyon=(()=>{
   if(low&&typeof WindClouds!=='undefined')WindClouds.draw(out,w,h,alt,s,'barren',clock,wind,viewer);
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
   c.imageSmoothingEnabled=false;c.clearRect(0,0,W,H);
-  terrain();
+  terrain(s);
   river();
   // Small flocks traverse independently of the camera, with staggered flaps.
   if(z>350&&z<2070&&s.night<.52&&s.wet<.2){
@@ -459,6 +480,6 @@ window.GrandCanyon=(()=>{
   Kilimanjaro.plane(out,w*.48,h*(.26+.068*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.66*f);
   if(typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,mist)
  }
- return {revision:'0.4.32',ready,sky,scene,close,showFlight,update,get time(){return tick},
+ return {revision:'0.4.36',ready,sky,scene,close,showFlight,update,get time(){return tick},
   plane:(...args)=>Kilimanjaro.plane(...args),framing:(...args)=>Kilimanjaro.framing(...args)}
 })();

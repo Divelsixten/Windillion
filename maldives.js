@@ -1,4 +1,4 @@
-/* Windillion 0.4.32 · Malediven · Lagune und Spiegelung */
+/* Windillion 0.4.36 · Malediven · Lagune und Spiegelung */
 window.Maldives=(()=>{
 'use strict';
 const {sin,cos,min,max,round:R,floor:F,ceil:C,abs,sqrt,pow,PI}=Math;
@@ -317,11 +317,11 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
 
 // Metres. x runs along the flight path, v across it. Reuse the LAK scale
 // (73 model units for 7.3 m) so the lens also matches the portrait framing.
-const earth2=12742000, cruise=100/3.6;
+const earth2=WindWorld.diameter, cruise=100/3.6;
 function camera(width,height,alt,time){
  const near=close(alt),eye=1.5+alt,offset=30/(1+.83*near);
- const focus=min(.96*width,1.71*height);
- const mid=height*(.25+.30*near),limit=sqrt(earth2*eye);
+ const focus=WindWorld.lens(width,height);
+ const mid=height*(.25+.30*near),limit=WindWorld.horizon(eye);
  const horizon=mid+focus*2*limit/earth2;
  const along=time*cruise;
  return {eye,offset,focus,mid,limit,horizon,along,
@@ -329,7 +329,7 @@ function camera(width,height,alt,time){
   py:(v,h=0)=>mid+focus*((eye-h)/(v+offset)+(v+offset)/earth2),
   distance:y=>{
    const slope=(y-mid)/focus;
-   return 2*eye/(slope+sqrt(max(0,slope*slope-4*eye/earth2)));
+   return WindWorld.range(eye,slope);
   }};
 }
 function sky(out,w,h,s={},alt=0){
@@ -391,12 +391,79 @@ function grove(n){
 
 const floorCanvas=make(1,1),floorCtx=floorCanvas.getContext('2d');
 let picture,pixels;
-function shoals(cam,visible){
+// A chain of submerged platforms. Each island sits on a section of reef,
+// so a climb reveals the lagoon without a change of coordinate system.
+const banks=[
+ [-5,16,3.6,5.6],[4.2,20,4.4,6.4],[-1.8,31,6.8,5.3],[-13,36,3.8,8.6],
+ [10,42,6.1,10],[-6,51,7.4,11],[-21,63,5,8],[16,66,11,10],
+ [1,82,9,16],[-17,98,6,13],[23,97,10,13],[-34,117,11,17],
+ [6,126,12,19],[32,132,8,11],[-16,151,13,14],[29,165,15,18],
+ [-46,177,9,12],[-3,193,13,21],[44,209,9,16],[-32,228,15,23],
+ [20,244,10,16],[-17,278,14,22],[42,302,18,24],[-30,331,10,27],
+ [9,356,17,20],[-34,390,13,17],[27,423,18,21],[-17,471,20,27],
+ [38,507,12,15],[11,560,18,26],[-15,612,11,18]
+].map(([x,d,a,b],i)=>({x:x*1000,d:d*1000,a:a*1000,b:b*1000,i}));
+const reefMaps=[],size=224;
+const reefColors=pal('0a79a2 0a94b2 14aabd 29c8c6 6ee4d3 b1f0d7 fff0bf 3d905e 226c51');
+function reefMap(id){
+ const data=new Uint32Array(size*size),seed=id*3.75;
+ const cuts=Array.from({length:96},(_,i)=>hash(7121*id+i));
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const u=(i+.5)/size*2-1,v=(j+.5)/size*2-1;
+  const x=u+.17*v*sin(seed)+.1*sin(v*5+seed)*(.94-u*u);
+  const a=Math.atan2(v,x),r=sqrt(x*x+v*v);
+  const edge=.73+.10*sin(3*a+seed)+.06*cos(5*a-seed)+.035*sin(9*a+seed);
+  const grain=hash(297*j+i+111*id),fingers=sin(32*x+7*v+seed)*cos(23*v-4*x)+.5*sin(43*v+19*x);
+  const q=r-edge+.018*fingers+.009*grain;
+  if(q>.102)continue;
+  const s=mod(a*96/(2*PI),96),k=F(s);
+  const ridge=cuts[k]*(1-s+k)+cuts[(k+1)%96]*(s-k);
+  const bar=ridge+.16*cos(10*a+seed)+.06*fingers-abs(q+.032)*6;
+  let color,alpha=1;
+  if(q>.014) {color=q<.04?2:1;alpha=1-sm(.014,.102,q)}
+  else if(q>-.24&&bar>.48){
+   color=bar>.86?8:bar>.78?7:bar>.696?6:bar>.62?5:4;
+  }else{
+   // Broken reef rim, deep channels and small coral heads in the lagoon.
+   const shoal=.4+.23*sin(x*11+seed+v*5)+.13*fingers+.05*grain;
+   color=q>-.104&&ridge>.27?3:shoal>.79?4:shoal>.61?2:shoal>.36?1:0;
+   alpha=.49+color*.12;
+  }
+  data[j*size+i]=inkA(reefColors[color],alpha);
+ }
+ return data;
+}
+function reefs(cam,air){
+ const offset=cam.along-W*.5/cam.focus*cam.offset;
+ for(const bank of banks){
+  const {x,d,a,b,i}=bank;
+  if(d-b>cam.limit||cam.py(min(cam.limit-cam.offset,d+b))>H+1)continue;
+  const extent=(d+b+cam.offset)*W*.5/cam.focus+a;
+  if(abs(x-offset)>extent)continue;
+  const opacity=(1-air(d))*(1-sm(.73,1,(d-b)/cam.limit))*sm(.002,.032,cam.eye/d);
+  if(opacity<.012)continue;
+  const tex=reefMaps[i%11]||(reefMaps[i%11]=reefMap(i%11));
+  const end=min(H,C(cam.py(d-b)+1));
+  for(let y=max(0,F(cam.py(min(cam.limit-cam.offset,d+b))));y<end;y++){
+   const D=cam.distance(y+.5),v=(D-cam.offset-d)/b;
+   if(abs(v)>=1||y+.5<cam.horizon)continue;
+   const row=F(size*(v+1)*.5)*size,scale=cam.focus/D;
+   const left=W*.5+(x-cam.along-a)*scale,right=min(W,C(left+2*a*scale-.5));
+   const step=size/(2*a*scale);
+   for(let j=max(0,C(left-.5));j<right;j++){
+    const col=tex[row+F((j+.5-left)*step)];
+    if(col)pixels[y*W+j]=(col&0xffffff)|(R((col>>>24)*opacity)<<24);
+   }
+  }
+ }
+}
+function shoals(cam,visible,air){
  if(!picture||picture.width!==W){
   floorCanvas.width=W;floorCanvas.height=H;
   picture=floorCtx.createImageData(W,H);pixels=new Uint32Array(picture.data.buffer)
  }
  pixels.fill(0);
+ reefs(cam,air);
  const start=C(cam.horizon-.5);
  for(let y=start;y<H;y++){
   const distance=cam.distance(y+.5),v=distance-cam.offset;
@@ -420,17 +487,17 @@ function shoals(cam,visible){
  floorCtx.putImageData(picture,0,0);g.drawImage(floorCanvas,0,0)
 }
 function renderLand(cam,lit){
- const visible=[];
+ const visible=[],air=WindWorld.atmosphere(cam.eye,light);
  for(let n=islands.length-1;n>=0;n--){
   const s=islands[n],k=cam.focus/(s.v+cam.offset);
   if(cam.py(s.v+s.b*3,26)>H+2)continue;
-  const opacity=(1-.94*sm(800,25800,s.v))*(1-sm(cam.limit,cam.limit+1750,s.v-3*s.b));
+  const opacity=(1-air(s.v))*(1-sm(cam.limit,cam.limit+1750,s.v-3*s.b));
   if(opacity<.01)continue;
   const span=(W/2+4)*(s.v+cam.offset+s.b*3)/cam.focus+max(3*s.a,146);
   const first=C((cam.along-span-s.x)/s.period),last=F((cam.along+span-s.x)/s.period);
   for(let j=first;j<=last;j++)visible.push({isle:s,x:s.x+j*s.period,k,opacity});
  }
- if(visible.length)shoals(cam,visible);
+ shoals(cam,visible,air);
  for(const {isle:s,x:X,k,opacity} of visible){
   const {id:n,v:D,a:A,b:B}=s;
   const cx=cam.px(X,D),cy=cam.py(D);
@@ -521,7 +588,7 @@ function scene(out,w,h,alt,time,s={},weather={},viewer=false){
  g.save();g.globalCompositeOperation='source-atop';
  const tint=(c,a)=>{if(a>.005){g.globalAlpha=a;fbox(0,0,W,H,c)}};
  tint('#8496a6',cover*.55);tint('#f87a38',.31*warm);tint('#071430',.84*night);
- tint(night>.45?'#142847':'#aecada',.55*sm(3800,26000,z));
+ tint('#759eb8',.14*sm(3800,26000,z));
  g.restore();
  out.save();out.imageSmoothingEnabled=false;
  out.drawImage(buf,0,0,w,h);out.restore()
@@ -635,8 +702,8 @@ function show(out,time,w,h,s,alt,auto,windSpeed){
 }
 
 return {
- version:'0.4.32',
- revision:'0.4.32',
+ version:'0.4.36',
+ revision:'0.4.36',
 
  sky,
  overlay,

@@ -6,7 +6,7 @@
 
 **Think beyond the obvious. Fly beyond the ordinary.**
 
-![Version](https://img.shields.io/badge/version-0.4.8-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.4.36-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
 
 [**START FLYING**](https://divelsixten.github.io/Windillion/) · [Solo](https://divelsixten.github.io/Windillion/solo.html?mode=solo) · [Local multiplayer](https://divelsixten.github.io/Windillion/solo.html?mode=local)
 
@@ -16,7 +16,7 @@ Windillion is a trivia game with a different objective: give a correct answer th
 
 | Answer time | Landscapes | Altitude ceiling | Maximum answer score |
 | :---: | :---: | :---: | :---: |
-| 10–30 seconds | 17 | 100,000 m | 100 |
+| 10–30 seconds | 17 | 32,000 m | 100 |
 
 ## Your first flight
 
@@ -34,20 +34,26 @@ A door is a natural first thought. But a piano lid, a folding spectacle arm or a
 | :--- | :--- | :--- |
 | Read a question with many possible answers. | Submit one answer before the timer expires. | Correct answers gain altitude according to their rarity. |
 
+## World update 0.4.36
+
+The Maldives, Tokyo, Grand Canyon, Kilimanjaro and Provence share the same distance haze. These landscapes are stylised in pixel art. The coast beyond Fuji and the view across the savanna compress real geography to fit the side camera.
+
+Open `solo.html?viewer=1&object=biome-sav` to inspect the climb. The same viewer accepts `biome-water`, `biome-urban`, `biome-barren` and `biome-crop`. Try 4,400, 12,000 and 32,000 metres. Run `npm test` to check the score curve, altitude ceiling and script integration.
+
 ## The altitude system
 
 <img src="assets/readme-altitude.svg" width="100%" alt="Altitude gain chart showing the nonlinear reward from 5 to 100 points">
 
 | Rarity | Points | Altitude gain |
 | :--- | ---: | ---: |
-| Obvious | 5–20 | 100–400 m |
-| Familiar | 25–40 | 525–1,000 m |
-| Unusual | 45–60 | 1,200–1,900 m |
-| Rare | 65–80 | 2,200–3,300 m |
-| Very rare | 85–95 | 3,800–4,900 m |
-| **1 in a Windillion** | **100** | **5,500 m** |
+| Obvious | 5–20 | 50–225 m |
+| Familiar | 25–40 | 295–575 m |
+| Unusual | 45–60 | 680–1,100 m |
+| Rare | 65–80 | 1,260–1,925 m |
+| Very rare | 85–95 | 2,200–2,830 m |
+| **1 in a Windillion** | **100** | **3,200 m** |
 
-The reward curve is nonlinear: two 50-point answers gain 2,800 m, while one 100-point answer gains 5,500 m. The highest flight wins.
+Two 50-point answers gain 1,600 m. A single 100-point answer gains 3,200 m. Ten perfect answers reach the ceiling of 32,000 m. Longer games use the same ceiling.
 
 ## A world beneath your wings
 
@@ -101,6 +107,7 @@ The deployed backend configuration can differ from the worker source included in
 
 | Build | Changes |
 | :--- | :--- |
+| 0.4.36 | Shared climb curve, 32,000 m ceiling, distance haze, atolls, Tokyo Bay, canyon relief and Kilimanjaro terrain. |
 | 0.4.8 | Tokyo – Sumida scenery and flight sequence. |
 | 0.4.8 · Traffic update 1 | Removed paragliders, high-altitude balloons, research rockets, meteors, X-15 and suborbital capsules from ambient traffic. |
 

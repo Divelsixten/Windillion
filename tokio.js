@@ -1,4 +1,4 @@
-/* Windillion 0.4.35 – Tokyo (Sumida to Greater Tokyo, Tokyo Bay & Mount Fuji).
+/* Windillion 0.4.36 – Tokyo (Sumida to Greater Tokyo, Tokyo Bay & Mount Fuji).
  * Same camera, pixel art and scene in game and viewer.
  * X follows the Sumida river, y is altitude above water, z measures distance across.
  * Close-up Sumida Z-buffer transitions continuously into curved earth Greater Tokyo,
@@ -6,7 +6,7 @@
  */
 window.Tokio048 = (() => {
   'use strict';
-  const version = '0.4.8', revision = '0.4.35', base = 2.4, R2 = 12742000;
+  const version = '0.4.8', revision = '0.4.36', base = 2.4, R2 = WindWorld.diameter;
   const {min,max,sin,cos,abs,round,floor,ceil,exp,sqrt,PI} = Math;
   const mod = (x,n) => ((x%n)+n)%n;
   const sat = x => min(1,max(0,x));
@@ -60,6 +60,7 @@ window.Tokio048 = (() => {
   const channel=v=>min(255,max(0,v+.5))|0;
   const rgba=(r,g,b)=>(0xff000000|(channel(b)<<16)|(channel(g)<<8)|channel(r))>>>0;
   const shadeTables=new Map(),solidCache=new Map();
+  let airAt;
   let lighting='',sun=1,dark=0,warm=0,cloud=0;
   function light(s){
     const n=round((s.night||0)*24),c=round((s.cover||0)*18),w=round(((s.dusk||0)+.58*(s.dawn||0))*(s.warm??1)*16);
@@ -141,26 +142,32 @@ window.Tokio048 = (() => {
       if(abs(a)<1840&&abs(b)<1230){
         return abs(abs(b)-856)<77||abs(a+800)<75&&abs(b)<866?RUNWAY:AIR;
       }
-      // Reclaimed shoreline and logistics district west of the terminals.
-      if(x<=airX&&x>bayLeft(z)-350&&abs(dz-.14*dx)<1010+max(0,-dx-1100)*.32+135*sin(x*.004)){
-        if(abs(dz-.14*dx)<75)return ROAD;
-        return PORT;
+      // Keep Haneda clear of freight lots. Only the causeway crosses the inlet.
+      if(abs(a)<1940&&abs(b)<1315)return GREEN;
+      const road=abs(dz-.14*dx);
+      if(x<airX&&x>bayLeft(z)-520&&road<1380){
+        if(road<70)return ROAD;
+        const berm=420+90*sin(.003*x)+220*smooth(-1250,-260,x);
+        if(road<berm)return road<berm-54?GREEN:BANK;
+        if(x<bayLeft(z)+210)return GREEN;
+        if(road<115)return BANK;
+        return WATER;
       }
       const west=bayLeft(z),east=bayRight(z);
       const edge=min(x-west,east-x,(z-4270)*2+90*sin(x*.004),(30900-z)*1.3+510*sin(x*.001));
       if(edge>-margin){
         if(abs(x-2250)<640&&z>4620&&z<5190)return EAST;
-        if(z>4960&&z<10300&&edge<1400){
+        if(z>4960&&z<9550&&edge<1400){
           const jetty=floor((z+x*.08)/820);
           if(mod(x+.22*z,845)>162&&mod(z+x*.08,820)>110+275*random(jetty,11)
              &&edge<540+820*random(jetty,12))return PORT;
         }
         // The cross-bay viaduct meets a man-made service island.
-        if(abs(x-6200)<260&&abs(z-14446)<215)return AIR;
-        if(z>13700&&abs(z-16430+x*.32)<max(74,margin)&&x<6200)return BRIDGE;
+        if(((x-5600)/575)**2+((z-14600)/330)**2<1)return AIR;
+        
         return WATER;
       }
-      if(edge>-260&&z<10200&&z>4800)return PORT;
+      if(edge>-260&&z<9550&&z>4800)return PORT;
     }
     const arterial=abs(u-westRoad(z)),express=abs(z-lineZ(u));
     const road=min(arterial,express),rail=abs(z-580);
@@ -230,14 +237,57 @@ window.Tokio048 = (() => {
   const rows=[],mask=2047;
   function initRows(){
     if(rows.length)return;
-    for(let z=152;z<740000;z+=max(2.7,z*(z<14000?.0062:z<110000?.0078:.016))){
+    for(let z=152;z<740000;z+=max(2.7,z*(z<14000?.0062:z<110000?.0078:z<239000?.0058:.016))){
       const pitch=max(1.8,z*.00197);
       rows.push({z,pitch,first:Infinity,last:-Infinity,high:0});
     }
   }
+  // Compressed panorama of central Honshu. Units below are kilometres.
+  // The Fuji near field and the alpine ridges share one depth buffer.
+  function honshu(r,i,x,z,n,v){
+    const idx=i&mask,u=x*.001,d=z*.001;
+    const warp=noise(u/18,d/17)*2-1;
+    const fine=noise(u/3+32,d/3.7);
+    const arm=62*Math.exp(-(((u+72)/18)**2));
+    const coast=202+.27*u+arm+12*sin(u*.068)+5*sin(u*.174)
+      +14*warp+4*(fine-.5)+1.7*n-d;
+    const island=1-((u-75+.6*(d-288))/13)**2-((d-288)/29)**2+(fine-.5)*.6;
+    const inland=max(coast,island*8);
+    let h=0,c=16,t=6,e=0;
+    if(inland<=0){
+      // Offshore shelf, a thin surf edge, then a quieter offshore blue.
+      c=inland>-.92?18:inland>-4?17:16;
+      t=round(4+1.5*warp+3*smooth(-24,0,inland)+n);
+    }else{
+      const ridgeAxis=134+.48*u+5*sin(u*.14)+6*warp;
+      const belt=Math.exp(-(((d-ridgeAxis)/23)**2));
+      const fault=abs(noise(u/10+101,d/13)*2-1);
+      const spur=1-abs(fine*2-1);
+      const edge=smooth(.1,17,inland);
+      const stream=abs(u-7-18*sin(d*.064)-5*warp-2*fine);
+      const channel=stream<.56&&d>138&&coast>0;
+      const basin=1-smooth(1,9+5*warp,stream);
+      const dry=(1-basin*smooth(117,145,d)*.93);
+      h=edge*dry*(120+630*(1+warp)+180*spur+1750*belt)*(1-.59*fault)*(.88+.12*spur)+n*24;
+      if(channel){c=17;t=9;h*=.5}
+      else if(h>2320+290*(fine-.4)+130*(v-.5)){
+        c=h>2650+100*v?44:45;t=round(5+4*spur);
+      }else if(h>1700){
+        c=40+floor(2*spur);t=round(6+3*fine)
+      }else if(h<225&&island<0){
+        const city=noise(u/6+12,d/8)>.59;
+        c=inland<.65?31:city?(v>.44?2:6):n>.55?30:29;
+        t=round(5+5*v);e=city&&v>.5?16:0;
+      }else{
+        c=36+floor(min(3,1.25+warp+spur+n*.61));t=round(5+4*spur+2*n)
+      }
+    }
+    r.h[idx]=h;r.high=max(r.high,h);r.tint[idx]=(c<<5)+t+e;r.wall[idx]=0;
+  }
   function sample(r,i){
     const x=r.pitch*i,z=r.z,idx=i&mask;
     const v=random(i,r.id),n=noise(x/497+5,z/601),q=noise(x/128,z/111+9);
+    if(z>104000){honshu(r,i,x,z,n,v);return}
     let h=0,c=0,t=8,e=false,wall=0;
     const zone=parcel(x,z,n);
     const hill=z>15100&&zone!==WATER&&zone!==BRIDGE;
@@ -296,7 +346,7 @@ window.Tokio048 = (() => {
       c=zone===BRIDGE?14:12;h=zone===BRIDGE?1:2;t=6+round(3*v);e=v>.24;
     }else if(zone===RUNWAY||zone===AIR){
       c=zone===RUNWAY?13:q>.68?14:28;t=round(6+v*4);e=zone===RUNWAY&&v>.53;
-      if(zone===AIR&&abs(x-6200)<290){h=21;c=26;e=v>.3}
+      if(zone===AIR&&abs(x-5600)<580){h=21;c=26;e=v>.3}
       if(zone===AIR&&abs(z-airZ)<280&&abs(x-airX)<850){c=26;h=16+v*6;e=v>.65}
     }else if(zone===PORT){
       const dock=mod(x+.22*z,55),freight=random(floor((x+.22*z)/55),floor((z+x*.08)/108));
@@ -324,6 +374,25 @@ window.Tokio048 = (() => {
         if(a<.25||b<.2){h*=.61;t=4}
         e=v>(ward>.54?.78:.93);
         wall=1;
+      }
+    }
+    if(z>92400){
+      honshu(r,i,x,z,n,v);
+      const f=smooth(92400,104000,z);
+      h+=(r.h[idx]-h)*f;
+      if(v<f){r.h[idx]=h;r.high=max(r.high,h);return}
+    }
+    if(z>47500&&z<98000){
+      // Five lakes and pockets of cultivation in the volcanic foothills.
+      const u=x*.001,d=z*.001;
+      const lake=14+sin(d*.69)*2.6-u;
+      const shore=((u-17.6)/5.6)**2+((d-70+.42*lake)/1.47)**2;
+      const bowl=min(shore,((u-9)/3.4)**2+((d-73)/1.52)**2,((u-26)/2.9)**2+((d-72)/1.9)**2);
+      if(bowl<2.6){
+        h+=(455-h)*(1-smooth(.8,2.6,bowl));
+        if(bowl+.22*q<1){c=17;t=7;h=455}
+      }else if(h<370&&n>.32){
+        c=q>.61?2:n>.6?30:28;t=round(5+4*v);e=q>.61&&v>.74;
       }
     }
     r.h[idx]=h;r.high=max(r.high,h);
@@ -408,8 +477,7 @@ window.Tokio048 = (() => {
       else if(!r.h)cache(r,left,left+mask);
       if(base-k*max(r.high,z>14400?4100:54)>low+.5)continue;
       const lat=d/(F*R2),inv=1/d;
-      const air=.11*smooth(100,4200,d)+.18*smooth(2400,15500,d)+.035*smooth(15500,55000,d)+.54*smooth(76000,175000+Y*6,d);
-      const fog=round(31*min(.98,air*(1+.29*cloud)));
+      const fog=round(31*airAt(d));
       const tone=fog<<11;
       const h=r.h,colors=r.tint,wall=r.wall;
       const mountain=z>14900;
@@ -503,7 +571,7 @@ window.Tokio048 = (() => {
     // Smooth horizontal chase camera: preserves exact Sumida close-up at 0 m,
     // transitions seamlessly into WindClouds' exact earth-curvature camera (mid = .25*h, focus = min(.96*w, 1.71*h)).
     const unit=min(h/486,max(w/556,h/626));
-    const vFocus=min(.96*w,1.71*h);
+    const vFocus=WindWorld.lens(w,h);
     const fNear=(750-70*pull-111*climb)*unit;
     ox=w/2;
     F=fNear*(1-farBlend)+vFocus*farBlend;
@@ -1756,14 +1824,26 @@ window.Tokio048 = (() => {
       }
     }
     if(Y<14000){
-      // Aqua-Line: projected spans close the gaps between terrain samples.
-      const east=point(6200,14446,31),west=point(-1970,17060,31);
-      stroke(west,east,nightGlow>.3?yellow:rail);
-      for(let x=-1790;x<6200;x+=410){
-        const z=16430-.32*x;
-        stroke(point(x,z,0),point(x,z,33),navy,1);
+      // Only the eastern branch of the Aqua-Line is above water.
+      // Carry the roadway inland on the east side and descend into Umihotaru.
+      const span=x=>14600+.19*(x-5600)+235*sin((x-5600)*.00072);
+      let endX=6500;
+      while(endX<16500&&endX<bayRight(span(endX))+190)endX+=100;
+      const ramp=x=>21+46*smooth(5900,8700,x)*(1-smooth(9300,endX,x));
+      for(let x=5860;x<endX;x+=160){
+        const z=span(x),next=x+160,p=point(x,z,ramp(x)),q=point(next,span(next),ramp(next));
+        if(x%320===100)stroke(point(x,z,0),p,navy,2);
+        stroke(p,q,navy,3);stroke(p,q,nightGlow>.3?yellow:rail);
+        if((x-5860)%640===0)putPx(p[0],p[1]-1,p[2],head);
       }
-      farBox(6160,0,14400,85,103,95,198,0,1);
+      farBox(5250,0,14490,370,52,178,198,0,1);
+      farBox(5300,52,14520,132,29,74,203,0,2);
+      stroke(point(5570,14600,30),point(5900,span(5900),28),roadDark,3);
+      for(let lane=0;lane<2;lane++){
+        const u=5900+mod((endX-5900)*.47*lane+clock*(lane?-24:27),endX-5900);
+        const p=point(u,span(u),ramp(u)+13);
+        stroke(p,point(u+58,span(u+58),ramp(u)+13),lane?portRed:carriage,2);
+      }
       // Warehouses, stacks and service lanes on the reclaimed waterfront.
       for(let z=5060;z<10150;z+=172){
         for(const coast of [bayLeft(z),bayRight(z)]){
@@ -1815,6 +1895,7 @@ window.Tokio048 = (() => {
         stroke(airport(i*288,0,26),airport(i*288,-460,22),rail,3);
       }
       const access=x=>point(x,airZ+.14*(x-airX),29);
+      for(let x=-2220;x<400;x+=180)stroke(point(x,airZ+.14*(x-airX),0),access(x),navy,2);
       stroke(access(-2350),access(930),roadDark,3);
       stroke(access(-2350),access(930),nightGlow>.25?yellow:rail);
       farBox(690,0,11610,72,105,68,32,0,2);
@@ -1878,9 +1959,9 @@ window.Tokio048 = (() => {
     if(!preparing&&window.setTimeout){preparing=true;deferWarm()}
     light(s);
 
-    const key=still?[w,h,round(alt),lighting].join('/'):null;
+    const key=still?[w,h,round(alt),lighting,s.kind].join('/'):null;
     if(!key||key!==stillKey){
-      camera(w,h,alt,t,still);
+      camera(w,h,alt,t,still);airAt=WindWorld.atmosphere(Y,s);
       street();city();river();bridge();
       farTokyo();
       raster.putImageData(image,0,0);

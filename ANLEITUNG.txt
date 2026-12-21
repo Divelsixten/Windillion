@@ -1,1 +1,18 @@
+1 IN A WINDILLION   /   V0.4.36
 
+Öffne zum Testen solo.html?viewer=1 über deinen lokalen Webserver oder die veröffentlichte Website. Im Objektkatalog kannst du auch ohne laufende KI durch die Landschaften fliegen.
+
+Für ein Update die Dateien aus dem Ordner GitHub ins bestehende Projektverzeichnis mit index.html kopieren. Die neue Datei world036.js muss ebenfalls dort liegen. Die mitgelieferten Worker und der Relay-Code sind unverändert. Für dieses Update müssen sie nicht neu bereitgestellt werden.
+
+Wenn Gemini den Nadelwald nach der letzten ZIP weiterentwickelt hat, behalte deine neuere enf.js. Übernimm zusätzliche Änderungen an gemeinsam genutzten Dateien wie scenery.js und viewer03.js beim Zusammenführen.
+
+Zum lokalen Testen mit Node.js im Projektordner npm install und dann npm start ausführen. Den Viewer unter http://localhost:3000/solo.html?viewer=1&object=biome-sav öffnen. Mit npm test die Höhenberechnung und Skripte prüfen.
+
+Für den Vergleich im Viewer eignen sich folgende Höhen
+  Malediven        4’395 m und 32’000 m
+  Tokyo            3’200 m und 32’000 m
+  Grand Canyon    12’000 m und 32’000 m
+  Kilimandscharo       0 m, 3’500 m, 8’800 m und 32’000 m
+  Provence         2’500 m und 32’000 m
+
+Die Karten sind stilisierte Pixelwelten mit verkürzten Entfernungen. Die Höhenanzeige misst den gewonnenen Aufstieg ab Spielstart. Zehn Antworten mit 100 Punkten ergeben 32’000 m. Auch längere Spiele bleiben auf 32’000 m begrenzt.

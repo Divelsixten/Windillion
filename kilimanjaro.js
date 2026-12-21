@@ -1,4 +1,4 @@
-/* Windillion · Kilimandscharo 0.4.14
+/* Windillion · Kilimandscharo 0.4.36
  * All artwork is rasterised locally from paths, palettes and deterministic noise.
  * Distances are in landscape units. The near track travels past a stationary
  * observer in the air, so movement is independent of the frame rate and zoom.
@@ -74,63 +74,11 @@ window.Kilimanjaro = (() => {
   atlas.set(id,r);
   return r
  }
- function profile(xs,x){
-  for(let i=2;i<xs.length;i+=2)if(x<=xs[i])return xs[i-1]+(x-xs[i-2])*(xs[i+1]-xs[i-1])/(xs[i]-xs[i-2]);
-  return xs[xs.length-1]
- }
  const tab=Float32Array.from({length:8192},(_,i)=>hash(10116+i)*2-1);
  function noise(x,y){
   const i=floor(x),j=floor(y),id=i+j*173;let u=x-i,v=y-j;
   u=u*u*(3-2*u);v=v*v*(3-2*v);
   return (tab[id&8191]*(1-u)+tab[id+1&8191]*u)*(1-v)+(tab[id+173&8191]*(1-u)+tab[id+174&8191]*u)*v
- }
- // Kibo's broken crater lip, shoulders, rock ribs and hanging glaciers.
- function massif(){
-  return sprite('kibo',1190,224,({pt,w,h})=>{
-   const ridge=[0,209,107,194,175,184,253,158,320,131,392,100,451,70,480,53,499,40,514,36,523,27,538,24,552,16,565,15,576,10,590,12,606,11,614,13,626,12,638,17,651,18,663,25,684,42,697,48,720,67,753,84,774,101,821,121,884,143,916,151,970,169,1060,193,1190,212];
-   const rock=palette('4f5878 5a6684 62718e 707e96 8192a6 909ead a9afb6 c5c0bc');
-   const ice=palette('91aec6 abc9dc c0d8e4 dae8e8 f0f3eb fff9ea fffdf4');
-   const iceEdge=[0,0,485,37,516,52,536,44,559,60,567,37,584,42,601,36,613,43,625,63,635,49,660,53,696,51,710,54,743,63,1190,0];
-   for(let x=0;x<w;x++){
-    const top=round(profile(ridge,x)+noise(x/8,2)*1.8+noise(x/2.1,33)*1.18+noise(x*.72,22)*.3);
-    for(let y=top;y<h;y++){
-     const nx=(x-590)/(1+max(0,y-17)*.014),q=y-top;
-     const bend=noise(x*.026,y*.04)*2.9+noise(x*.15,y*.134)*1.2;
-     const u=nx+bend+.024*y;
-     const rav=noise(u*.144,y/47),scar=noise(u*.44,y/10),grain=noise(x*.48,y*.59),bank=noise((u+4)/17,y/32);
-     const rim=noise(u*.08,3)+.4*noise(u*.28,49),rib=noise(u*.04,y*.016);
-     const sun=(590-x)*.006+noise(u*.031+3.5,y*.008)*1.34;
-     const relief=3.05+sun+rav*1.73+scar*.97+bank*1.32+grain*.64+.3*rib;
-     const iceLevel=profile(iceEdge,x)+rim*10+rav*6+grain*1.3;
-     const fracture=scar+bank*.7+noise(x/19,y/4)*.42;
-     const shelf=y<iceLevel&&((q<3.8+noise(x/11,2)*2.6)||y<24+rim*4||fracture>-.62+(y-28)*.032);
-     let c;
-     if(shelf){
-      const gleam=3.7+sun*.88+rav*1.9+scar*1.15+grain*.75+(q<2?2:0)-max(0,(y-16)*.032);
-      c=ice[max(0,min(6,floor(gleam)))];
-     }else{
-      c=rock[max(0,min(7,floor(relief)))];
-      if(y<82+rim*6&&q>3&&abs(fracture-.9)<.11&&scar>.22)c=ice[1];
-     }
-     // A belt of blue foothills and muted bracken at the base.
-     const f=sm(83,188,y+12*bank+5*scar);
-     if(f>.01)c=mix(c,relief>3.3?'89999c':'72879a',round(f*4)/4);
-     pt(x,y,mix(c,'eedbcb',.04+.58*sm(47,201,y)));
-    }
-   }
-  })
- }
- function cloud(seed){
-  return sprite('cloud'+seed,278,65,({box,pt,oval})=>{
-   const r=rng(132+seed*789),p=palette('c9d3db e2e4e1 f6eddc fff5e2 fffbea');
-   for(let k=0;k<3;k++)for(let j=0;j<21;j++){
-    const x=27+r()*220,dy=pow(max(0,sin(PI*x/278)),2),a=r()*15+10,b=dy*(5+r()*16)+3,y=48-b*.72;
-    if(k===0){oval(x,y,a,b,p[2]);oval(x,y-b*.42,a*.7,b*.7,p[3])}
-    if(k===1){oval(x,y+b*.28,a,b*.64,p[1]);oval(x-4,y+.5*b,a*.8,b*.45,p[0])}
-    if(k===2)box(x-19,y+b*(.7+r()*.4),25+r()*23,1+floor(3*r()),p[floor(r()*3)])
-   }
-   for(let j=0;j<45;j++)box(7+r()*238,50+r()*10,2+r()*27,1,p[j%4])
-  })
  }
  function ridgeTile(n){
   return sprite('ridge'+n,1184,120,({pt,box,oval,w,h})=>{
@@ -424,9 +372,9 @@ window.Kilimanjaro = (() => {
  function begin(w,h,z,t,s,speed){
   if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
   ww=w;hh=h;alt=max(0,z);clock=t;state=s;near=close(alt);wind=min(50,speed||0);
-  unit=min(h/360,w/405);horizon=h*(.548+.00035*alt+.019*sm(5,360,alt));
+  unit=min(h/360,w/405);horizon=h*midAt(alt)+WindWorld.lens(w,h)*alt/1710;
   focal=1/(1+alt*.0033);
-  altFade=1-sm(1640,2130,alt);
+  altFade=1-sm(310,720,alt);
   c=layer;c.imageSmoothingEnabled=false;c.clearRect(0,0,w,h)
  }
  function finish(out,mountain){
@@ -435,10 +383,10 @@ window.Kilimanjaro = (() => {
   function tint(col,alpha){if(alpha<.01)return;c.globalAlpha=alpha;c.fillStyle=col;c.fillRect(0,0,ww,hh)}
   tint('#495878',over*.36);tint('#d85929',sun*.23);
   tint(mountain?'#142848':'#091730',n*(mountain?.8:.83));
-  if(mountain)tint('#abb4bd',.6*over*(1-n));
+  if(mountain)tint('#abb4bd',.35*over*(1-n));
   if(!mountain)tint('#bdd5de',.18*sm(180,1050,alt)*(1-n));
   c.restore();
-  out.save();out.globalAlpha*=altFade;out.imageSmoothingEnabled=false;out.drawImage(surface,0,0);out.restore()
+  out.save();out.globalAlpha*=mountain?1:altFade;out.imageSmoothingEnabled=false;out.drawImage(surface,0,0);out.restore()
  }
  function sky(out,w,h,s,z){
   if(z>=2130)return;
@@ -452,36 +400,185 @@ window.Kilimanjaro = (() => {
   g.addColorStop(.83,colour('f1dab0','f99955','314563'));g.addColorStop(1,colour('fbe2ae','ffc36c','4c5065'));
   out.save();out.globalAlpha=(1-sm(1180,2070,z))*(1-.9*(s.cover||0));out.fillStyle=g;out.fillRect(0,0,w,h);out.restore()
  }
- function backdrop(out,w,h,z,t,s){
-  if(z>=2130)return;
-  begin(w,h,z,t,s,0);
-  const m=massif(),height=h*(.46-.071*sm(0,1550,z)),k=height/202;
-  const cx=w*(.64-.085*sm(0,750,z))-.00019*distance(t)*unit;
-  // The smaller, jagged flank lies behind the main massif.
-  const side=sprite('mawenzi',410,104,({pt,w,h})=>{
-   const ridge=[0,92,42,79,87,61,119,45,144,25,151,29,158,21,171,19,177,10,181,13,187,3,190,8,194,5,203,18,211,20,221,36,238,40,265,58,308,67,410,95];
-   const p=palette('8f91a7 a0a0b1 a9a9b8 b3b5bc c8bcb3 d8c7b4');
-   for(let x=0;x<w;x++)for(let y=max(0,round(profile(ridge,x)+noise(x/4,11)*3));y<h;y++){
-    const v=(x-187)/(1+.02*y);
-    pt(x,y,p[min(5,max(0,floor(1.33+.045*y+1.25*noise(v/6,y/12)+noise(v*.9,y*.4))))])
-   }
-  });
-  function bank(id,x,y,width,a){const o=cloud(id);c.globalAlpha=a;draw(o,x,y,width,width*o.height/o.width);c.globalAlpha=1}
-  bank(0,.10*w-t*.35*unit,horizon-k*188,203*k,.45);
-  bank(1,.77*w+t*.11*unit,horizon-k*165,244*k,.64);
-  draw(side,cx-445*k,horizon-k*112,443*k,117*k);
-  draw(m,cx-590*k,horizon-k*202,m.width*k,m.height*k);
-  const drift=sin(t*.029)*13*k;
-  bank(2,cx-526*k+drift,horizon-k*117,206*k,.77);
-  bank(3,cx-401*k+drift,horizon-k*100,258*k,.73);
-  bank(0,cx-111*k-drift,horizon-k*85,135*k,.47);
-  bank(1,cx+52*k+drift,horizon-k*107,233*k,.73);
-  bank(3,cx+127*k+drift,horizon-k*139,208*k,.69);
-  for(let i=0;i<2;i++){
-   const sc=unit*(.89-i*.1);
-   strip(ridgeTile(i),-distance(t)*(.0037+.0051*i)*sc,horizon-(80-i*24)*sc,sc)
+ // Amboseli looking south. Heights are relative to the plain, not to sea level.
+ // The crater, forest belt, rivers and remote plains use the same ground samples.
+ const bands=[720,1800,4300,8900,14500,18700,23000,29000,42000,68000,125000];
+ const tiles=[],mask=1023,earth=WindWorld.diameter;
+ const view=cv(1,1),pen=view.getContext('2d');
+ let frame,pixels,occ,edges=[];
+ const midAt=z=>.548-.298*sm(0,2520,z);
+ const cloudBand=d=>{let i=bands.length-1;while(i>=0&&bands[i]>d)i--;return i};
+ function clipClouds(out,w,h,i){
+  const line=edges[i];if(!line)return;
+  const dx=w/line.length,dy=h/view.height;
+  out.beginPath();out.moveTo(0,0);
+  for(let x=0,j;x<line.length;x=j){
+   const y=round(line[x]*dy);for(j=x+1;j<line.length&&line[j]===line[x];j++){}
+   out.lineTo(round(x*dx),y);out.lineTo(round(j*dx),y)
   }
-  finish(out,true)
+  out.lineTo(w,0);out.closePath();out.clip()
+ }
+ // Colour ramps: ochre plain, acacia, montane forest, heath, ash, glacier,
+ // cultivated foothills, water and the cooler ranges beyond Moshi.
+ const colors=palette('a27b47 bb8d4d ccac5d e3c776 f1d58b 676c39 828445 98984a 444f34 395342 324f49 466b55 68815e 837859 8b7164 69586a 55536a 655f74 837987 a1969b 8fa7bc afc3cf dee5e7 fff9df c4b270 90a35f b28959 9f6d4b 286c74 369697 6bada7 8b9284 4c686b 577877 698581 879384 b4a38a cca483 f3c58d');
+ const ramp=new Uint32Array(32*64*16);
+ for(let f=0;f<32;f++)for(let i=0;i<colors.length;i++)for(let k=0;k<16;k++){
+  const fog=f/32,col=colors[i],l=k-7;
+  const shade=(v,light,sky)=>round(min(255,max(0,v+l*light))*(1-fog)+sky*fog);
+  ramp[(f<<10)+(i<<4)+k]=0xff000000|shade(col&255,9,166)|shade(col>>8&255,8,192)<<8|shade(col>>16&255,6,208)<<16
+ }
+ function init(){
+  if(tiles.length)return;
+  for(let d=205;d<720000;d+=max(6,d*(d<2200?.024:d<12000?.015:d<31000?.0037:d<120000?.009:.014))){
+   tiles.push({d,pitch:max(2,d*.00235),start:Infinity,end:-Infinity,id:round(d),top:0})
+  }
+ }
+ function sample(row,i){
+  const at=i&mask,x=i*row.pitch,d=row.d,g=hash(i+row.id*117);
+  const patch=noise(x*.0019,d*.0021),grain=noise(x*.0074,d*.0082);
+  const relief=noise(x/12300,d/12700),fold=noise(x/2850,d/3960);
+  let h=sm(870,10500,d)*(115+74*fold+62*relief+19*patch+6*grain),c=0,t=7;
+  const dx=x-2760,dz=d-21200;
+  const range=sqrt(dx*dx+dz*dz),side=sqrt((dx-8540)**2+(dz-700)**2);
+  const range2=sqrt((dx+10100)**2+(dz-1150)**2);
+  if(range<20800||side<8600||range2<9800){
+   // Broken, flattened summit and radial erosion. Angular coordinates are
+   // continuous around the crater, avoiding a seam in the rear slope.
+   const x1=dx/(range+80),z1=dz/(range+80);
+   const u=x1*10+dx*.00022,v=z1*10+dz*.00027;
+   const ribs=noise(u,v),cut=noise(3*u+.4*ribs,3*v+.52*ribs),rill=noise(8*u,8*v);
+   const radius=range*(1+.066*ribs+.035*cut+.014*rill);
+   const apron=sm(0,1,(19000-radius)/17500);
+   const ridge=pow(sat((9850-radius)/8550),1.45);
+   const kibo=1630*apron+3110*ridge-420*(1-sm(460,1290,radius))
+       +sm(0,950,radius)*(1-sm(4800,16000,radius))*(149*ribs+81*cut+54*rill+43*grain);
+   const mawenzi=pow(sat(1-side/8490),1.65)*(4080+450*patch+200*grain);
+   const shira=pow(sat(1-range2/9550),1.53)*(2690+170*patch+108*grain);
+   const saddle=1900*sm(11500,4000,abs(dx))*sm(7800,1800,abs(dz));
+   h+=max(kibo,mawenzi,shira,saddle)+min(kibo,mawenzi)*.28;
+   const zone=h+95*patch+65*grain+45*cut;
+   if(zone>3570+470*ribs+335*cut+250*rill&&range<5600){
+    const lit=-x1*1.84+1.5*cut+grain*.73-.7*ribs;
+    c=zone>4140?lit>.2?23:lit>-.87?22:21:lit>0?22:20;
+    if(zone<4390&&cut+rill<-.66)c=18;
+    if(radius<1030+160*cut){c=radius<710?16:18;t=3}
+    t=8+round(1.8*lit);
+   }else if(zone>2280){
+    c=zone>3090?16:zone>2740?15:14;
+    if(ribs+cut+grain*.6>.49)c+=2;
+    t=7+round(2.2*cut+2*rill+grain-3.4*x1);
+   }else if(zone>1680){c=zone>1970?13:12;t=7+round(2*cut+2*patch)}
+   else if(zone>760){
+    c=9+floor(sat(.47+.28*grain+.21*cut+.22*patch)*2.97);
+    h+=8+9*g;t=6+round(2*ribs+2*grain+2*g)
+   }else if(zone>310&&dz>0){
+    const lot=hash(floor((x+d*.24)/375)+581*floor(d/488));
+    c=lot>.84?11:lot>.57?25:lot>.26?24:26;t=round(6+g*3);
+    if(lot>.94&&g>.63)c=37;
+   }
+  }
+  if(!c){
+   const groups=noise(x/74,d/65),swale=noise(x/1250,d/1640);
+   const rise=sm(38400,105000,d);
+   const valley=abs(x-9200- (.24*d+6300*sin(d/9600)+1500*fold+186*patch));
+   const tributary=abs(x+16400-7600*cos(d/12500)-4100*fold);
+   const lake=((x+14800)/9100)**2+((d-71100)/12900)**2+.42*fold+.16*patch+.14*relief;
+   const lake2=((x-23700)/15700)**2+((d-166000)/20500)**2+.58*fold+.18*patch+.23*relief;
+   const basin=min(lake,lake2);
+   const river=min(valley,tributary+61);
+   const escarpment=abs(x-26200+22600*sin(d*.000029)+14000*relief+3600*fold);
+   const ridge=sm(23000,0,escarpment);
+   const wild=(1-abs(noise(x/38000,d/49000)))*(.57+.43*noise(x/19700+4,d/25600));
+   const high=sm(.32,.91,wild+.11*fold);
+   h+=rise*(ridge*(1220+490*fold+250*swale)+170+110*relief+170*fold+high*(980+390*swale)+95*swale+46*patch);
+   h=max(0,h);
+   if(d>39000)h*=sm(.93,1.45,basin)*(.08+.92*sm(80,2800,river));
+   if(d>39000&&(basin<1||river<210)){h=0;c=basin<.8?28:river<120?29:30}
+   else if(d>39000&&basin<1.11){c=24}
+   else if(h>760){c=32+floor(sat(.41+.31*fold+.24*grain)*3.99)}
+   else{
+    const grove=patch*.38+swale*.67+fold*.32+groups*.38+.26*grain+.3*relief+(river<1280?.61:0)+rise*.24;
+    c=grove>.69?8:grove>.49?5:grove>.36?6:grove>.21?7:swale<-.51?1:patch<-.05?2:3;
+    if(grove>.34){h+=sm(1400,4800,d)*(2+g*2);t=round(5+4*g)}
+    if(d<5400&&g>.92&&groups>.1)c=5
+    if(d>10000&&abs(x-d*.31-1620*fold)<94&&h<250)c=27;
+   }
+   t+=round(1.3*grain+1.7*fold+patch+g-.5)
+  }
+  row.e[at]=h;row.top=max(row.top,h);row.paint[at]=(c<<4)+max(0,min(15,t));
+ }
+ function cache(row,lo,hi){
+  if(!row.e){row.e=new Float32Array(mask+1);row.paint=new Uint16Array(mask+1)}
+  if(lo>row.end||hi<row.start){
+   for(let i=lo;i<=hi;i++)sample(row,i);
+   row.start=lo;row.end=hi;return
+  }
+  for(let i=lo;i<row.start;i++)sample(row,i);
+  for(let i=row.end+1;i<=hi;i++)sample(row,i);
+  if(lo<row.start){row.start=lo;row.end=min(row.end,lo+mask)}
+  if(hi>row.end){row.end=hi;row.start=max(row.start,hi-mask)}
+ }
+ let warmIndex=0;
+ function warm(deadline){
+  const until=performance.now()+4;
+  while(warmIndex<tiles.length&&performance.now()<until&&(deadline.didTimeout||deadline.timeRemaining()>1)){
+   const row=tiles[warmIndex++],span=min(480,ceil(.65*row.d/row.pitch)+4);
+   if(!row.e)cache(row,-span,span)
+  }
+  if(warmIndex<tiles.length)window.requestIdleCallback(warm,{timeout:140});
+ }
+ function backdrop(out,w,h,z,t,s){
+  if(!tiles.length){init();if(window.requestIdleCallback)window.requestIdleCallback(warm,{timeout:140})}
+  const ratio=min(1,840/w,455/h),W=max(1,round(w*ratio)),H=max(1,round(h*ratio));
+  if(!frame||frame.width!==W||frame.height!==H){
+   view.width=W;view.height=H;frame=pen.createImageData(W,H);
+   pixels=new Uint32Array(frame.data.buffer);occ=new Int32Array(W);
+   edges=bands.map(()=>new Int32Array(W))
+  }
+  const X=t*100/3.6,Y=z+4,mid=H*midAt(z),F=WindWorld.lens(W,H);
+  const air=WindWorld.atmosphere(Y,s),end=WindWorld.horizon(Y)+WindWorld.horizon(5100);
+  occ.fill(H);pixels.fill(0);
+  let band=0;
+  for(const row of tiles){
+   const d=row.d;if(d>end)break;
+   while(band<bands.length&&d>bands[band])edges[band++].set(occ);
+   const k=F/d,base=mid+Y*k+F*d/earth;
+   if(base-k*(d<3200?160:d>42500?4700:5300)>H+1)continue;
+   const step=1/(k*row.pitch),start=X/row.pitch+(.5-W*.5)*step;
+   const lo=floor(start)-2,hi=ceil(start+W*step)+2;
+   if(hi-lo<=mask&&(lo<row.start||hi>row.end))cache(row,lo,hi);
+   if(base-k*row.top>=H+.5&&hi-lo<=mask)continue;
+   const dust=sm(800,10500,d)*(1-sm(11000,24500,d))*(1-sm(100,2900,z));
+   const mist=round(31*min(.96,air(d)+.28*dust))<<10,lat=d/(earth*F);
+   for(let x=0;x<W;x++){
+    const q=start+x*step,i=floor(q),mix=q-i;
+    if(hi-lo>mask&&(i-1<row.start||i+2>row.end))cache(row,i-1,i+mask-1);
+    const a=i&mask,b=(i+1)&mask,idx=mix<.5?a:b;
+    const elevation=row.e[a]+(row.e[b]-row.e[a])*mix;
+    const y=max(0,round(base-elevation*k+lat*(x-W*.5)**2));
+    if(y>=occ[x])continue;
+    const value=row.paint[idx],slope=(row.e[(idx+1)&mask]-row.e[(idx-1)&mask])/(2*row.pitch);
+    const tone=min(15,max(0,(value&15)+round(4.8*slope/(.25+abs(slope)))));
+    const color=ramp[mist+(value&~15)+tone];
+    // Separate crowns from the height field so a tree never stretches a
+    // terrain sample vertically. Clip to the previous foreground silhouette.
+    if(d>1100&&d<5200&&k>.11&&y>max(4,round(k*8))&&(value>>4)===5&&hash(i+row.id*31)>.8&&y<occ[x]){
+     const tw=round(k*5),th=max(2,round(k*8));
+     for(let u=-tw;u<=tw;u++){
+      const xx=x+u,top=y-th+(abs(u)===tw?1:0);
+      if(xx<0||xx>=W||top>=occ[xx])continue;
+      pixels[top*W+xx]=ramp[mist+5*16+7];
+      if(top+1<occ[xx]&&abs(u)<tw)pixels[(top+1)*W+xx]=ramp[mist+8*16+5];
+     }
+     for(let p=y-th+1;p<y;p++)pixels[p*W+x]=ramp[mist+8*16+3];
+    }
+    for(let p=y,off=p*W+x;p<occ[x];p++,off+=W)pixels[off]=color;
+    occ[x]=y
+   }
+  }
+  while(band<bands.length)edges[band++].set(occ);
+  pen.putImageData(frame,0,0);begin(w,h,z,t,s,0);
+  c.drawImage(view,0,0,w,h);finish(out,true)
  }
  function stream(row,interval,offset,extra,fn,velocity=0){
   const center=row.camera-clock*velocity-offset,span=ww*.5/row.s+extra;
@@ -602,7 +699,7 @@ window.Kilimanjaro = (() => {
   })
  }
  function scene(out,w,h,z,t,s,still=false,windSpeed=0){
-  if(z>=2130)return;
+  if(z>=720)return;
   begin(w,h,z,t,s,windSpeed);
   if(horizon>hh+80*unit)return;
   c.fillStyle='#cdb067';c.fillRect(0,round(horizon),ww,max(0,hh-round(horizon)));
@@ -649,13 +746,15 @@ window.Kilimanjaro = (() => {
   }finally{ctx=old}
  }
  function showFlight(out,t,w,h,s,z,auto,windSpeed=8){
-  const q=auto?mod(t,20):t,up=auto?sm(6,13,q):0;
-  if(auto)z=1000*(up-sm(16,20,q));
+  const q=auto?mod(t,42):t,up=auto?sm(6,34,q):0;
+  if(auto)z=WindWorld.maximum*pow(up-sm(36,42,q),2.2);
   const f=close(z),rise=sin(PI*up);
-  sky(out,w,h,s,z);backdrop(out,w,h,z,t,s);scene(out,w,h,z,t,s,false,windSpeed);
-  plane(out,w*.474,h*(.265+.075*f-.05*rise),t,f,.021*sin(1.36*t)+.11*rise,.029*sin(2.21*t),.02*cos(t),.13+.5*rise,rise*(1-.83*f),rise,1+.66*f)
+  sky(out,w,h,s,z);backdrop(out,w,h,z,t,s);
+  const mist=WindClouds.draw(out,w,h,z,s,'sav',t,windSpeed,true);
+  scene(out,w,h,z,t,s,false,windSpeed);
+  plane(out,w*.474,h*(.265+.075*f-.05*rise),t,f,.021*sin(1.36*t)+.11*rise,.029*sin(2.21*t),.02*cos(t),.13+.5*rise,rise*(1-.83*f),rise,1+.66*f);WindClouds.veil(out,w,h,mist)
  }
- return {revision:'0.4.14',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
+ return {clipClouds,cloudBand,midAt,revision:'0.4.36',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
   get time(){return tick},get airborne(){return flocks.size},
   jeep,acacia,bird,walker}
 })();
