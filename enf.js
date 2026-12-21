@@ -43,6 +43,7 @@ let W=640,H=360;
 let frameImg=null,rgba=null,occ=null;
 let clock=0,playing=false,wasOn=false,wind=0,attitude=null;
 let lastAlt=0,lastLight={},lastViewW=640,lastViewH=360,lastViewer=false,lastWaterY=0;
+let riverMask=null,bankLine=null;
 const planeBuf=make(1,1),planeCtx=planeBuf.getContext('2d');
 const riverDrops=Array.from({length:20},()=>({cycle:null,amount:0,seed:0}));
 let lastDropTime=-1;
@@ -50,6 +51,7 @@ function resetDrops(){
  lastDropTime=-1;
  for(const d of riverDrops){d.cycle=null;d.amount=0}
 }
+const wavePeriod=4096/(2*PI),waveLUT=Float32Array.from({length:4096},(_,i)=>sin(i/wavePeriod));
 
 // Choreographed first-ascent cliff state (guarantees waterfall reveal even on 100-pt 3.0 s climb!)
 let gameCliffX=null;
@@ -94,10 +96,10 @@ const PAINTS=[
  [96,124,68],  // 7 sheltered valley meadow
  [112,130,76], // 8 warm sunlit fern glade (subtle, earthy)
  [54,86,86],   // 9 misty subalpine conifer slope
- [16,80,112],  // 10 deep clear highland river / glacial lake
- [26,122,146], // 11 clear emerald-teal river
- [62,174,184], // 12 shallow turquoise riffle / aerated current
- [224,248,250],// 13 crisp whitewater rapids & foam
+ [20,82,108],  // 10 deep highland river / glacial lake
+ [32,118,142], // 11 clear emerald-teal river
+ [62,158,172], // 12 shallow turquoise riffle / plunge pool
+ [142,212,216],// 13 bright river current / rapids foam
  [144,138,120],// 14 gravel shingle bar
  [66,74,78],   // 15 wet shoreline stone / riprap
  [36,44,54],   // 16 dark wet basalt cliff
@@ -239,20 +241,11 @@ function samplePoint(r,i,anchor){
   const raw=fbm(x+163,d,115),patch=fbm(x+83,d-231,55);
   h=PLATEAU_Y*shelf;
   if(bank<0){
-   // Upper river: crystal-clear depth gradient (turquoise shallows -> emerald -> deep channel)
-   // accelerating smoothly into frothy whitewater approaching the waterfall brink
-   const nearLip=active?sm(68,0,brink):0;
-   const bankDist=-bank;
-   const shallow=1-sm(0,22,bankDist);
-   const flow=fbm(x*.12,d,18);
-   const lipDrop=nearLip*nearLip*5.5;
+   const nearLip=active?sm(64,0,brink):0;
+   const lipDrop=nearLip*nearLip*5.0;
    h=max(0,h-lipDrop);
-   if(nearLip>.42&&(flow+.50*nearLip)>.48)tone=13;
-   else if(bankDist<8.5||nearLip>.40)tone=12;
-   else if(bankDist<26||flow>.28)tone=11;
-   else tone=10;
-   bias=R(shallow*2.2+flow*1.4+nearLip*3.5);
-   // Protruding wet boulders right near the rocky waterfall lip
+   tone=nearLip>.55?13:(bank>-9||nearLip>.35?12:bank>-24?11:10);
+   bias=R(nearLip*3.5);
    if(active&&brink<14&&brink>2&&abs(d-rCenter)<rHalf*.72&&tNoise(x,d,16)>.48){
     h+=2.4+1.8*grain;tone=16;prop=4;
    }
@@ -879,8 +872,10 @@ function drawTerrain(cam,s,time,snowAmt,wetDark,alt){
   frameImg=g.createImageData(W,H);
   rgba=new Uint32Array(frameImg.data.buffer);
   occ=new Int32Array(W);zbuf=new Float32Array(W*H);crowns=new Int32Array(W);
+  riverMask=new Uint8Array(W*H);bankLine=new Int16Array(W);
  }
  rgba.fill(0);zbuf.fill(Infinity);crowns.fill(H);occ.fill(H);glows.length=0;
+ riverMask.fill(0);bankLine.fill(H);
 
  const {focus,mid,eye,along,offset,horizon,baseCliffX}=cam;
  const night=sat(s.night||0),warm=max(s.dusk||0,s.dawn||0),cover=sat(s.cover||0);
@@ -962,72 +957,14 @@ function drawTerrain(cam,s,time,snowAmt,wetDark,alt){
      zbuf[off]=d;
     }
    }else if(water&&D<1700){
-    const isUpper=elev>150;
-    if(isUpper){
-     // Fast-flowing, foaming crystal-clear mountain river (thin 1px pixel-art streamlines & crisp rapids)
-     const speedFlow=baseCliffX!==null?sm(baseCliffX+r.rim-82,baseCliffX+r.rim,worldX):0;
-     const flowVel=15.5+speedFlow*18.0;
+    if(elev>150){
+     // Upper river: mark mask & shoreline for clean 2D pixel-art river pass (Tokyo + Maldives style)
+     if(top<bankLine[x])bankLine[x]=top;
      for(let y=top,off=y*W+x;y<end;y++,off+=W){
       if(rgba[off])continue;
-      const dy=max(.15,y-mid);
-      const rz=(eye-elev)*focus/dy;
-      const rx=along+(x-half)*rz/focus;
-      const wd=rz-offset;
-      // Metres per screen scanline -> keeps every current line & foam streak strictly ~1 px tall!
-      const dwd=rz/max(1,dy);
-      const rMid=river(rx),rH=halfRiver(rx);
-      const bankEdge=rH-abs(wd-rMid);
-
-      // Gentle clear-water depth shimmer (keeps base water calm & glassy, never blotchy)
-      const swell=sin(rx*.15-time*3.4+sin(wd*.24)*1.5);
-      let wTone=tone;
-      let wLevel=min(31,max(0,level+R(swell*1.1)));
-
-      // Curved fast-moving 1px streamlines & whitewater foam ribbons
-      const sY=wd+1.35*sin(rx*.085-time*1.2)+.45*sin(rx*.21-time*2.5);
-      const laneA=F(sY/2.7),distA=abs((sY-laneA*2.7)-1.35);
-      const lineHalf=max(.055,dwd*.58);
-      if(distA<lineHalf){
-       const curr=tNoise(rx*.085-time*(flowVel*.085),laneA*6.7,1.35);
-       if(curr>.42-speedFlow*.26){
-        wTone=13;wLevel=min(31,level+5);
-       }else if(curr>.10-speedFlow*.18){
-        wTone=12;wLevel=min(31,level+2);
-       }else if(curr<-.34){
-        wLevel=max(0,wLevel-2);
-       }
-      }
-
-      // Secondary faster fine white glint thread
-      const sY2=wd*1.15-.95*cos(rx*.11-time*1.6);
-      const laneB=F(sY2/4.1),distB=abs((sY2-laneB*4.1)-2.05);
-      if(distB<lineHalf*.85&&wTone!==13){
-       const glint=tNoise(rx*.12-time*(flowVel*.11),laneB*9.1+17,1.15);
-       if(glint>.52-speedFlow*.24){
-        wTone=13;wLevel=min(31,level+6);
-       }
-      }
-
-      // Crisp shoreline riffle foam along the shallow gravel banks
-      if(bankEdge>0&&bankEdge<4.8){
-       const edgeFoam=tNoise(rx*.18-time*2.2,wd*.7,1.2);
-       if(edgeFoam>.30+(bankEdge/4.8)*.36){
-        wTone=13;wLevel=min(31,level+5);
-       }else if(bankEdge<2.6&&wTone<12){
-        wTone=12;wLevel=min(31,level+2);
-       }
-      }
-
-      // Localized aerated rapids / foam crests drifting swiftly downstream
-      const rapid=tNoise(rx*.075-time*(flowVel*.075),wd*.22,1.5)+.45*tNoise(rx*.19-time*(flowVel*.12),wd*.48,1.0);
-      if(rapid>.88-speedFlow*.32){
-       wTone=13;wLevel=min(31,level+6);
-      }else if(rapid>.66-speedFlow*.28&&wTone<12){
-       wTone=12;wLevel=min(31,level+2);
-      }
-
-      rgba[off]=paintTable[fog+wTone*32+wLevel];
+      rgba[off]=ink;
       zbuf[off]=d;
+      riverMask[off]=1;
      }
     }else{
      // Lower lake / outlet water (preserved as-is for now)
@@ -1077,7 +1014,111 @@ function drawTerrain(cam,s,time,snowAmt,wetDark,alt){
   }
  }
  if(baseCliffX!==null&&eye<1900)railway(cam,time,s);
+ drawRiver2D(cam,s,time);
  g.putImageData(frameImg,0,0);
+}
+
+// Pure 2D Pixel-Art Mountain River Pass (Tokyo rippled bank reflection + Maldives clean gradient & 1px fast current)
+function drawRiver2D(cam,s,t){
+ if(cam.near<=.01)return;
+ const {focus,mid,eye,along,offset}=cam;
+ const half=W*.5;
+ let minBank=H;
+ for(let x=0;x<W;x++)if(bankLine[x]<minBank)minBank=bankLine[x];
+ if(minBank>=H-1)return;
+
+ const blendRGB=(dst,r,gr,b,a)=>{
+  const dr=dst&255,dg=(dst>>>8)&255,db=(dst>>>16)&255,u=1-a;
+  return packRGB(dr*u+r*a,dg*u+gr*a,db*u+b*a);
+ };
+
+ // 1) Clean vertical crystal-river gradient + Tokyo-style rippled conifer bank reflection
+ const spanY=max(1,H-minBank);
+ for(let y=minBank;y<H;y++){
+  const u=sat((y-minBank)/spanY);
+  // Crystal clear alpine river gradient: turquoise-emerald near bank -> rich clear teal-blue in channel
+  let br,bg,bb;
+  if(u<.28){
+   const q=u/.28;
+   br=48*(1-q)+24*q; bg=158*(1-q)+128*q; bb=172*(1-q)+152*q;
+  }else if(u<.72){
+   const q=(u-.28)/.44;
+   br=24*(1-q)+16*q; bg=128*(1-q)+102*q; bb=152*(1-q)+136*q;
+  }else{
+   const q=(u-.72)/.28;
+   br=16*(1-q)+22*q; bg=102*(1-q)+126*q; bb=136*(1-q)+154*q;
+  }
+
+  const rz=(eye-PLATEAU_Y)*focus/max(.2,y-mid);
+  const scale=focus/max(1,rz);
+  const xx0=along-half/scale;
+  const da=1.15*wavePeriod/scale,db=.54*wavePeriod/scale;
+  let a=(xx0*1.15+rz*4.2-t*5.4)*wavePeriod;
+  let beta=(xx0*.54+rz*2.8-t*3.2)*wavePeriod;
+  const amp=1.6+u*4.2;
+  const rowOff=y*W;
+
+  for(let x=0;x<W;x++,a+=da,beta+=db){
+   const off=rowOff+x;
+   if(!riverMask[off])continue;
+   const by=bankLine[x];
+   const q=waveLUT[a&4095]+.52*waveLUT[beta&4095];
+   // Sample actual rendered trees/bank above shoreline for natural Tokyo-style water reflection
+   const sy=max(0,min(by-1,R(2*by-y+amp*q)));
+   const sx=min(W-1,max(0,x+R(q*3.2)));
+   const ref=rgba[sy*W+sx];
+   const reflW=ref?(.30*(1-u*.68)*cam.near):0;
+   const rr=ref&255,rg=(ref>>>8)&255,rb=(ref>>>16)&255;
+   const sMix=1-reflW;
+   const shimmer=q*4.5;
+   rgba[off]=packRGB(sMix*br+reflW*rr+shimmer*.7,sMix*bg+reflW*rg+shimmer,sMix*bb+reflW*rb+shimmer*1.1);
+  }
+ }
+
+ // 2) Maldives-style crisp 1px fast-flowing current glints & foaming whitewater streaks
+ const numRows=min(H-minBank,max(36,R((H-minBank)*.72)));
+ for(let j=0;j<numRows;j++){
+  const u=(j+.5)/numRows;
+  const wy=R(minBank+u*(H-minBank));
+  if(wy<0||wy>=H)continue;
+  const dist=max(6,(eye-PLATEAU_Y)*focus/max(.25,wy-mid));
+  const spd=focus/dist;
+  const stride=22+u*36;
+  // Fast downstream current (glider flies along +X, river rushes fast underneath)
+  const drift=t*(CRUISE+18)*spd;
+  const first=F(drift/stride);
+  const rowOff=wy*W;
+
+  for(let i=first-1;i<=first+W/stride+1;i++){
+   const n=i*131+j*719;
+   const rx=R((i+rand(n))*stride-drift);
+   const rLen=max(1,R(1.5+rand(n+56)*(3.5+u*15)));
+   const kind=rand(n+83);
+   // Mix of crisp white foam glints, pale cyan current streaks, and subtle darker ripples
+   let cr,cg,cb,alpha;
+   if(kind>.72){cr=240;cg=254;cb=255;alpha=(.28+rand(n+54)*.42)*cam.near;}
+   else if(kind>.30){cr=168;cg=238;cb=244;alpha=(.14+rand(n+54)*.24)*cam.near;}
+   else{cr=8;cg=56;cb=84;alpha=(.12+rand(n+54)*.18)*cam.near;}
+
+   const x0=max(0,rx),x1=min(W,rx+rLen);
+   for(let x=x0;x<x1;x++){
+    const off=rowOff+x;
+    if(riverMask[off])rgba[off]=blendRGB(rgba[off],cr,cg,cb,alpha);
+   }
+  }
+ }
+
+ // 3) Delicate 1px shoreline foam edge right along the far riverbank
+ for(let x=0;x<W;x++){
+  const by=bankLine[x];
+  if(by>=H-2)continue;
+  const wave=(sin(x*.19-t*4.5)+sin(x*.43-t*6.2))*.5;
+  if(wave>.18){
+   const off=by*W+x;
+   if(riverMask[off])rgba[off]=blendRGB(rgba[off],235,252,255,.55*cam.near);
+   if(wave>.55&&by+1<H&&riverMask[off+W])rgba[off+W]=blendRGB(rgba[off+W],195,244,248,.35*cam.near);
+  }
+ }
 }
 
 function drawPostGlows(s){
@@ -1169,7 +1210,7 @@ function scene(out,w,h,alt,time,s={},weather={},viewer=false){
  if(!viewer)previousZ=z;
  const anchor=viewer&&preview?preview.anchor:gameCliffX;
  const cam=enfCamera(W,H,z,time,anchor,viewer);
- lastWaterY=(cam.mid+cam.focus*(cam.eye-PLATEAU_Y)/(cam.offset+4))*(h/H);
+ lastWaterY=(cam.mid+cam.focus*(cam.eye-PLATEAU_Y)/(cam.offset+21))*(h/H);
  drawTerrain(cam,s,time,snowAmt,wetDark,z);
  atmosphere(cam,s,time);
  g.save();g.globalCompositeOperation='source-atop';
@@ -1260,83 +1301,82 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
  drawPlane(planeCtx);
 
  const k=min(w*.0032,h*.0057)*zoom;
- const seaY=min(h-2,max(y+10*k,lastWaterY||y+(16+8*z)*k));
+ // Waterline directly under the glider in the river center (~78% screen height at 0 m)
+ const seaY=min(h-6,max(y+14*k,lastWaterY||y+22*k));
  const night=lastLight?.night||0,warm=max(lastLight?.dusk||0,lastLight?.dawn||0);
- const px=max(1,R(min(w,h)/240));
+ const px=max(1,R(min(w,h)/220));
  const snap=v=>R(v/px)*px;
 
  out.save();
  out.imageSmoothingEnabled=false;
 
- if(seaY<h+36*k){
-  // 1) Fast-rippled aircraft reflection on the river surface
-  const squeeze=.54,centre=seaY+(seaY-y)*squeeze;
+ if(seaY<h+24*k){
+  // 1) Maldives-style rippled glider reflection on the fast-flowing river
+  const squeeze=.52,centre=seaY+(seaY-y)*squeeze*.35;
   const left=max(0,F(x-k*46)),right=min(w,C(x+k*42));
-  const reflAlpha=.38*f*(1-night*.55)*(1-sm(0,12,z));
+  const reflAlpha=.42*f*(1-night*.55)*(1-sm(0,12,z));
   if(reflAlpha>.01){
-   for(let row=max(0,C(seaY),F(centre-14*k));row<min(h,centre+20*k);row++){
+   for(let row=max(0,C(seaY-4*k),F(centre-14*k));row<min(h,centre+20*k);row++){
     const d=row-centre,u=d/max(k,1);
-    const phase=time*5.8+u*1.75,drift=sin(phase)+.65*sin(3.1*u-time*8.2);
-    const sy=R(y-d/squeeze+k*.42*drift);
+    const phase=time*5.5+u*1.65,drift=sin(phase)+.6*sin(2.9*u-time*7.8);
+    const sy=R(y-d/squeeze+k*.35*drift);
     if(sy<0||sy>=h)continue;
-    const dx=R(k*.95*drift*(1+abs(u)*.08));
-    const wave=.5+.5*sin(row*1.85+time*6.4+drift);
-    if(wave<.10)continue;
-    out.globalAlpha=reflAlpha*(.55+.45*wave)*(1-.62*sm(0,11,u));
+    const dx=R(k*.85*drift*(1+abs(u)*.08));
+    const wave=.5+.5*sin(row*1.75+time*5.8+drift);
+    if(wave<.08)continue;
+    out.globalAlpha=reflAlpha*(.58+.42*wave)*(1-.60*sm(0,11,u));
     out.drawImage(planeBuf,left,sy,right-left,1,left+dx,row,right-left,1);
    }
   }
 
   // 2) Pixelated water wake & rising spray plume ("rooster-tail") behind the low-flying glider
-  const wake=(1-sm(0,14,z))*f*(1-.58*night);
+  const wake=(1-sm(0,14,z))*f*(1-.55*night);
   if(wake>.01){
-   const colBright=warm>.35?'#ffecc8':'#f4ffff';
-   const colMid=warm>.35?'#ffd8a8':'#bef6fa';
-   const colMist=warm>.35?'#e2b898':'#78d9e2';
+   const colBright=warm>.35?'#fff0d0':'#ffffff';
+   const colMid=warm>.35?'#ffd8a8':'#c8f8fc';
+   const colMist=warm>.35?'#e2b898':'#76dae4';
 
-   // Foaming water wake streaks across the river surface under & behind the wings
-   for(let i=0;i<54;i++){
+   // Foaming water wake streaks on the river surface behind the glider
+   for(let i=0;i<56;i++){
     const u=mod(time*(1.45+.35*rand(i*17+3))+rand(i*47+11),1);
     const side=i%2?1:-1;
-    const dx=k*(4+u*112);
-    const spread=k*side*(3.2+u*11.5+rand(i*29)*3.0);
-    const lenPx=max(px,snap(k*(1.6+(1-u)*4.2*rand(i*23+5))));
+    const dx=k*(4+u*118);
+    const spread=k*side*(2.5+u*12+rand(i*29)*3.0);
+    const lenPx=max(px,snap(k*(2.0+(1-u)*4.8*rand(i*23+5))));
     out.fillStyle=i%3===0?colBright:colMid;
-    out.globalAlpha=wake*(.28+.46*rand(i+8))*sin(PI*u);
+    out.globalAlpha=wake*(.32+.48*rand(i+8))*sin(PI*u);
     out.fillRect(snap(x-dx),snap(seaY+spread),lenPx,px);
    }
 
-   // Rising pixelated water spray plume arcing upward & backward behind the glider
-   for(let i=0;i<68;i++){
+   // Clearly visible rising pixelated water spray plume arcing upward & backward
+   for(let i=0;i<84;i++){
     const rA=rand(i*61+7),rB=rand(i*97+13),rC=rand(i*43+19);
     const u=mod(time*(1.35+.55*rA)+rB,1);
-    const dx=k*(6+u*(62+48*rC));
-    // Arc rises briskly behind the aircraft, then settles back toward the river
-    const arch=sin(PI*Math.pow(u,.78));
-    const lift=arch*k*(4.5+15.5*rA*rA);
-    const spread=(rC-.5)*k*(4+u*10);
+    const dx=k*(4+u*(72+52*rC));
+    const arch=sin(PI*Math.pow(u,.74));
+    const lift=arch*k*(6+22*rA*rA);
+    const spread=(rC-.5)*k*(4+u*11);
     const sx=snap(x-dx),sy=snap(seaY+spread-lift);
     if(sy<0||sy>=h||sx<0||sx>=w)continue;
-    const isCrest=lift>k*8.5;
-    const sz=(rB>.72&&u>.15&&u<.75)?px*2:px;
-    out.fillStyle=isCrest?colBright:(rA>.42?colMid:colMist);
-    out.globalAlpha=wake*(.32+.58*rB)*sin(PI*u);
-    out.fillRect(sx,sy,sz,px);
+    const isCrest=lift>k*10;
+    const sz=(rB>.62&&u>.12&&u<.78)?px*2:px;
+    out.fillStyle=isCrest?colBright:(rA>.38?colMid:colMist);
+    out.globalAlpha=wake*(.38+.58*rB)*sin(PI*u);
+    out.fillRect(sx,sy,sz,sz>px?px*2:px);
     if(sz>px&&u<.55){
      out.fillStyle=colBright;
-     out.globalAlpha=wake*.55*sin(PI*u);
+     out.globalAlpha=wake*.65*sin(PI*u);
      out.fillRect(sx,sy,px,px);
     }
    }
   }
  }
 
- // 3) Draw the aircraft crisply on top of its reflection and lower spray
+ // 3) Draw the aircraft crisply on top
  out.globalAlpha=1;
  out.drawImage(planeBuf,0,0);
  out.restore();
 
- // In the main game loop (where index.html does not call enf.overlay), draw screen droplets here
  if(!lastViewer)overlay(out,w,h,z,time,lastLight);
 }
 
