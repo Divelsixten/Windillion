@@ -164,6 +164,13 @@ const speed=20, railLevel=23, bridgeA=185, bridgeB=417, portal=1560;
 const route=u=>602+94*sin((u-410)*.0031)+.31*u+max(0,u-355)**2*.00073;
 const river=x=>21+6*sin(x*.017)+4*sin(x*.032);
 const halfRiver=x=>63+5*sin(.035*x+1)+3*sin(.091*x);
+const CABIN_STEP=300;
+function cabinSpec(slot){
+ const s=slot*1453+91;
+ const wx=slot*CABIN_STEP+48+(slot===0?0:(rand(s)-.5)*46);
+ const wd=river(wx)+halfRiver(wx)+6.8+(slot===0?0:rand(s+1)*1.6);
+ return {wx,wd,seed:s};
+}
 // Sculpted horseshoe waterfall gorge & natural curved headland rim
 const lip=d=>{
  const gorgeRecess=-26*exp(-(((d-21)/52)**2))+9*sin(d*.091)+5*tNoise(24,d,11);
@@ -260,10 +267,19 @@ function samplePoint(r,i,anchor){
    if(bank<5.5&&grain>.885&&d>0)prop=4;
    else if(trees&&grain<min(.155,(patch>.19?.002:.020)*r.dx*max(1,(d+18)*.016)))prop=1+F(rand(id+2)*3);
    if(trees&&bank<17&&grain>.996)prop=8;
-   if(bank>=7&&bank<12&&d>20){
-    const dx=mod(x-26,389);
-    if(dx<r.dx&&mod(d,5)<1.85)prop=5;
-    else if(grain>.998)prop=7;
+   if(bank>=7&&bank<12&&d>20&&grain>.998)prop=7;
+   // Natural leveled shoreline clearing for 3D lakeside log cabins (frames cabin with conifers behind & flanking)
+   if(d>24&&d<185&&bank>=0&&bank<32&&brink>24){
+    const c=cabinSpec(R((x-48)/CABIN_STEP));
+    const cdx=abs(x-c.wx),cdd=d-c.wd;
+    if(cdx<11.5&&cdd>-7.0&&cdd<14.2){
+     const pad=1-sm(7.5,11.5,cdx)*sm(9.5,14.2,max(0,cdd));
+     h=h*(1-pad)+(PLATEAU_Y+1.35)*pad;
+     if(cdx<8.8&&cdd>-6.2&&cdd<12.6){
+      prop=cdd<-3.8&&grain>.92?4:0;
+      if(cdd<0&&bank<6.5)tone=patch>0?14:15;
+     }
+    }
    }
   }
   if(brink<7&&bank>0&&grain<.30&&d>0)prop=4;
@@ -455,6 +471,564 @@ const needle=[
  [[50,38,30],[18,41,32],[28,64,44],[46,92,54],[76,122,64],[144,158,80]],
  [[28,33,34],[15,41,45],[25,60,65],[44,84,84],[70,118,108],[124,156,128]]
 ];
+
+// True 3D Tokyo-style Pacific Northwest Lakeside Log Cabin + Red Cedar Canoe.
+// Built from genuine 3D world-space textured faces (panel3D, side3D, ground3D, roofSlope3D) with per-pixel
+// Z-buffer occlusion and Tokyo-style mip-map chains:
+// - Approaching from left (cabin on right): reveals front gable + LEFT log wall, LEFT shingle roof slope & LEFT porch railing
+// - Passing directly in front: side walls naturally collapse to 0 px — clean symmetric A-frame front gable only
+// - Flying past (cabin on left): RIGHT log wall, RIGHT shingle roof slope & RIGHT porch railing rotate smoothly into 3D view
+// - Climbing in altitude: pitched shingle roof slopes, wooden veranda deck, 3D steps, stone chimney & open red canoe tilt naturally into view
+const CABIN_PAL=[
+ null,
+ [166,178,182], //  1 sunlit silver-slate shingle highlight
+ [124,138,144], //  2 weathered cedar-slate shingle mid
+ [90,104,112],  //  3 cool blue-slate shingle shade
+ [58,70,78],    //  4 shingle course shadow groove
+ [34,42,48],    //  5 deep roof soffit / under-eave shadow
+ [72,96,70],    //  6 subtle weathered roof moss fleck
+ [194,122,72],  //  7 sunlit honey-cedar log highlight
+ [154,84,44],   //  8 warm redwood log body
+ [118,60,31],   //  9 rich chestnut timber mid
+ [84,41,22],    // 10 shaded cedar log / porch rail post
+ [52,25,14],    // 11 deep log chinking groove / dark gable fascia
+ [28,15,10],    // 12 deep under-porch shadow / stair riser
+ [114,92,74],   // 13 weathered timber stair / deck planks
+ [44,24,15],    // 14 dark timber window frame & mullions
+ [128,166,178], // 15 sky-tinted window pane (shifts warm amber at dusk/night)
+ [238,164,74],  // 16 warm cozy cabin interior hearth glow (emissive-aware)
+ [255,240,180], // 17 bright porch lantern / hearth core (emissive)
+ [58,34,24],    // 18 shadowed cabin interior
+ [220,54,44],   // 19 sunlit crimson red canoe sheer / porch cushion
+ [176,30,27],   // 20 rich red cedar canoe hull body
+ [116,18,20],   // 21 shaded red canoe keel underside
+ [206,164,108], // 22 tan wood canoe gunwale & cross-thwarts
+ [44,28,20],    // 23 dark canoe interior
+ [148,152,146], // 24 sunlit river-stone chimney / foundation
+ [100,106,108], // 25 mid river-stone masonry / shoreline rock
+ [58,64,68],    // 26 shaded stone crevice / contact shadow
+ [78,118,66],   // 27 sunlit shoreline fern / shrub
+ [46,78,44]     // 28 shaded shoreline fern / moss
+];
+const CABIN_MIP_PRI=new Uint8Array([
+ 0, 2,2,2,3,4,2, 3,3,2,3,5,4,3, 5,4,8,9,2, 7,7,5,4,3, 3,2,2, 2,2
+]);
+
+function buildMipChain(w,h,src){
+ const levels=[{w,h,src}];
+ let cur=levels[0];
+ while(cur.w>=24&&cur.h>=12){
+  const nw=max(4,F(cur.w/2)),nh=max(4,F(cur.h/2)),dst=new Uint8Array(nw*nh);
+  for(let y=0;y<nh;y++){
+   for(let x=0;x<nw;x++){
+    const s00=cur.src[(y*2)*cur.w+x*2],s10=cur.src[(y*2)*cur.w+min(cur.w-1,x*2+1)];
+    const s01=cur.src[min(cur.h-1,y*2+1)*cur.w+x*2],s11=cur.src[min(cur.h-1,y*2+1)*cur.w+min(cur.w-1,x*2+1)];
+    let solidCnt=0,best=0,bestScore=-1;
+    for(const c of [s00,s10,s01,s11]){
+     if(!c)continue;
+     solidCnt++;
+     const sc=CABIN_MIP_PRI[c];
+     if(sc>bestScore){bestScore=sc;best=c;}
+    }
+    if(solidCnt>=2||bestScore>=7)dst[y*nw+x]=best;
+   }
+  }
+  cur={w:nw,h:nh,src:dst};
+  levels.push(cur);
+ }
+ return levels;
+}
+
+const cabinTex=(()=>{
+ const mk=(w,h,draw)=>{
+  const src=new Uint8Array(w*h);
+  const put=(x,y,c)=>{x=R(x);y=R(y);if(x>=0&&x<w&&y>=0&&y<h)src[y*w+x]=c};
+  const box=(x0,y0,x1,y1,c)=>{for(let y=R(y0);y<=R(y1);y++)for(let x=R(x0);x<=R(x1);x++)put(x,y,c)};
+  const hline=(x0,x1,y,c)=>{for(let x=R(x0);x<=R(x1);x++)put(x,y,c)};
+  draw(put,box,hline,w,h);
+  return buildMipChain(w,h,src);
+ };
+
+ // 1) Front A-Frame Gable Facade (96x72): cedar logs, triangular loft window, panoramic 3-bay glowing windows, lantern & gable fascia
+ const front=mk(96,72,(put,box,hline,w,h)=>{
+  const midX=48,eaveY=36;
+  for(let y=0;y<h;y++){
+   let lx=4,rx=w-5;
+   if(y<eaveY){
+    const frac=y/eaveY;
+    lx=R(midX-(midX-4)*frac);
+    rx=R(midX+(midX-5)*frac);
+   }
+   const logPhase=y%4;
+   for(let x=lx;x<=rx;x++){
+    const edgeDist=min(x-lx,rx-x);
+    let c;
+    if(y<eaveY&&edgeDist<4)c=edgeDist<2?11:10; // thick dark gable trim under roof overhang
+    else if(y<eaveY&&edgeDist<6)c=12;          // crisp eave shadow
+    else if(logPhase===3)c=11;                 // horizontal log chinking groove
+    else if(logPhase===0)c=7;                  // sunlit upper log curve
+    else if(logPhase===1)c=8;                  // rich redwood mid
+    else c=9;                                  // lower log shade
+    put(x,y,c);
+   }
+   // Interlocking notched cedar log ends along left & right corners below the eave
+   if(y>=eaveY){
+    if(logPhase!==3){
+     put(1,y,9);put(2,y,8);put(3,y,7);
+     put(w-4,y,8);put(w-3,y,9);put(w-2,y,10);
+    }else{
+     put(2,y,11);put(3,y,11);put(w-4,y,11);put(w-3,y,11);
+    }
+   }
+  }
+  // Upper triangular loft glass window directly under the A-frame peak (y=11..28)
+  for(let y=11;y<=28;y++){
+   const span=max(1,R((y-10)*1.12));
+   for(let dx=-span;dx<=span;dx++){
+    const x=midX+dx;
+    if(y===11||y===28||abs(dx)>=span-1||abs(dx)<=0)put(x,y,14);
+    else put(x,y,(y<22&&(dx<0||((x+y)&3)===0))?15:16);
+   }
+  }
+  // Cedar header beam separating loft window from panoramic lower windows
+  box(14,29,w-15,32,10);hline(14,w-15,29,7);hline(14,w-15,32,11);
+
+  // Wide 3-bay panoramic cabin windows & central glass door (x=18..77, y=35..69)
+  box(18,35,77,69,14);
+  for(let y=37;y<=67;y++){
+   for(let x=20;x<=75;x++){
+    const isMullion=abs(x-38)<=1||abs(x-57)<=1||abs(y-47)<=0||(abs(y-57)<=0&&(x<38||x>57));
+    if(isMullion){put(x,y,14);continue;}
+    const diagGlint=((x+y)%11===0)&&y<47;
+    const isCenter=x>39&&x<56&&y>47;
+    if(isCenter)put(x,y,(y>=52&&y<=61&&x>=43&&x<=52)?17:16);
+    else if(y<47)put(x,y,diagGlint?15:(y>42?16:15));
+    else put(x,y,((x+y)&3)===0?17:16);
+   }
+  }
+  // Hanging warm porch lantern tucked under the header right above the door
+  box(46,32,49,33,11);box(46,34,49,36,16);box(47,34,48,35,17);
+  // Subtle porch chairs & red cabin armchair accent silhouetted at base of front porch
+  box(19,61,27,69,10);hline(19,27,61,7);
+  box(58,62,67,69,19);hline(58,67,68,20);hline(59,66,62,19);
+  box(69,62,76,69,10);hline(69,76,62,8);
+ });
+
+ // 2) Back Gable Wall (48x36): simpler cedar log gable without panoramic doors
+ const back=mk(48,36,(put,box,hline,w,h)=>{
+  const midX=24,eaveY=18;
+  for(let y=0;y<h;y++){
+   let lx=2,rx=w-3;
+   if(y<eaveY){
+    const frac=y/eaveY;
+    lx=R(midX-(midX-2)*frac);rx=R(midX+(midX-3)*frac);
+   }
+   const lp=y%3;
+   for(let x=lx;x<=rx;x++)put(x,y,lp===2?11:lp===0?9:10);
+  }
+  box(19,22,28,28,14);box(20,23,27,27,16);hline(20,27,25,14);
+ });
+
+ // 3) Side Cedar Log Wall (96x36): horizontal logs, deep eave shadow & glowing 4-pane side window
+ const side=mk(96,36,(put,box,hline,w,h)=>{
+  for(let y=0;y<h;y++){
+   const lp=y%4;
+   const underEave=y<6;
+   for(let x=0;x<w;x++){
+    const corner=x<3||x>=w-3;
+    let c;
+    if(underEave)c=lp===3?12:11;
+    else if(corner)c=lp===3?11:10;
+    else if(lp===3)c=11;
+    else if(lp===0)c=7;
+    else if(lp===1)c=8;
+    else c=9;
+    put(x,y,c);
+   }
+  }
+  // Cozy glowing 4-pane side cabin window (x=34..56, y=12..25)
+  box(34,12,56,25,14);
+  for(let y=14;y<=23;y++){
+   for(let x=36;x<=54;x++){
+    if(abs(x-45)<=0||y===18)put(x,y,14);
+    else put(x,y,(y<18&&x<45)?15:16);
+   }
+  }
+  hline(33,57,26,10);
+ });
+
+ // 4) Weathered Cedar-Slate Shingle Roof Slope (96x56: x=front->back depth, y=ridge->eave slope)
+ const roof=mk(96,56,(put,box,hline,w,h)=>{
+  for(let y=0;y<h;y++){
+   const course=y%4;
+   const rowIdx=F(y/4);
+   for(let x=0;x<w;x++){
+    const seam=((x+rowIdx*5)%8)===0;
+    const hsh=rand(x*37+y*91+13);
+    let c;
+    if(y<3)c=1;                        // sunlit ridge cap
+    else if(y>=h-3)c=5;                // dark overhanging eave fascia edge
+    else if(x<2||x>=w-2)c=4;           // crisp gable-end bargeboard edge
+    else if(course===3||seam)c=4;      // horizontal shingle course & vertical joint shadow
+    else if(y>=h-12&&hsh>.80)c=6;      // subtle weathered moss near lower eave
+    else if(course===0)c=hsh>.48?1:2;
+    else c=hsh>.58?2:3;
+    put(x,y,c);
+   }
+  }
+ });
+
+ // 5) Veranda Wooden Plank Deck (64x48)
+ const deck=mk(64,48,(put,box,hline,w,h)=>{
+  for(let y=0;y<h;y++){
+   const seam=y%4===3;
+   for(let x=0;x<w;x++){
+    const hsh=rand(x*19+y*53+7);
+    put(x,y,seam?12:(hsh>.55?13:10));
+   }
+  }
+ });
+
+ // 6) Crisp Open Wooden Balustrade Railing (64x16: transparent 0 between 1px spindles!)
+ const rail=mk(64,16,(put,box,hline,w,h)=>{
+  hline(0,w-1,1,7);hline(0,w-1,2,8);hline(0,w-1,3,10); // top cedar handrail
+  hline(0,w-1,13,10);hline(0,w-1,14,11);               // bottom rail
+  for(let x=0;x<w;x++){
+   const isPost=x<=2||x>=w-3||abs(x-32)<=1;
+   if(isPost){
+    for(let y=0;y<h;y++)put(x,y,x===0||x===31||x===w-3?7:10);
+   }else if((x%4)===0||(x%4)===1){
+    for(let y=4;y<=12;y++)put(x,y,(x%4)===0?8:10);
+   }
+  }
+ });
+
+ // 7) Timber Deck Foundation Skirt & River-Stone Piers (64x16)
+ const base=mk(64,16,(put,box,hline,w,h)=>{
+  hline(0,w-1,0,10);hline(0,w-1,1,11);
+  box(0,2,w-1,h-1,12);
+  for(const px of [3,20,38,54]){
+   box(px,4,px+6,h-1,25);
+   for(let y=4;y<h;y++){put(px,y,24);put(px+6,y,26);if(y%4===0)hline(px,px+6,y,26);}
+  }
+ });
+
+ // 8) River-Stone Chimney Masonry (24x36)
+ const chimney=mk(24,36,(put,box,hline,w,h)=>{
+  for(let y=0;y<h;y++){
+   const row=F(y/4);
+   for(let x=0;x<w;x++){
+    const mort=(y%4===0)||((x+row*4)%6===0);
+    const c=y<3?26:mort?26:(x<4?24:x>=w-4?26:((x+row)&1?24:25));
+    put(x,y,c);
+   }
+  }
+  hline(0,w-1,0,24);hline(0,w-1,1,25);
+ });
+
+ // 9) Iconic Red Cedar Canoe Front Hull (64x18) + Open Interior Top (64x16)
+ const canoeHull=mk(64,18,(put,box,hline,w,h)=>{
+  const mid=(w-1)*.5;
+  for(let x=0;x<w;x++){
+   const u=(x-mid)/mid,u2=u*u;
+   const rimY=R(5.5-4.5*u2*u2);
+   const keelY=R(16.2-5.5*Math.pow(abs(u),3.0));
+   put(x,rimY,22);put(x,rimY+1,22);
+   for(let y=rimY+2;y<=keelY;y++){
+    const v=(y-rimY-2)/max(1,keelY-rimY-2);
+    put(x,y,v<.34?19:v<.74?20:21);
+   }
+   if(abs(u)<.88&&keelY+1<h)put(x,keelY+1,26);
+  }
+ });
+ const canoeTop=mk(64,16,(put,box,hline,w,h)=>{
+  const midX=(w-1)*.5,midY=(h-1)*.5;
+  for(let x=0;x<w;x++){
+   const u=(x-midX)/midX;
+   const halfH=midY*sqrt(max(0,1-u*u));
+   if(halfH<.8)continue;
+   const y0=R(midY-halfH),y1=R(midY+halfH);
+   for(let y=y0;y<=y1;y++){
+    const edge=y<=y0+1||y>=y1-1;
+    const seat=abs(x-20)<=1||abs(x-43)<=1||abs(x-32)<=1;
+    put(x,y,edge?22:seat?22:23);
+   }
+  }
+ });
+
+ return {front,back,side,roof,deck,rail,base,chimney,canoeHull,canoeTop};
+})();
+
+const cabinLUTs=[new Uint32Array(CABIN_PAL.length),new Uint32Array(CABIN_PAL.length),new Uint32Array(CABIN_PAL.length),new Uint32Array(CABIN_PAL.length)];
+function fillCabinLUT(lut,lum,fm,fogR,fogG,fogB,snowAmt,lampAmt){
+ const invFm=1-fm;
+ for(let i=1;i<CABIN_PAL.length;i++){
+  let [r,gr,b]=CABIN_PAL[i];
+  if(i<=3&&snowAmt>.05){
+   const sn=snowAmt*(i===1?.88:i===2?.76:.52);
+   r=r*(1-sn)+232*sn;gr=gr*(1-sn)+240*sn;b=b*(1-sn)+246*sn;
+  }else if(i===15){
+   r=r*(1-lampAmt)+252*lampAmt;
+   gr=gr*(1-lampAmt)+186*lampAmt;
+   b=b*(1-lampAmt)+86*lampAmt;
+  }else if(i===16||i===17){
+   const boost=1+.18*lampAmt,hKeep=fm*.42;
+   lut[i]=packRGB(min(255,r*boost)*(1-hKeep)+fogR*hKeep,min(255,gr*boost)*(1-hKeep)+fogG*hKeep,min(255,b*boost)*(1-hKeep)+fogB*hKeep);
+   continue;
+  }
+  r=min(255,r*lum);gr=min(255,gr*lum);b=min(255,b*lum);
+  lut[i]=packRGB(r*invFm+fogR*fm,gr*invFm+fogG*fm,b*invFm+fogB*fm);
+ }
+}
+function pickMip(chain,pw,ph){
+ let tex=chain[0];
+ for(let i=0;i<chain.length-1;i++){
+  if(tex.w>pw*1.95||tex.h>ph*1.95)tex=chain[i+1];
+  else break;
+ }
+ return tex;
+}
+
+function drawCabins(cam,s,time,air,fogR,fogG,fogB,snowAmt){
+ const {focus,mid,eye,along,offset,baseCliffX:anchor}=cam;
+ const half=W*.5;
+ const night=sat(s.night||0),warm=max(s.dusk||0,s.dawn||0);
+ const lampAmt=sat(night*1.25+warm*.65);
+ const xSpan=(W*.5+96)*(offset+155)/focus;
+ const s0=F((along-xSpan-48)/CABIN_STEP)-1;
+ const s1=C((along+xSpan-48)/CABIN_STEP)+1;
+
+ // Exact Tokyo-style 3D planar face rasterizers using enf.js world projection & zbuf
+ const panel3D=(x,y,d,w,h,chain,lut,tol=1.8)=>{
+  const D=d+offset;
+  if(D<4)return;
+  const sc=focus/D;
+  const left=half+(x-along)*sc,right=left+w*sc;
+  const bot=mid+(eye-y)*sc+focus*D/R2,top=bot-h*sc;
+  const x0=max(0,R(left)),x1=min(W,R(right));
+  const y0=max(0,R(top)),y1=min(H,R(bot));
+  if(x0>=x1||y0>=y1)return;
+  const tex=pickMip(chain,w*sc,h*sc),src=tex.src,tw=tex.w,th=tex.h;
+  const du=tw/(w*sc),dv=th/(h*sc);
+  for(let py=y0;py<y1;py++){
+   const ty=min(th-1,max(0,((py+.5-top)*dv)|0)),rOff=ty*tw,oRow=py*W;
+   let u=(x0+.5-left)*du;
+   for(let px=x0;px<x1;px++,u+=du){
+    const ci=src[rOff+min(tw-1,max(0,u|0))];
+    if(!ci)continue;
+    const off=oRow+px;
+    if(zbuf[off]<d-tol)continue;
+    rgba[off]=lut[ci];zbuf[off]=d;
+    if(riverMask[off])riverMask[off]=0;
+    if(py<crowns[px])crowns[px]=py;
+   }
+  }
+ };
+
+ const side3D=(x,y,d0,len,h,chain,lut,tol=1.8)=>{
+  const front=d0+offset,back=front+len;
+  const a=(x-along)*focus;
+  if(front<4||abs(a)<1e-3)return;
+  const xA=half+a/front,xB=half+a/back;
+  const x0=max(0,R(min(xA,xB))),x1=min(W,R(max(xA,xB)));
+  if(x0>=x1)return;
+  const tex=pickMip(chain,max(4,abs(xA-xB)),h*focus/front),src=tex.src,tw=tex.w,th=tex.h;
+  for(let px=x0;px<x1;px++){
+   const denom=px+.5-half;
+   if(abs(denom)<1e-5)continue;
+   const Dcol=min(back,max(front,a/denom));
+   const dCol=Dcol-offset;
+   const sc=focus/Dcol;
+   const bot=mid+(eye-y)*sc+focus*Dcol/R2,top=bot-h*sc;
+   const y0=max(0,R(top)),y1=min(H,R(bot));
+   if(y0>=y1)continue;
+   const tx=min(tw-1,max(0,((Dcol-front)/len*tw)|0));
+   const dv=th/(h*sc);
+   let v=(y0+.5-top)*dv;
+   for(let py=y0;py<y1;py++,v+=dv){
+    const ci=src[min(th-1,max(0,v|0))*tw+tx];
+    if(!ci)continue;
+    const off=py*W+px;
+    if(zbuf[off]<dCol-tol)continue;
+    rgba[off]=lut[ci];zbuf[off]=dCol;
+    if(riverMask[off])riverMask[off]=0;
+    if(py<crowns[px])crowns[px]=py;
+   }
+  }
+ };
+
+ const ground3D=(x,y,d0,w,len,chain,lut,tol=1.8)=>{
+  const front=d0+offset,back=front+len,dyEye=eye-y;
+  if(front<4||dyEye<=.05)return;
+  const yTop=mid+dyEye*focus/back+focus*back/R2;
+  const yBot=mid+dyEye*focus/front+focus*front/R2;
+  const y0=max(0,R(yTop)),y1=min(H,R(yBot));
+  if(y0>=y1)return;
+  const tex=pickMip(chain,w*focus/front,max(4,yBot-yTop)),src=tex.src,tw=tex.w,th=tex.h;
+  const curvMid=focus*(front+len*.5)/R2;
+  for(let py=y0;py<y1;py++){
+   const denom=max(.05,py+.5-mid-curvMid);
+   const Drow=min(back,max(front,dyEye*focus/denom));
+   const dRow=Drow-offset,sc=focus/Drow;
+   const left=half+(x-along)*sc,right=left+w*sc;
+   const x0=max(0,R(left)),x1=min(W,R(right));
+   if(x0>=x1)continue;
+   const ty=min(th-1,max(0,((Drow-front)/len*th)|0)),rOff=ty*tw,oRow=py*W;
+   const du=tw/(w*sc);
+   let u=(x0+.5-left)*du;
+   for(let px=x0;px<x1;px++,u+=du){
+    const ci=src[rOff+min(tw-1,max(0,u|0))];
+    if(!ci)continue;
+    const off=oRow+px;
+    if(zbuf[off]<dRow-tol)continue;
+    rgba[off]=lut[ci];zbuf[off]=dRow;
+    if(riverMask[off])riverMask[off]=0;
+    if(py<crowns[px])crowns[px]=py;
+   }
+  }
+ };
+
+ // Exact perspective-inverse 3D pitched roof slope (ridge at (xR,yR) -> eave at (xE,yE), depth d0..d0+len)
+ const roofSlope3D=(xR,yR,xE,yE,d0,len,chain,lut,tol=1.8)=>{
+  const dx=xE-xR,dy=yE-yR;
+  // Back-face culling: outward normal points up (+Y) and outward (same X sign as dx)
+  const nx=dx<0?-abs(dy):abs(dy),ny=abs(dx);
+  const xMid=(xR+xE)*.5,yMid=(yR+yE)*.5;
+  if(nx*(along-xMid)+ny*(eye-yMid)<=0)return;
+  const front=d0+offset,back=front+len;
+  if(front<4)return;
+  const proj=(wx,wy,D)=>[half+(wx-along)*focus/D,mid+(eye-wy)*focus/D+focus*D/R2];
+  const p0=proj(xR,yR,front),p1=proj(xE,yE,front),p2=proj(xR,yR,back),p3=proj(xE,yE,back);
+  const x0=max(0,F(min(p0[0],p1[0],p2[0],p3[0]))-1);
+  const x1=min(W,C(max(p0[0],p1[0],p2[0],p3[0]))+1);
+  const y0=max(0,F(min(p0[1],p1[1],p2[1],p3[1]))-1);
+  const y1=min(H,C(max(p0[1],p1[1],p2[1],p3[1]))+1);
+  if(x0>=x1||y0>=y1)return;
+
+  const tex=pickMip(chain,max(4,x1-x0),max(4,y1-y0)),src=tex.src,tw=tex.w,th=tex.h;
+  const invF=1/focus,curvMid=focus*(front+len*.5)/R2;
+  const rxOff=xR-along,ryOff=eye-yR;
+  const num=dy*rxOff+dx*ryOff;
+
+  for(let py=y0;py<y1;py++){
+   const yRel=(py+.5-mid-curvMid)*invF,oRow=py*W;
+   for(let px=x0;px<x1;px++){
+    const xRel=(px+.5-half)*invF;
+    const den=dy*xRel+dx*yRel;
+    if(abs(den)<1e-6)continue;
+    const Dpx=num/den;
+    if(Dpx<front||Dpx>back)continue;
+    const u=(xRel*Dpx-rxOff)/dx;
+    if(u<0||u>1)continue;
+    const v=(Dpx-front)/len;
+    const dPx=Dpx-offset;
+    const off=oRow+px;
+    if(zbuf[off]<dPx-tol)continue;
+    const ci=src[min(th-1,max(0,(u*th)|0))*tw+min(tw-1,max(0,(v*tw)|0))];
+    if(!ci)continue;
+    rgba[off]=lut[ci];zbuf[off]=dPx;
+    if(riverMask[off])riverMask[off]=0;
+    if(py<crowns[px])crowns[px]=py;
+   }
+  }
+ };
+
+ for(let slot=s0;slot<=s1;slot++){
+  const c=cabinSpec(slot);
+  if(anchor!==null&&c.wx>anchor+lip(c.wd)-28)continue;
+  const D=c.wd+offset;
+  if(D<8||D>1550)continue;
+  const scCheck=focus/D;
+  if(scCheck<.45)continue;
+
+  // Build 4 Tokyo directional lighting LUTs (front=1.0, sunlit-left=1.06, shaded-right=0.68, top/deck=1.04)
+  const fm=air(D);
+  fillCabinLUT(cabinLUTs[0],1.00,fm,fogR,fogG,fogB,snowAmt,lampAmt);
+  fillCabinLUT(cabinLUTs[1],1.05,fm,fogR,fogG,fogB,snowAmt,lampAmt);
+  fillCabinLUT(cabinLUTs[2],.68,fm,fogR,fogG,fogB,snowAmt,lampAmt);
+  fillCabinLUT(cabinLUTs[3],.88,fm,fogR,fogG,fogB,snowAmt,lampAmt);
+  const lutFront=cabinLUTs[0],lutLit=cabinLUTs[1],lutShade=cabinLUTs[2],lutSideLit=cabinLUTs[3];
+
+  // Real-world 3D cabin geometry (metres)
+  const wx=c.wx,d0=c.wd,baseY=PLATEAU_Y+1.35;
+  const w=8.8,len=11.4,x0=wx-w*.5,x1=wx+w*.5;
+  const deckY=baseY+1.15,wallH=3.05,gableH=3.35,eaveY=deckY+wallH,ridgeY=eaveY+gableH;
+  const pX0=x0-1.45,pX1=x1+1.45,pD0=d0-2.35,pLen=len+2.55,pW=pX1-pX0;
+
+  // 1) Raised 3D Porch Foundation Skirt & River-Stone Piers (grounded firmly into rocky bank)
+  panel3D(pX0,baseY-.55,pD0,pW,1.70,cabinTex.base,lutFront,1.6);
+  if(pX0>along)side3D(pX0,baseY-.55,pD0,pLen,1.70,cabinTex.base,lutSideLit,1.6);
+  else if(pX1<along)side3D(pX1,baseY-.55,pD0,pLen,1.70,cabinTex.base,lutShade,1.6);
+
+  // 2) Horizontal 3D Wooden Veranda Deck
+  ground3D(pX0,deckY,pD0,pW,pLen,cabinTex.deck,lutLit,.05);
+
+  // 3) 3D Cabin Body: Front A-Frame Gable + Back Gable + Left/Right Receding Cedar Log Side Walls
+  panel3D(x0,deckY,d0,w,wallH+gableH,cabinTex.front,lutFront,.02);
+  if(x0>along)side3D(x0,deckY,d0,len,wallH,cabinTex.side,lutSideLit,.02);
+  else if(x1<along)side3D(x1,deckY,d0,len,wallH,cabinTex.side,lutShade,.02);
+  // Back gable only matters when seen at steep angles or high altitude
+  if(eye>eaveY+8)panel3D(x0,deckY,d0+len,w,wallH+gableH,cabinTex.back,lutShade,.02);
+
+  // 4) True 3D Pitched Cedar-Slate Shingle Roof Slopes (front/back & side overhang!)
+  const roofOverX=1.15,roofEaveY=eaveY-.52,roofD0=d0-1.35,roofLen=len+2.15;
+  roofSlope3D(wx,ridgeY,x0-roofOverX,roofEaveY,roofD0,roofLen,cabinTex.roof,lutLit,.02);
+  roofSlope3D(wx,ridgeY,x1+roofOverX,roofEaveY,roofD0,roofLen,cabinTex.roof,lutShade,.02);
+
+  // 5) 3D River-Stone Chimney Box rising cleanly above the roof slope + curling woodsmoke
+  const chW=1.35,chLen=1.35,chX0=wx-2.55,chX1=chX0+chW,chD0=d0+4.6;
+  const chBot=eaveY+1.4,chTop=ridgeY+1.25;
+  panel3D(chX0,chBot,chD0,chW,chTop-chBot,cabinTex.chimney,lutFront,.02);
+  if(chX0>along)side3D(chX0,chBot,chD0,chLen,chTop-chBot,cabinTex.chimney,lutLit,.02);
+  else if(chX1<along)side3D(chX1,chBot,chD0,chLen,chTop-chBot,cabinTex.chimney,lutShade,.02);
+  ground3D(chX0,chTop,chD0,chW,chLen,cabinTex.chimney,lutLit,.02);
+
+  // 6) 3D Wrap-Around Wooden Balustrade Railings (front-left, front-right opening for steps, left & right sides)
+  const railH=1.08,stepHalf=2.15;
+  panel3D(pX0,deckY,pD0,(wx-stepHalf)-pX0,railH,cabinTex.rail,lutFront,.02);
+  panel3D(wx+stepHalf,deckY,pD0,pX1-(wx+stepHalf),railH,cabinTex.rail,lutFront,.02);
+  if(pX0>along)side3D(pX0,deckY,pD0,pLen,railH,cabinTex.rail,lutSideLit,.02);
+  if(pX1<along)side3D(pX1,deckY,pD0,pLen,railH,cabinTex.rail,lutShade,.02);
+
+  // 7) True 3D Wide Descending Wooden Front Steps (4 stepped 3D treads + dark shadow risers)
+  for(let st=0;st<4;st++){
+   const stY=deckY-(st+1)*.30;
+   const stD=pD0-(st+1)*.46;
+   const stW=stepHalf*2+st*.26;
+   ground3D(wx-stW*.5,stY+.28,stD,stW,.48,cabinTex.deck,lutLit,1.6);
+   panel3D(wx-stW*.5,stY,stD,stW,.28,cabinTex.base,lutShade,1.6);
+  }
+
+  // 8) Iconic 3D Red Cedar Canoe pulled up on the rocky shoreline directly in front of the steps!
+  const canD=d0-5.4,canW=5.6,canH=1.05,canLen=1.35,canY=PLATEAU_Y+.10,canX=wx-2.8;
+  panel3D(canX,canY,canD,canW,canH,cabinTex.canoeHull,lutFront,2.2);
+  ground3D(canX,canY+canH*.74,canD,canW,canLen,cabinTex.canoeTop,lutLit,2.2);
+
+  // Warm porch lantern & glowing hearth bloom at dusk/night
+  if(lampAmt>.20&&D<620){
+   const dL=d0+offset,scL=focus/dL;
+   const gx=R(half+(wx-along)*scL);
+   const gy=R(mid+(eye-(deckY+wallH*.62))*scL+focus*dL/R2);
+   if(gx>=0&&gx<W&&gy>=0&&gy<H&&zbuf[gy*W+gx]>=d0-4){
+    glows.push({x:gx,y:gy,r:min(6,max(2,R(1.7*scL))),kind:'cabin'});
+   }
+  }
+  // Gentle curling pale woodsmoke rising from exact 3D stone chimney top
+  if(D<480&&scCheck>=1.0){
+   const dC=chD0+chLen*.5+offset,scC=focus/dC;
+   const cx=half+(chX0+chW*.5-along)*scC;
+   const cy=mid+(eye-chTop)*scC+focus*dC/R2;
+   for(let p=0;p<3;p++){
+    const age=mod(time*.28+p/3+rand(c.seed+p*17),1);
+    const smX=R(cx+age*10*scC*(.3+wind*.04)+sin(time*1.4+p*2.1+c.seed)*1.8);
+    const smY=R(cy-(1.2+age*10.5)*scC);
+    if(smX>=0&&smX<W&&smY>=0&&smY<H){
+     glows.push({x:smX,y:smY,r:min(3,max(1,R((.6+age*1.3)*scC*.45))),kind:'smoke'});
+    }
+   }
+  }
+ }
+}
 let zbuf,crowns;
 function stampProp(x,y,kind,k,seed,time,night,snowAmt,d){
  if(x<-22||x>=W+22||y<-6||y>=H+200)return;
@@ -503,38 +1077,7 @@ function stampProp(x,y,kind,k,seed,time,night,snowAmt,d){
   }
   return;
  }
- if(kind===5){
-  // Forest ranger cabin / lookout
-  const bw=min(16,max(5,R(8.2*k))),bh=min(9,max(3,R(4.2*k))),rh=min(7,max(2,R(3.2*k)));
-  const cWall=packRGB(114,78,52),cShade=packRGB(68,48,36),cRoof=packRGB(84,42,36),cRoofLit=packRGB(124,62,48);
-  for(let j=1;j<=bh;j++){
-   const yy=y-j;if(yy<0||yy>=H)continue;
-   for(let dx=-F(bw/2);dx<=F(bw/2);dx++){
-    const xx=x+dx;if(xx<0||xx>=W)continue;
-    const off=yy*W+xx;if(rgba[off])continue;
-    rgba[off]=dx>bw*.16?cShade:cWall;
-   }
-  }
-  for(let j=0;j<=rh;j++){
-   const yy=y-bh-j;if(yy<0||yy>=H)continue;
-   const tw=R((bw*.65)*(1-j/(rh+.6)));
-   for(let dx=-tw;dx<=tw;dx++){
-    const xx=x+dx;if(xx<0||xx>=W)continue;
-    const off=yy*W+xx;if(rgba[off])continue;
-    rgba[off]=dx<0?cRoofLit:cRoof;
-   }
-  }
-  const wx=x-F(bw*.16),wy=y-max(1,R(bh*.55));
-  if(wx>=0&&wx<W&&wy>=0&&wy<H&&zbuf[wy*W+wx]>=d){
-   rgba[wy*W+wx]=packRGB(255,212,116);
-   if(night>.25)glows.push({x:wx,y:wy,r:min(5,max(2,R(1.8*k))),kind:'cabin'});
-  }
-  if(bh>=3&&d<450){
-   const sx=x+F(bw*.28)+R(sin(time*1.3+seed)*2),sy=y-bh-rh-3-R(mod(time*5+seed,9));
-   if(sx>=0&&sx<W&&sy>=0&&sy<H)glows.push({x:sx,y:sy,r:2,kind:'smoke'});
-  }
-  return;
- }
+ if(kind===5)return; // Rendered at Tokyo-grade mip fidelity by drawCabins()
  if(kind===6){
   // Mountain fire lookout tower on tall timber pylons
   const th=min(24,max(5,R(13*k))),cabW=min(9,max(3,R(4.6*k))),cabH=min(7,max(2,R(3.5*k)));
@@ -1002,6 +1545,7 @@ function drawTerrain(cam,s,time,snowAmt,wetDark,alt){
   }
  }
  if(baseCliffX!==null&&eye<1900)railway(cam,time,s);
+ if(eye<1650)drawCabins(cam,s,time,air,fogR,fogG,fogB,snowAmt);
  drawRiver2D(cam,s,time,air,fogR,fogG,fogB);
  g.putImageData(frameImg,0,0);
 }
