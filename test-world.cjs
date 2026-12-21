@@ -69,7 +69,7 @@ console.log('OK · offline multiplayer host, cap and recalculation');
 assert(!/Map Tester/i.test(load('solo.html')));
 assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
- for(const name of ['enf','canyon','scenery','viewer03']){
+ for(const name of ['steppe-horses','steppe','scenery','viewer03']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
   assert(load(html).includes(name+'.js?v='+JSON.parse(load('package.json')).version));
  }
@@ -117,3 +117,42 @@ forest.seekAltitude(12000);
 assert(Math.abs(forest.cameraEye(12000,forest.time)-12000)<8);
 forest.seekAltitude(0);
 assert.equal(forest.cliffX,null);
+
+// Steppe software raster check. Revisit one fixed world position after
+// weather, altitude, time and aspect changes to catch stale cache entries.
+vm.runInNewContext(load('steppe-horses.js'),root);
+vm.runInNewContext(load('steppe.js'),root);
+const steppe=root.Steppe;
+assert.equal(steppe.revision,JSON.parse(load('package.json')).version);
+for(const page of ['index.html','solo.html']){
+ const source=load(page);
+ assert(source.includes("id:'grass',label:'Mongolische Steppe'"));
+ assert(source.indexOf('steppe-horses.js')<source.indexOf('steppe.js'));
+ assert(!source.includes('value="grass">Grasland'));
+}
+assert(load('viewer03.js').includes("selectObject('biome-grass')"));
+function steppeFrame(z,t,kind='clear',wind=11,width=384){
+ steppe.scene(forestContext,width,216,z,t,{kind},{wind});
+ return forestContext.last;
+}
+steppe.update(true,true,0,false);
+for(let i=0;i<3;i++)steppe.update(true,true,.18,false);
+const position=steppe.time;
+const bank=steppeFrame(0,position);
+steppe.update(true,true,.25,true);
+assert.equal(steppe.time,position);
+assert(bank.equals(steppeFrame(0,steppe.time)),'paused meadow changed');
+assert(!bank.equals(steppeFrame(0,position,'rain')),'wet hollows did not expand');
+assert(!bank.equals(steppeFrame(0,position,'clear',45)),'wind had no effect');
+assert(!bank.equals(steppeFrame(0,position+1/30)),'flight is stationary');
+for(const altitude of [15,110,800,3600,12000,32000]){
+ const shot=steppeFrame(altitude,228,'clear',0,440);
+ assert(shot.some((c,i)=>c!==0&&i%4===3),'no terrain at '+altitude);
+}
+assert(bank.equals(steppeFrame(0,position)),'revisited meadow changed');
+const poses=new Set();
+for(let n=0;n<32;n++)poses.add(root.SteppeHorses.frame(n/32,0).data);
+assert.equal(poses.size,32);
+assert.equal(steppe.cameraEye(0),2.94);
+steppe.reset();assert.equal(steppe.time,0);
+console.log('OK · steppe, wind, rain, gallop, pause, altitude and deterministic revisit');

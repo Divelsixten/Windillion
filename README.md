@@ -6,7 +6,7 @@
 
 **Think beyond the obvious. Fly beyond the ordinary.**
 
-![Version](https://img.shields.io/badge/version-0.4.37-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.4.38-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
 
 [**START FLYING**](https://divelsixten.github.io/Windillion/) · [Solo](https://divelsixten.github.io/Windillion/solo.html?mode=solo) · [Local multiplayer](https://divelsixten.github.io/Windillion/solo.html?mode=local)
 
@@ -33,6 +33,12 @@ A door is a natural first thought. But a piano lid, a folding spectacle arm or a
 | 01 · Think | 02 · Answer | 03 · Climb |
 | :--- | :--- | :--- |
 | Read a question with many possible answers. | Submit one answer before the timer expires. | Correct answers gain altitude according to their rarity. |
+
+## Mongolian steppe 0.4.38
+
+Fly beside a herd of horses over tall grass and shallow pools. The grass bends behind the glider and the horses. Only open water reflects the aircraft. Climb over the camps, river and mountain passes to see the lakes beyond.
+
+Open [the live terrain viewer](solo.html?viewer=1&object=biome-grass) to choose an altitude or [watch the climb](solo.html?viewer=1&object=steppe-flight). The existing `grass` selection now loads `steppe-horses.js` and `steppe.js` through both game entry points. Run `npm test` to check the software renderer and game logic offline.
 
 ## Evergreen valley 0.4.37
 
@@ -111,6 +117,7 @@ The deployed backend configuration can differ from the worker source included in
 
 | Build | Changes |
 | :--- | :--- |
+| 0.4.38 | Mongolian steppe, galloping herds, grass wakes and water reflections. |
 | 0.4.37 | Evergreen valley, freight railway and canyon colours. |
 | 0.4.36 | Shared climb curve, 32,000 m ceiling, distance haze, atolls, Tokyo Bay, canyon relief and Kilimanjaro terrain. |
 | 0.4.8 | Tokyo – Sumida scenery and flight sequence. |
