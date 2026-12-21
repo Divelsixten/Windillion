@@ -1,4 +1,4 @@
-/* Windillion 0.4.34 – Tokyo (Sumida to Greater Tokyo, Tokyo Bay & Mount Fuji).
+/* Windillion 0.4.35 – Tokyo (Sumida to Greater Tokyo, Tokyo Bay & Mount Fuji).
  * Same camera, pixel art and scene in game and viewer.
  * X follows the Sumida river, y is altitude above water, z measures distance across.
  * Close-up Sumida Z-buffer transitions continuously into curved earth Greater Tokyo,
@@ -6,7 +6,7 @@
  */
 window.Tokio048 = (() => {
   'use strict';
-  const version = '0.4.8', revision = '0.4.34', base = 2.4, R2 = 12742000;
+  const version = '0.4.8', revision = '0.4.35', base = 2.4, R2 = 12742000;
   const {min,max,sin,cos,abs,round,floor,ceil,exp,sqrt,PI} = Math;
   const mod = (x,n) => ((x%n)+n)%n;
   const sat = x => min(1,max(0,x));
@@ -141,6 +141,11 @@ window.Tokio048 = (() => {
       if(abs(a)<1840&&abs(b)<1230){
         return abs(abs(b)-856)<77||abs(a+800)<75&&abs(b)<866?RUNWAY:AIR;
       }
+      // Reclaimed shoreline and logistics district west of the terminals.
+      if(x<=airX&&x>bayLeft(z)-350&&abs(dz-.14*dx)<1010+max(0,-dx-1100)*.32+135*sin(x*.004)){
+        if(abs(dz-.14*dx)<75)return ROAD;
+        return PORT;
+      }
       const west=bayLeft(z),east=bayRight(z);
       const edge=min(x-west,east-x,(z-4270)*2+90*sin(x*.004),(30900-z)*1.3+510*sin(x*.001));
       if(edge>-margin){
@@ -190,7 +195,7 @@ window.Tokio048 = (() => {
     0xc6b8ab,0x9e7474,0x526787,0xfbf0d2,0x63718a,0x465773,0xadb7c2,0xf1d9ac,
     0x226790,0x288caf,0x61c6cb,0xb0e8e0,0x315f59,0x487955,0x659550,0x8bb657,
     0xe9a3ab,0xffc9bd,0xdee4da,0xdb6154,0x5b8983,0xbda86b,0x9cb073,0xccbf8c,
-    0x264f61,0x426f6c,0x639170,0x8da868,0x365479,0x45678c,0x6a89a2,0x82a4b5,
+    0x264f61,0x426f6c,0x639170,0x8da868,0x204e49,0x306b56,0x51855f,0x85a569,
     0x576e99,0x8295b9,0x9fb1cc,0xe2e8ee,0xfff6de,0xa7c2da,0x277999,0x449aa9
   ];
   let table,tableLight;
@@ -248,12 +253,22 @@ window.Tokio048 = (() => {
       h=mass*hills*skirts;
       const dx=(x-18200)/15500,dz=(z-85100)/16800;
       const radius=sqrt(dx*dx+dz*dz);
-      const cone=3776*pow(sat((1-radius)/.92),1.64);
+      // Distorted radial ridges. Snow follows gullies and altitude.
+      const angle=Math.atan2(dx,dz);
+      const fold=noise(angle*4+radius*1.7,11+radius*3);
+      const gully=noise(angle*12+fold*2,30+radius*4);
+      const ridgeR=radius*(1+.14*(fold-.5)+.06*(gully-.5));
+      const cone=3750*pow(sat((1.08-ridgeR)/1.035),1.75);
+      const blend=smooth(.14,.57,1-radius);
+      h=h*(1-.65*blend)+max(0,cone-h*(1-.65*blend))*.45*blend;
       if(cone>h){
-        const groove=sin(Math.atan2(dx,dz)*39+q*.5)*.5+.5;
-        h=cone+groove*60+d*36-58;
-        c=h>2580-510*groove+210*d?dx+groove*.28<.22?44:45:40+(dx<-.15?2:dx>.18?0:1);
-        t=7+round(2*groove+v);
+        h+=smooth(0,370,cone-h)*(cone-h);
+        h+=blend*(102*(d-.5)+74*(n-.5)+90*(gully-.5));
+      }
+      if(h>1680&&radius<.6){
+        const snow=smooth(2100,3000,h+(fold-.5)*620+(gully-.5)*860+180*(n-.5));
+        c=snow>.64?dx+gully*.1<.03?44:45:snow>.34?42:h>2060?41:36+floor(d*2);
+        t=6+round(4*d+gully*2);
       }else if(h>80||mass>.3){
         c=(h>820||z>51000?36:32)+floor(min(3,d*2+n+v*.85));
         t=5+round(4*q+3*v);
@@ -393,7 +408,7 @@ window.Tokio048 = (() => {
       else if(!r.h)cache(r,left,left+mask);
       if(base-k*max(r.high,z>14400?4100:54)>low+.5)continue;
       const lat=d/(F*R2),inv=1/d;
-      const air=.11*smooth(100,4200,d)+.18*smooth(2400,15500,d)+.09*smooth(15500,55000,d)+.54*smooth(51000,138000+Y*6,d);
+      const air=.11*smooth(100,4200,d)+.18*smooth(2400,15500,d)+.035*smooth(15500,55000,d)+.54*smooth(76000,175000+Y*6,d);
       const fog=round(31*min(.98,air*(1+.29*cloud)));
       const tone=fog<<11;
       const h=r.h,colors=r.tint,wall=r.wall;
@@ -413,7 +428,7 @@ window.Tokio048 = (() => {
         if(mountain&&lift>60){
           const slope=(h[(idx+1)&mask]-h[(idx-1)&mask])/(2*r.pitch);
           const level=min(15,max(0,(tint&15)+round(8*slope/(.155+abs(slope)))));
-          const f=tint>=40*32?max(0,fog-10):fog;
+          const f=tint>=40*32?max(0,fog-3):fog;
           col=pt[(f<<11)+(tint&~15)+level];
         }
         let front=col;
@@ -1799,16 +1814,48 @@ window.Tokio048 = (() => {
         farBox(x-103,0,airZ+i*94,206,48,112,i+151,0,1);
         stroke(airport(i*288,0,26),airport(i*288,-460,22),rail,3);
       }
-      // A small jet on final approach. Heading and bank are independent of
-      // the player's glider, and the plane leaves the scene after touchdown.
-      const a=mod(clock*81+4020,17100)-9840;
-      if(a<1640){
-        const h=12+max(0,-a-1070)*.067;
-        const nose=airport(a+63,-856,h+10),rear=airport(a-61,-856,h+10);
-        stroke(airport(a-27,-945,h+8),airport(a+8,-856,h+8),carriage,2);
-        stroke(airport(a-27,-767,h+8),airport(a+8,-856,h+8),carriage,2);
-        stroke(rear,nose,head,2);
-        stroke(rear,airport(a-68,-856,h+57),tail,2);
+      const access=x=>point(x,airZ+.14*(x-airX),29);
+      stroke(access(-2350),access(930),roadDark,3);
+      stroke(access(-2350),access(930),nightGlow>.25?yellow:rail);
+      farBox(690,0,11610,72,105,68,32,0,2);
+      farBox(667,105,11590,115,36,105,21,0,1);
+      // Low-poly jets in runway coordinates, with inverse depth per pixel.
+      function triangle(a,b,c,col){
+        const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1],det=ux*vy-uy*vx;
+        if(!det)return;
+        for(let y=max(0,min(a[1],b[1],c[1]));y<=min(height-1,max(a[1],b[1],c[1]));y++)
+          for(let x=max(0,min(a[0],b[0],c[0]));x<=min(width-1,max(a[0],b[0],c[0]));x++){
+            const u=((x-a[0])*vy-(y-a[1])*vx)/det,v=((y-a[1])*ux-(x-a[0])*uy)/det;
+            if(u>=0&&v>=0&&u+v<=1.0001)putPx(x,y,a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]),col);
+          }
+      }
+      function jet(a,b,h,pitch,livery,scale){
+        const P=(u,v,w)=>airport(a-u*scale,b+v*scale,h+(w+pitch*u)*scale);
+        const nose=P(89,0,1),tailEnd=P(-84,0,6),top=P(8,0,12);
+        for(const sign of [1,-1]){
+          triangle(P(29,0,0),P(-31,0,1),P(-45,sign*87,10),sign>0?rail:carriage);
+          triangle(P(-58,0,6),tailEnd,P(-88,sign*34,11),carriage);
+          const edge=P(-16,sign*11,0);
+          triangle(edge,nose,top,head);
+          triangle(edge,tailEnd,top,carriage);
+          triangle(edge,nose,P(-16,0,-8),teal);
+        }
+        triangle(tailEnd,P(-50,0,6),P(-92,0,56),livery);
+        stroke(top,nose,head);
+        stroke(P(-82,0,9),P(-92,0,56),livery);
+      }
+      for(let i=0;i<4;i++)jet(-540+i*342,-504,28,0,i%2?teal:portRed,.72);
+      for(let i=0;i<2;i++){
+        const t=mod(clock+32+i*49,98),lane=i?856:-856;
+        // Approach from the bay, flare, decelerate, then leave the runway.
+        const roll=max(0,t-46),remaining=max(0,46-t);
+        const a=1120+remaining*85-85*roll+.86*roll*roll;
+        const b=lane-(i?1:-1)*smooth(34,52,roll)*600;
+        const h=14+4.6*remaining*smooth(-3,4,remaining);
+        if(t>=88||t<=0)continue;
+        const k=smooth(0,5,t)*(1-smooth(81,88,t));
+        stroke(airport(a-70*k,b,3),airport(a+70*k,b,3),navy);
+        jet(a,b,h,.08*(1-smooth(0,3,roll)),i?portRed:teal,1.3*k);
       }
     }
     silhouettes();
