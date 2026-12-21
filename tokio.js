@@ -1,4 +1,4 @@
-/* Windillion 0.4.32 – Tokyo (Sumida to Greater Tokyo, Tokyo Bay & Mount Fuji).
+/* Windillion 0.4.34 – Tokyo (Sumida to Greater Tokyo, Tokyo Bay & Mount Fuji).
  * Same camera, pixel art and scene in game and viewer.
  * X follows the Sumida river, y is altitude above water, z measures distance across.
  * Close-up Sumida Z-buffer transitions continuously into curved earth Greater Tokyo,
@@ -6,7 +6,7 @@
  */
 window.Tokio048 = (() => {
   'use strict';
-  const version = '0.4.8', revision = '0.4.32', base = 2.4, R2 = 12742000;
+  const version = '0.4.8', revision = '0.4.34', base = 2.4, R2 = 12742000;
   const {min,max,sin,cos,abs,round,floor,ceil,exp,sqrt,PI} = Math;
   const mod = (x,n) => ((x%n)+n)%n;
   const sat = x => min(1,max(0,x));
@@ -85,7 +85,7 @@ window.Tokio048 = (() => {
     return rgba(rr+(25+125*sun+64*warm-rr)*fog,gg+(47+147*sun+9*warm-gg)*fog,bb+(77+144*sun-34*warm-bb)*fog);
   }
   function shades(z,lum=1){
-    const f=round((1-exp(-.00124*max(0,z-40)))*20),l=round(lum*14),key=f*32+l;
+    const f=round((1-exp(-.00067*max(0,z-40)))*20),l=round(lum*14),key=f*32+l;
     let t=shadeTables.get(key);
     if(!t){
       t=new Uint32Array(256);
@@ -100,286 +100,380 @@ window.Tokio048 = (() => {
     return c;
   }
 
-  // --- Stationary Far World Data (Organic Greater Tokyo Wards, Tokyo Bay, Haneda, Iconic Districts, Kanto & Mt. Fuji) ---
-  let farWorld=null;
-  function buildMips(base,size){
-    const mips=[base];
-    let cur=base,s=size;
-    while(s>64){
-      const ns=s>>1,next=new Uint32Array(ns*ns);
-      for(let y=0;y<ns;y++)for(let x=0;x<ns;x++){
-        const i=(y*2)*s+x*2;
-        const c0=cur[i],c1=cur[i+1],c2=cur[i+s],c3=cur[i+s+1];
-        const r=((c0&255)+(c1&255)+(c2&255)+(c3&255))>>2;
-        const g=(((c0>>8)&255)+((c1>>8)&255)+((c2>>8)&255)+((c3>>8)&255))>>2;
-        const b=(((c0>>16)&255)+((c1>>16)&255)+((c2>>16)&255)+((c3>>16)&255))>>2;
-        // True averaged night emission density in alpha byte (0..255) — NEVER max(), preventing night-light blob smearing!
-        const a=((c0>>>24)+(c1>>>24)+(c2>>>24)+(c3>>>24))>>2;
-        next[y*ns+x]=((a<<24)|(b<<16)|(g<<8)|r)>>>0;
+  // Sumida corridor. Coordinates are metres in the same frame as the camera.
+  // A single parcel query supplies both the relief and the footprints.
+  const pow=Math.pow;
+  const clusters=[
+    {name:'shibuya',wx:-830,d:1440,w:780,depth:470,count:22,maxH:175,neon:.94,landmark:'shibuya'},
+    {name:'shinjuku',wx:1120,d:2480,w:890,depth:690,count:34,maxH:245,neon:.32,landmark:'tocho'},
+    {name:'minato',wx:-680,d:3340,w:1160,depth:720,count:25,maxH:204,neon:.29,landmark:'tokyotower'},
+    {name:'marunouchi',wx:3280,d:2860,w:940,depth:450,count:24,maxH:170,neon:.12,landmark:'station'},
+    {name:'odaiba',wx:2250,d:4850,w:1110,depth:280,count:11,maxH:125,neon:.52,landmark:'odaiba'},
+    {name:'ikebukuro',wx:-2430,d:5820,w:1320,depth:820,count:34,maxH:215,neon:.43,landmark:'sunshine'},
+    {name:'yokohama',wx:-3890,d:11300,w:2300,depth:1050,count:37,maxH:245,neon:.28,landmark:'landmark'}
+  ];
+  const clusterPeriod=32000;
+  const districtX=x=>x-clusterPeriod*round(x/clusterPeriod);
+  function noise(x,y){
+    const i=floor(x),j=floor(y),u=x-i,v=y-j,a=u*u*(3-2*u),b=v*v*(3-2*v);
+    return ((1-a)*random(i,j)+a*random(i+1,j))*(1-b)+((1-a)*random(i,j+1)+a*random(i+1,j+1))*b;
+  }
+  function riverAxis(z){
+    return -370+240*sin(z*.0026-.6)+z*.17+max(0,z-2240)*.39;
+  }
+  function bayLeft(z){
+    return 1180-2650*smooth(4600,10300,z)+620*sin(z*.00067)+260*sin(z*.00146);
+  }
+  function bayRight(z){
+    return 3250+12000*smooth(4350,20300,z)-7250*smooth(20500,32000,z)+670*sin(z*.0013);
+  }
+  const EAST=1, GREEN=2, WATER=3, BANK=4, BRIDGE=5, PORT=6, AIR=7, RUNWAY=8, ROAD=9, RAIL=10, TEMPLE=11;
+  const westRoad=z=>-560-277*sin(z*.0017+.35)-z*.135;
+  const lineZ=x=>2250+470*sin(x*.0012-.21)+x*.18;
+  const airX=1610,airZ=11800;
+  // The waterway, its banks, traffic corridors and parks reserve ground before
+  // buildings are placed. The bay itself is unique, even on long flights.
+  function parcel(x,z,n,margin=0){
+    const u=districtX(x);
+    if(z>4050&&z<31000){
+      const dx=x-airX,dz=z-airZ;
+      const a=dx+.36*dz,b=dz-.36*dx;
+      if(abs(a)<1840&&abs(b)<1230){
+        return abs(abs(b)-856)<77||abs(a+800)<75&&abs(b)<866?RUNWAY:AIR;
       }
-      mips.push(next);cur=next;s=ns;
+      const west=bayLeft(z),east=bayRight(z);
+      const edge=min(x-west,east-x,(z-4270)*2+90*sin(x*.004),(30900-z)*1.3+510*sin(x*.001));
+      if(edge>-margin){
+        if(abs(x-2250)<640&&z>4620&&z<5190)return EAST;
+        if(z>4960&&z<10300&&edge<1400){
+          const jetty=floor((z+x*.08)/820);
+          if(mod(x+.22*z,845)>162&&mod(z+x*.08,820)>110+275*random(jetty,11)
+             &&edge<540+820*random(jetty,12))return PORT;
+        }
+        // The cross-bay viaduct meets a man-made service island.
+        if(abs(x-6200)<260&&abs(z-14446)<215)return AIR;
+        if(z>13700&&abs(z-16430+x*.32)<max(74,margin)&&x<6200)return BRIDGE;
+        return WATER;
+      }
+      if(edge>-260&&z<10200&&z>4800)return PORT;
     }
-    return mips;
+    const arterial=abs(u-westRoad(z)),express=abs(z-lineZ(u));
+    const road=min(arterial,express),rail=abs(z-580);
+    if(z<5050){
+      const width=42+z*.026;
+      const r=abs(u-riverAxis(z))-width;
+      const inlet=abs(z-3670-180*sin(u*.002)-u*.18)-61;
+      const delta=u<riverAxis(z)?min(r,inlet):r;
+      if(delta<margin+21){
+        if(road<16||rail<9||abs(mod(z-.13*u,786)-393)<12)return BRIDGE;
+        return delta<0?WATER:BANK;
+      }
+    }
+    if(z>6200&&z<37000){
+      const tr=abs(x+2550+z*.22-750*sin(z*.00061)-270*cos(z*.0012))-(95+.008*z);
+      if(tr<40+margin)return abs(mod(z+.23*x,2000)-1000)<40?BRIDGE:tr<0?WATER:BANK;
+    }
+    if(rail<11+margin)return RAIL;
+    if(road<20+margin&&z<24500)return ROAD;
+    if(abs(u+392)<168&&abs(z-1140)<151)return TEMPLE;
+    const garden=((u-80)/553)**2+((z-2910)/377)**2+.17*(n-.5);
+    if(garden<1.14)return garden>.89?WATER:GREEN;
+    const park=((u+740)/297)**2+((z-1770)/249)**2;
+    if(park<1+.33*(n-.5)||((u-460)/161)**2+((z-965)/217)**2<1)return GREEN;
+    if(n>.712&&z>460)return GREEN;
+    return EAST;
   }
 
-  function makeFarWorld(){
-    const mNoise=new Float32Array(65536);
-    for(let i=0;i<65536;i++)mNoise[i]=random(i,719)*2-1;
-    function f2(x,y,size){
-      const a=x/size,b=y/size,ix=floor(a),iy=floor(b),fx=a-ix,fy=b-iy;
-      const ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
-      const k00=(ix&255)+((iy&255)<<8),k10=((ix+1)&255)+((iy&255)<<8);
-      const k01=(ix&255)+(((iy+1)&255)<<8),k11=((ix+1)&255)+(((iy+1)&255)<<8);
-      return (mNoise[k00]*(1-ux)+mNoise[k10]*ux)*(1-uy)+(mNoise[k01]*(1-ux)+mNoise[k11]*ux)*uy;
-    }
-
-    // 1. Organic Stationary Tokyo Urban Fabric (1024x1024, 1 texel = 10 m => 10.24 km tile)
-    // Alpha byte (0..255) stores true night light intensity:
-    //   0 = dark water/park, 40..105 = residential glow, 145..195 = expressway/avenue amber, 210..255 = neon commercial hub
-    const S=1024,urban=new Uint32Array(S*S);
-    const roofPal=[
-      [146,154,166],[122,130,144],[164,162,154],[138,128,126],
-      [108,120,138],[172,170,162],[116,124,134],[152,140,130],
-      [130,142,158],[158,144,132],[100,112,126],[142,146,152]
-    ];
-    const wardAngles=[0,0.30,-0.25,0.52];
-    const wardCells=[15,19,23];
-    for(let j=0;j<S;j++)for(let i=0;i<S;i++){
-      const w0=f2(i,j,96),w1=f2(i+37,j+71,36),w2=f2(i+11,j+23,14);
-      // Discrete per-ward Japanese street orientation (straight blocks per ward, varied oblique angles across Tokyo — ZERO swirls, ZERO tile grid!)
-      const wardX=floor((i+28*w0)/160),wardY=floor((j+28*w1)/160);
-      const wardId=wardX*53+wardY*97;
-      const wardTilt=wardAngles[mod(wardId,4)];
-      const cosT=cos(wardTilt),sinT=sin(wardTilt);
-      const uRot=i*cosT-j*sinT;
-      const vRot=i*sinT+j*cosT;
-      const cellW=wardCells[mod(wardId+1,3)]; // straight 150m..230m Japanese ward blocks
-      const inBlockU=mod(uRot,cellW),inBlockV=mod(vRot,cellW);
-      const laneU=inBlockU<1.35,laneV=inBlockV<1.35;
-      // Sweeping curved Shuto Expressway / Yamanote rail corridors
-      const exp1=abs((j-(240+58*sin(i*PI/256+.4)+18*w0)));
-      const exp2=abs((i-(420+66*sin(j*PI/256+1.3)+22*w0)));
-      const ringDist=sqrt((i-512)**2+(j-512)**2);
-      const isYamanote=abs(ringDist-(290+24*w0))<4.2;
-      const isExpress=exp1<4.5||exp2<4.5||isYamanote;
-
-      // Imperial Palace East Gardens + dark moat ring at (512, 512)
-      const moatR=sqrt(((i-512)*1.08)**2+((j-512)*1.24)**2)+14*w1;
-      const isMoat=moatR>=64&&moatR<75;
-      const isPalace=moatR<64;
-      // Tokyo Dome distinctive bright white oval roof near (612, 390)
-      const domeR=sqrt(((i-612)*.9)**2+((j-390)*1.15)**2);
-      const isDome=domeR<14;
-      // Additional organic parks (Ueno, Yoyogi, Shinjuku Gyoen)
-      const parkNoise=f2(i+91,j+13,68)+.42*w1+.20*w2;
-      const isPark=isPalace||(parkNoise>.74&&!isExpress);
-      // Meandering Sumida & Arakawa rivers with concrete embankments & crossing bridges
-      const rivX1=740+62*sin(j*PI/256+.5)+20*cos(j*PI/128)+12*w1;
-      const rivX2=168+42*sin(j*PI/256+2.1)+14*w1;
-      const dRiv1=abs(i-rivX1),dRiv2=abs(i-rivX2);
-      const isRiver=(dRiv1<13||dRiv2<9)&&!isExpress;
-      const isRivBridge=(dRiv1<14||dRiv2<10)&&(mod(j+22,96)<3.5||isExpress);
-
-      const bx=floor(uRot/cellW),by=floor(vRot/cellW);
-      const bid=bx*137+by*409+19;
-      const hub=(w0+.45*w1)>.26;
-      const denseHub=(w0+.45*w1)>.48;
-      let r,g,b,emit=0;
-
-      if(isRivBridge){
-        r=148;g=152;b=162;
-        emit=((i+j)&3)===0?190:70;
-      }else if(isMoat||isRiver){
-        const edge=isRiver&&(dRiv1>10.5||(dRiv2>7&&dRiv2<9));
-        const n=(random(i,j)-.5)*10;
-        r=(edge?134:34)+n;g=(edge?140:88)+n;b=(edge?148:124)+n;
-        emit=0;
-      }else if(isDome){
-        const shade=1-domeR/18;
-        r=214+shade*28;g=218+shade*26;b=226+shade*22;
-        emit=domeR>11?210:120;
-      }else if(isPark){
-        const canopy=random(i,j)*24+w2*16;
-        const sakura=random(i*3,j*7)>.94;
-        r=(sakura?164:44)+canopy*.9;
-        g=(sakura?128:88)+canopy*1.1;
-        b=(sakura?138:52)+canopy*.7;
-        emit=0;
-      }else if(isExpress){
-        // Dark elevated asphalt with crisp sodium-amber highway lamps & moving traffic feel
-        const n=(random(i,j)-.5)*10;
-        r=66+n;g=72+n;b=84+n;
-        emit=((i+j)&3)===0?205:((i+j)&1)?110:40;
-      }else if(laneU||laneV){
-        // Deep shadowed urban canyons between building blocks (adds crisp 3D depth to the city carpet!)
-        r=56;g=62;b=74;
-        emit=hub?(random(i,j)>.45?175:55):(random(i,j)>.78?95:0);
-      }else{
-        // Micro-varied Japanese building roofs + cast shadow edge along block SE border for faux-3D height!
-        const subX=floor(inBlockU/3.5),subY=floor(inBlockV/3.5);
-        const roofId=bid*17+subX*31+subY*53;
-        const rc=roofPal[floor(random(roofId,5)*roofPal.length)];
-        const castShadow=(inBlockU>cellW-3.0)||(inBlockV>cellW-2.6);
-        const hiRim=(inBlockU<2.8&&inBlockV<2.8);
-        const sMul=castShadow?.64:hiRim?1.12:1.0;
-        const n=(random(i,j)-.5)*14;
-        // Occasional traditional blue/terracotta kawara tile roof in older wards
-        const oldWard=!hub&&random(roofId,9)>.84;
-        const baseR=oldWard?98:rc[0],baseG=oldWard?112:rc[1],baseB=oldWard?132:rc[2];
-        r=(baseR+(hub?10:0))*sMul+n;
-        g=(baseG+(hub?12:0))*sMul+n;
-        b=(baseB+(hub?16:0))*sMul+n;
-        const lr=random(i*5+7,j*7+13);
-        if(denseHub)emit=lr>.62?245:lr>.34?165:lr>.18?85:0;
-        else if(hub)emit=lr>.72?235:lr>.46?145:lr>.24?65:0;
-        else emit=lr>.84?160:lr>.58?75:0;
-      }
-      urban[j*S+i]=((emit<<24)|(channel(b)<<16)|(channel(g)<<8)|channel(r))>>>0;
-    }
-    const urbanMips=buildMips(urban,S);
-
-    // 2. Stationary Macro Kanto Plain + Tokyo Bay + Haneda Airport + Odaiba (1024x1024, 1 texel = 125 m => 128 km basin, 2x sharper rivers & coasts!)
-    const M=1024,macro=new Uint32Array(M*M);
-    for(let j=0;j<M;j++)for(let i=0;i<M;i++){
-      const n0=f2(i,j,80),n1=f2(i+34,j+58,28),n2=f2(i+10,j+106,10);
-      // Tokyo Bay sweeping dramatically right-of-center from 5.5 km to 38 km
-      const bayCenterX=356+56*sin(j*PI/232+.32);
-      const bayWidth=72+80*smooth(36,176,j)*(1-smooth(236,328,j));
-      const bayMask=smooth(32,56,j)*(1-smooth(272,328,j))*(1-smooth(bayWidth*.55,bayWidth,abs(i-bayCenterX)+18*n0));
-      // Winding Arakawa, Sumida & Tama rivers draining cleanly into Tokyo Bay
-      const arakawa=abs(i-(232+44*sin(j*PI/150)+16*n1));
-      const tama=abs(j-(92+28*sin(i*PI/256+1.1)+12*n1));
-      const isRiver=(arakawa<3.4&&j<210)||(tama<2.8&&i<330);
-      // Reclaimed Odaiba / Toyosu rectangular port islands inside northern Tokyo Bay
-      const isOdaiba=bayMask>.50&&j>48&&j<104&&((i&15)>2&&(i&15)<12)&&((j&15)>2&&(j&15)<12)&&random(i>>4,j>>4)>.30;
-      // Haneda Airport peninsula & criss-crossing runways jutting into western Tokyo Bay!
-      const hdx=i-288,hdy=j-108;
-      const isHanedaPad=bayMask>.35&&abs(hdx)<22&&abs(hdy)<18;
-      const isRunway=isHanedaPad&&(abs(hdx+hdy*.6)<1.8||abs(hdy-hdx*.55)<1.8||abs(hdx-10)<1.6);
-      // Rainbow Bridge (j=68) & Tokyo Bay Aqua-Line (j=148)
-      const isRainbow=bayMask>.46&&abs(j-68)<1.6&&abs(i-bayCenterX)<bayWidth*.75;
-      const isAquaLine=bayMask>.48&&abs(j-148)<1.6&&abs(i-bayCenterX)<bayWidth*.88;
-
-      let r,g,b,emit=0;
-      const spark=random(i*17+3,j*29+11);
-      if(isRunway){
-        r=182;g=188;b=196;emit=240; // Glowing Haneda Airport runway strobe lines!
-      }else if(isHanedaPad){
-        r=124+n2*8;g=130+n2*8;b=140+n2*8;emit=spark>.55?140:40;
-      }else if(isRainbow||isAquaLine){
-        r=200;g=206;b=216;emit=225;
-      }else if(isOdaiba){
-        r=148+n2*12;g=154+n2*12;b=166+n2*12;emit=spark>.35?220:95;
-      }else if(bayMask>.52){
-        const depthFade=smooth(.52,.92,bayMask);
-        r=26-depthFade*8+n2*5;g=78-depthFade*14+n2*7;b=126-depthFade*10+n2*9;
-        if(random(i*13,j*19)>.995){r=198;g=228;b=242;}
-        emit=0;
-      }else if(isRiver){
-        r=38+n2*6;g=94+n2*8;b=130+n2*8;emit=0;
-      }else{
-        const urbanDensity=1-smooth(184,396,j+44*n0);
-        if(urbanDensity>.32){
-          const hub=n1>.22;
-          r=126+n1*18+n2*10+(hub?16:0);
-          g=130+n1*16+n2*10+(hub?14:0);
-          b=142+n1*16+n2*10+(hub?16:0);
-          // Radiating Shinkansen & Shuto arterial expressways glowing amber
-          const dxC=i-256,dyC=j-48;
-          const ang=Math.atan2(dyC,dxC);
-          const spoke=abs(sin(ang*6))<.048;
-          const ring=abs(sqrt(dxC*dxC+dyC*dyC)-68)<2.8||abs(sqrt(dxC*dxC+dyC*dyC)-136)<2.8;
-          if(spoke||ring)emit=215;
-          else emit=hub?(spark>.55?235:spark>.28?145:55):(spark>.74?150:spark>.48?75:0);
-        }else if(urbanDensity>.08){
-          r=92+n1*20+n2*9;g=114+n1*18+n2*9;b=100+n1*16+n2*8;
-          emit=spark>.76?70:0;
-        }else{
-          r=62+n1*16+n2*8;g=98+n1*18+n2*8;b=70+n1*12+n2*6;
-          emit=0;
+  // Indexed daylight paint, with a second ramp for emissive materials.
+  const ink=[
+    0x8598ab,0xe8ddd0,0xa7b6b9,0xcebcac,0x6496b0,0xb36954,0x687e96,0xc7c3bc,
+    0xc6b8ab,0x9e7474,0x526787,0xfbf0d2,0x63718a,0x465773,0xadb7c2,0xf1d9ac,
+    0x226790,0x288caf,0x61c6cb,0xb0e8e0,0x315f59,0x487955,0x659550,0x8bb657,
+    0xe9a3ab,0xffc9bd,0xdee4da,0xdb6154,0x5b8983,0xbda86b,0x9cb073,0xccbf8c,
+    0x264f61,0x426f6c,0x639170,0x8da868,0x365479,0x45678c,0x6a89a2,0x82a4b5,
+    0x576e99,0x8295b9,0x9fb1cc,0xe2e8ee,0xfff6de,0xa7c2da,0x277999,0x449aa9
+  ];
+  let table,tableLight;
+  function paints(){
+    if(tableLight===lighting)return table;
+    tableLight=lighting;
+    if(!table)table=new Uint32Array(32*64*32);
+    for(let f=0;f<32;f++){
+      const mist=f/32;
+      for(let m=0;m<ink.length;m++){
+        const c=ink[m],R=c>>16,G=c>>8&255,B=c&255;
+        for(let i=0;i<32;i++){
+          const value=.61+(i&15)*.046;
+          const lit=i>=16?max(dark,warm*.24):0;
+          const road=m===12||m===15||m===26;
+          const gold=road||m%4!==0;
+          const r=R*value*(.108+.892*sun+.21*warm)+3*dark;
+          const g=G*value*(.158+.842*sun-.045*warm)+6*dark;
+          const b=B*value*(.31+.69*sun-.18*warm)+14*dark+(1-value)*25;
+          const a=lit*(road?.96:.72+.27*(i&7)/7);
+          table[(f<<11)+(m<<5)+i]=rgba(
+            (r*(1-a)+(gold?255:141)*a)*(1-mist)+(19+155*sun+65*warm+15*dark)*mist,
+            (g*(1-a)+(gold?road?158:204:217)*a)*(1-mist)+(34+170*sun+15*warm)*mist,
+            (b*(1-a)+(gold?road?61:127:255)*a)*(1-mist)+(66+162*sun-24*warm)*mist);
         }
       }
-      macro[j*M+i]=((emit<<24)|(channel(b)<<16)|(channel(g)<<8)|channel(r))>>>0;
     }
-    const macroMips=buildMips(macro,M);
-
-    // 3. Stationary Iconic Tokyo Districts & Landmarks (repeating every 14 km along flight path)
-    // Every district renders true 3D extruded buildings (front + 3D side + roof + windows + neon signs)
-    const clusterPeriod=14000;
-    const clusters=[
-      {name:'shibuya',   wx:-1280,d:1460,w:980, depth:460,count:26,maxH:192,neon:1.0, landmark:'shibuya'},    // Left: Shibuya/Akihabara dense neon canyon!
-      {name:'shinjuku',  wx:1620, d:2150,w:1180,depth:560,count:30,maxH:252,neon:.92,landmark:'tocho'},      // Right-mid: Shinjuku Twin Tochō + Cocoon Tower!
-      {name:'minato',    wx:-440, d:3180,w:1220,depth:560,count:28,maxH:232,neon:.72,landmark:'tokyotower'}, // Center-left: 333m Tokyo Tower + Roppongi Hills!
-      {name:'marunouchi',wx:4350, d:2680,w:1120,depth:500,count:26,maxH:218,neon:.65,landmark:'station'},    // Marunouchi / Otemachi glass corporate hub
-      {name:'odaiba',    wx:2750, d:4850,w:1620,depth:660,count:22,maxH:182,neon:.88,landmark:'odaiba'},     // Right-far Bay: Rainbow Bridge + Odaiba Ferris Wheel + Fuji Orb!
-      {name:'ikebukuro', wx:-3150,d:6200,w:1820,depth:740,count:24,maxH:235,neon:.74,landmark:'sunshine'},   // Far-left Ikebukuro / Sunshine 60 skyline
-      {name:'yokohama',  wx:6200, d:8800,w:2200,depth:820,count:24,maxH:248,neon:.78,landmark:'landmark'}    // Far Yokohama Minato Mirai / Bay horizon
-    ];
-
-    // 4. Stationary Kanto Mountain Ranges & Iconic Mount Fuji 3D Relief (34 km .. 256 km)
-    const RL=2048,RMask=RL-1,RRows=240,periodX=160000;
-    const dist=new Float32Array(RRows);
-    const elev=new Uint16Array(RRows*RL);
-    const mat=new Uint8Array(RRows*RL); // 0=kanto foothills, 1=chichibu/tanzawa ridges, 2=Mount Fuji!
-    function f2p(x,y,size){
-      const a=x/size,b=y/size,ix=floor(a),iy=floor(b),fx=a-ix,fy=b-iy;
-      const ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
-      const pm=((256/size)|0)-1;
-      const x0=ix&pm,x1=(ix+1)&pm,y0=iy&255,y1=(iy+1)&255;
-      const k00=x0+(y0<<8),k10=x1+(y0<<8),k01=x0+(y1<<8),k11=x1+(y1<<8);
-      return (mNoise[k00]*(1-ux)+mNoise[k10]*ux)*(1-uy)+(mNoise[k01]*(1-ux)+mNoise[k11]*ux)*uy;
+    return table
+  }
+  // Horizon strips use the same world samples on the way up and down. Keep a
+  // sliding interval per strip so memory stays bounded during long flights.
+  const rows=[],mask=2047;
+  function initRows(){
+    if(rows.length)return;
+    for(let z=152;z<740000;z+=max(2.7,z*(z<14000?.0062:z<110000?.0078:.016))){
+      const pitch=max(1.8,z*.00197);
+      rows.push({z,pitch,first:Infinity,last:-Infinity,high:0});
     }
-    for(let j=0;j<RRows;j++){
-      const distM=34000*exp(j*.00845); // 34 km .. 256 km (cleanly behind Tokyo Bay shoreline!)
-      dist[j]=distM;
-      const zKm=distM*.001;
-      const fChichibu=smooth(34000,50000,distM)*(1-smooth(84000,116000,distM));
-      const fFarAlps=smooth(78000,118000,distM);
-      // Iconic Mount Fuji at stationary distance D = 92 km, framed right-of-center (wx ≈ +10 km)
-      const fujiZ=max(0,1-abs(distM-92000)/19500);
-      for(let i=0;i<RL;i++){
-        const xKm=i*periodX/(RL*1000);
-        const n0=f2p(xKm*1.6,zKm*1.6,32);
-        const n1=f2p(xKm*1.6+29,zKm*1.6+11,16);
-        const n2=f2p(xKm*1.6+7,zKm*1.6+3,8);
-        const mBroad=.5+.5*n0,mRid=1-abs(n1);
-        let h=0,kind=0;
-        if(fChichibu>0){
-          const ch=max(0,(240+680*mBroad+340*mRid*mBroad+130*n1+35*n2)*fChichibu);
-          if(ch>h){h=ch;kind=ch>580?1:0;}
+  }
+  function sample(r,i){
+    const x=r.pitch*i,z=r.z,idx=i&mask;
+    const v=random(i,r.id),n=noise(x/497+5,z/601),q=noise(x/128,z/111+9);
+    let h=0,c=0,t=8,e=false,wall=0;
+    const zone=parcel(x,z,n);
+    const hill=z>15100&&zone!==WATER&&zone!==BRIDGE;
+    const coast=max(bayLeft(z)-x,x-bayRight(z),z-30200+810*sin(x*.0006));
+    const valley=abs(x+2550+z*.22-750*sin(z*.00061)-270*cos(z*.0012));
+    const mass=hill?smooth(16300,45500,z+4100*sin(x*.00033)+abs(x)*.29)*
+      smooth(680,9200,coast)*max(smooth(650,4700,valley),smooth(32000,47000,z)):0;
+    if(mass>.022){
+      const a=noise(x/12600,z/11000),b=noise(x/4100+9,z/3640),d=noise(x/1150,z/1630);
+      const ridge=1-abs(b*2-1);
+      const hills=(120+1370*a+365*ridge+188*d+73*n+33*q)*(.52+.48*ridge);
+      const skirts=1-.56*smooth(34000,51000,z)*(1-smooth(67000,82000,z))*smooth(32000,9000,abs(x-16000));
+      h=mass*hills*skirts;
+      const dx=(x-18200)/15500,dz=(z-85100)/16800;
+      const radius=sqrt(dx*dx+dz*dz);
+      const cone=3776*pow(sat((1-radius)/.92),1.64);
+      if(cone>h){
+        const groove=sin(Math.atan2(dx,dz)*39+q*.5)*.5+.5;
+        h=cone+groove*60+d*36-58;
+        c=h>2580-510*groove+210*d?dx+groove*.28<.22?44:45:40+(dx<-.15?2:dx>.18?0:1);
+        t=7+round(2*groove+v);
+      }else if(h>80||mass>.3){
+        c=(h>820||z>51000?36:32)+floor(min(3,d*2+n+v*.85));
+        t=5+round(4*q+3*v);
+      }else{c=28+floor(v*4);t=5+round(4*q+3*v)}
+    }else if(zone===WATER){
+      const sea=z>4400&&x>bayLeft(z);
+      c=sea?16:17;t=round(4+n*2+v*1.8+sin(z*.00072));
+      if(!sea&&q<.12)t+=2;
+      if(v>.986&&q>.58)c=sea?17:18;
+      if(sea){
+        const shallows=min(x-bayLeft(z),bayRight(z)-x,z-4280,30700-z);
+        t+=round(3*(1-smooth(200,2400,shallows+390*n)));
+        if(shallows<215+195*n)c=17;
+      }
+      if(v>.9993&&sea)c=19;
+    }else if(zone===BANK||zone===GREEN||zone===TEMPLE){
+      const crown=noise(x/19,z/17);
+      const cherry=crown>.7&&z<4600||q>.73&&n>.58;
+      h=zone===BANK?2.8:4+q*7+crown*7;
+      c=cherry?crown>.83?25:24:20+min(3,floor(crown*2.8+q*1.45));
+      t=round(4+crown*6+v*2);
+      if(zone===GREEN&&n>.864&&q<.61){c=17;h=1}
+      else if(zone===GREEN&&z<4200&&crown>.48&&v>.54)wall=2;
+    }else if(zone===BRIDGE||zone===ROAD||zone===RAIL){
+      c=zone===BRIDGE?14:12;h=zone===BRIDGE?1:2;t=6+round(3*v);e=v>.24;
+    }else if(zone===RUNWAY||zone===AIR){
+      c=zone===RUNWAY?13:q>.68?14:28;t=round(6+v*4);e=zone===RUNWAY&&v>.53;
+      if(zone===AIR&&abs(x-6200)<290){h=21;c=26;e=v>.3}
+      if(zone===AIR&&abs(z-airZ)<280&&abs(x-airX)<850){c=26;h=16+v*6;e=v>.65}
+    }else if(zone===PORT){
+      const dock=mod(x+.22*z,55),freight=random(floor((x+.22*z)/55),floor((z+x*.08)/108));
+      const stack=mod(z+x*.08,108);
+      c=stack<20?12:dock<13?0:freight>.84?27:freight>.53?14:freight>.31?7:4;
+      t=round(4+v*2+(dock>31?3:0));h=stack<20?1:6+q*10;e=v>.89;
+    }else{
+      // A skew lattice of narrow streets, plots and roof ridges. Roof colours
+      // are chosen per address, never per animation frame.
+      const lot=z<3900?21:z<8400?32:z<14500?48:93;
+      const u=(x+125*sin(z*.0014)+.16*z)/lot;
+      const w=(z+.17*x+55*sin(x*.0021))/(lot*1.18);
+      const bx=floor(u),bz=floor(w),a=u-bx,b=w-bz;
+      const pick=random(bx,bz),ward=noise(x/860,z/840);
+      const avenue=(!(bx&7)&&a<.70)||(!(bz&7)&&b<.57);
+      const suburb=z>10600&&ward<.5;
+      if(avenue||a<.095||b<.1){
+        c=avenue?12:13;t=avenue?10:6;e=avenue&&v>.25;h=.5;
+      }else if(suburb&&q>.61||n<.213||q>.83){
+        c=suburb?28+floor(pick*4):20+floor(pick*4);t=5+round(6*v);h=4+pick*7;
+      }else{
+        c=pick>.84?ward>.52?5:4:pick>.65?ward>.55?3:2:pick>.41?7:pick>.17?ward>.35?0:8:6;
+        t=round((a<.31?4:b>.65?6:8)+q*3);
+        h=(6+floor(8*pick)*1.6+(ward>.66?10:0))*(.72+.44*n);
+        if(a<.25||b<.2){h*=.61;t=4}
+        e=v>(ward>.54?.78:.93);
+        wall=1;
+      }
+    }
+    r.h[idx]=h;r.high=max(r.high,h);
+    r.tint[idx]=(c<<5)+t+(e?16:0);
+    r.wall[idx]=wall;
+  }
+  function cache(r,start,end){
+    if(start>=r.first&&end<=r.last)return;
+    if(!r.h){
+      r.id=round(12*r.z);
+      r.h=new Float32Array(mask+1);r.tint=new Uint16Array(mask+1);r.wall=new Uint8Array(mask+1);
+    }
+    if(start>r.last||end<r.first){
+      for(let i=start;i<=end;i++)sample(r,i);
+      r.first=start;r.last=end;
+    }else{
+      for(let i=start;i<r.first;i++)sample(r,i);
+      for(let i=r.last+1;i<=end;i++)sample(r,i);
+      if(start<r.first){r.first=start;r.last=min(r.last,start+mask)}
+      if(end>r.last){r.last=end;r.first=max(r.first,end-mask)}
+    }
+  }
+  let prep=0;
+  function prepare(deadline){
+    initRows();
+    const stop=performance.now()+5;
+    while(prep<rows.length&&performance.now()<stop&&(deadline.didTimeout||deadline.timeRemaining()>.7)){
+      const r=rows[prep++],span=ceil(.56*(r.z+60)/r.pitch)+6;
+      if(r.z>225000){prep=rows.length;break}
+      cache(r,-span,span);
+    }
+    if(prep<rows.length)deferWarm();
+  }
+  // Rasterise the nearest exposed surface first. Silhouettes carry the
+  // actual depth of the city into the weather pass, including tall towers.
+  const bands=[600,1400,2900,5500,12000,26000,54000,98000];
+  const limits=bands.map(d=>1/d);
+  let outlines=[];
+  function cloudBand(z){
+    let b=bands.length-1;
+    while(b>=0&&z<bands[b])b--;
+    return b;
+  }
+  function clipClouds(c,w,h,b){
+    const edge=outlines[b];if(!edge||w!==width||h!==height)return;
+    c.beginPath();c.moveTo(0,0);
+    for(let x=0,j;x<w;x=j){
+      const y=edge[x];for(j=x+1;j<w&&edge[j]===y;j++){}
+      c.lineTo(x,y);c.lineTo(j,y);
+    }
+    c.lineTo(w,0);c.closePath();c.clip();
+  }
+  function silhouettes(){
+    const invs=limits;
+    if(outlines[0]?.length!==width)outlines=bands.map(()=>new Int32Array(width));
+    for(let x=0;x<width;x++){
+      let b=invs.length-1;
+      for(let i=x,y=0;y<height&&b>=0;y++,i+=width){
+        const inv=depthMap[i];
+        while(b>=0&&inv>=invs[b])outlines[b--][x]=y;
+      }
+      while(b>=0)outlines[b--][x]=height;
+    }
+  }
+  function plain(){
+    initRows();
+    // The roofs and river already cover most of the frame at takeoff.
+    // Avoid building distant terrain while the near city fully hides it.
+    if(altCur<16&&depthMap.indexOf(0,max(0,floor(horizon-.067*F))*width)===-1)return;
+    const pt=paints(),far=sqrt(R2*Y)+214000;
+    farOcc.fill(height);
+    let low=height;
+    for(let j=0;j<rows.length;j++){
+      const r=rows[j],z=r.z,d=z+D,k=F/d;
+      if(d>far)break;
+      const base=horizon+k*Y+F*d/R2;
+      if(base-k*(z>14400?4100:54)>height)continue;
+      if(!(j&15)){low=0;for(let x=0;x<width;x++)low=max(low,farOcc[x])}
+      const dx=1/(k*r.pitch),start=X/r.pitch-(ox-.5)*dx;
+      const left=floor(start)-3,right=ceil(start+width*dx)+3;
+      if(right-left<=mask){if(left<r.first||right>r.last)cache(r,left,right)}
+      else if(!r.h)cache(r,left,left+mask);
+      if(base-k*max(r.high,z>14400?4100:54)>low+.5)continue;
+      const lat=d/(F*R2),inv=1/d;
+      const air=.11*smooth(100,4200,d)+.18*smooth(2400,15500,d)+.09*smooth(15500,55000,d)+.54*smooth(51000,138000+Y*6,d);
+      const fog=round(31*min(.98,air*(1+.29*cloud)));
+      const tone=fog<<11;
+      const h=r.h,colors=r.tint,wall=r.wall;
+      const mountain=z>14900;
+      for(let x=0;x<width;x++){
+        const end=farOcc[x];
+        if(end===0)continue;
+        const q=start+x*dx,cell=floor(q);
+        if(right-left>mask&&(cell-1<r.first||cell+2>r.last))cache(r,cell-2,cell+mask-2);
+        const p=cell&mask,p1=(cell+1)&mask,a=q-cell;
+        const idx=a<.5?p:p1;
+        const lift=mountain?h[p]+(h[p1]-h[p])*a:h[idx];
+        const y=max(0,round(base+lat*(x-ox)**2-lift*k));
+        if(y>=end)continue;
+        const tint=colors[idx];
+        let col=pt[tone+tint];
+        if(mountain&&lift>60){
+          const slope=(h[(idx+1)&mask]-h[(idx-1)&mask])/(2*r.pitch);
+          const level=min(15,max(0,(tint&15)+round(8*slope/(.155+abs(slope)))));
+          const f=tint>=40*32?max(0,fog-10):fog;
+          col=pt[(f<<11)+(tint&~15)+level];
         }
-        if(fFarAlps>0){
-          const massif=max(0,.42+.58*f2p(xKm*1.6+67,zKm*1.6+23,32));
-          const ah=max(0,(440+1360*massif*mRid+420*n0+180*n1+55*n2)*fFarAlps);
-          if(ah>h){h=ah;kind=1;}
+        let front=col;
+        const face=wall[idx]===1&&end>y+1?max(y+1,y+round(r.z*.0062*k*Y/d)):end;
+        if(face<end)front=pt[tone+((idx&3)?(2<<5)+4:(13<<5)+6)];
+        for(let line=y,off=y*width+x;line<end;line++,off+=width){
+          if(depthMap[off]>inv)continue;
+          px[off]=line<face?col:line===face+1&&dark>.5&&idx%3?pt[tone+(3<<5)+25]:front;
+          depthMap[off]=inv;
         }
-        if(fujiZ>0){
-          let dx=abs(i-128);if(dx>RL*.5)dx=RL-dx;
-          const r=sqrt((dx/168)**2+((1-fujiZ)*1.02)**2);
-          if(r<1.06){
-            const q=sat(1-r/1.06);
-            const cone=3776*(q<.83?pow(q/.83,1.48):1-(1-(q-.83)/.17)*.02);
-            const gully=(n1*36+n2*16)*(1-q*.72);
-            const fh=max(0,cone+gully);
-            if(fh>h){h=fh;kind=2;}
+        if(wall[idx]===2&&k>.22&&y>1){
+          // Group treetops into stepped crowns instead of vertical colour streaks.
+          const radius=max(1,round((3.1+(idx%4)*.8)*k)),cy=y-radius;
+          const darkLeaf=pt[tone+(tint&~15)+3],rimLeaf=pt[tone+(tint&~15)+13];
+          for(let dy=-radius;dy<=radius;dy++){
+            if(cy+dy<0)continue;
+            const half=round(sqrt(max(0,radius*radius-dy*dy)));
+            for(let u=max(-x,-half);u<=min(width-1-x,half);u++){
+              const offset=(cy+dy)*width+x+u;
+              if(depthMap[offset]>inv)continue;
+              px[offset]=dy+u*.6>radius*.45?darkLeaf:dy+u*.45<-.46*radius?rimLeaf:col;
+              depthMap[offset]=inv;
+            }
           }
         }
-        if(h<22)h=0;
-        elev[j*RL+i]=min(3900,max(0,round(h)));
-        mat[j*RL+i]=kind;
+        farOcc[x]=y;
       }
     }
-    return {urbanMips,macroMips,clusterPeriod,clusters,RL,RMask,RRows,periodX,dist,elev,mat};
   }
-  const pow=Math.pow;
-  function getFarWorld(){
-    if(!farWorld)farWorld=makeFarWorld();
-    return farWorld;
+  const lots=[];
+  for(let z=374,id=0;z<24200;id++){
+    const pitch=36+z*.019+max(0,z-3200)*.019;
+    lots.push({z,pitch,maxHeight:320,items:[],id});
+    z+=pitch*(.91+.42*random(id,717));
   }
-
+  function address(row,i){
+    const {pitch,id}=row,seed=(id*57887)^Math.imul(911,i);
+    const w=pitch*(.35+.31*random(seed,1)),len=pitch*(.34+.32*random(seed,2));
+    const x=pitch*(i+random(id,719)+(.85-w/pitch)*random(seed,3));
+    const z=row.z+random(seed,4)*(.84*pitch-len);
+    const cx=x+w*.5,cz=z+len*.5,ux=districtX(cx);
+    const n=noise(cx/497+5,cz/601);
+    if(parcel(cx,cz,n,.49*w)!==EAST||abs(ux-687)<72&&abs(cz-1660)<105||
+       abs(ux+680)<100&&abs(cz-3340)<270||abs(ux-1120)<200&&abs(cz-2480)<170)return {i};
+    const ward=noise(cx/874+4,cz/710+3);
+    const station=noise(cx/424,cz/310);
+    const density=smooth(.12,.78,.65*ward+.35*station);
+    const amount=(.31+.65*density)*(1-.62*smooth(9200,21300,z));
+    if(random(seed,5)>amount)return {i};
+    const traditional=abs(ux+390)<520&&cz<1300;
+    const hub=smooth(.38,.96,density)*(.36+station*.57);
+    const h=(traditional?19+19*random(seed,10):
+      17+12*density+random(seed,10)**2*(25+hub*118)+random(seed,67)*hub*26)*(1+.29*smooth(6500,9000,z)-.54*smooth(10800,19000,z));
+    const style=traditional?3:hub>.52&&random(seed,12)>.74?2:random(seed,16)>.74?1:0;
+    const sign=traditional?0:hub>.5?.19:.032;
+    return {i,x,z,w,len,h,seed,style,sign};
+  }
   const surface=document.createElement('canvas');
   const raster=surface.getContext('2d',{alpha:true});
-  let width,height,image,px,depthMap,roofline,farOcc,ox,horizon,horizonCurve,F,D,X,Y,clock,range,altCur=0;
+  let width,height,image,px,depthMap,roofline,farOcc,ox,horizon,F,D,X,Y,clock,range,altCur=0;
   function camera(w,h,alt,t,still=false){
     if(w!==width||h!==height){
       surface.width=width=w;surface.height=height=h;
@@ -406,8 +500,7 @@ window.Tokio048 = (() => {
     let midNear=h*(.427-.066*pull-.055*climb);
     if(w/h<1.14)midNear+=.11*h*(1-climb)*(1-w/h/1.14);
     horizon=midNear*(1-farBlend)+h*.25*farBlend;
-    const eyeH=max(1.5,Y);
-    horizonCurve=horizon+F*2*sqrt(R2*eyeH)/R2;
+
   }
 
   // Select a whole hand-sized pixel from a smaller sprite at long range.
@@ -549,41 +642,8 @@ window.Tokio048 = (() => {
   const facade=[[8,0,15],[3,24,7],[12,22,1],[8,18,2]];
   const stores=[[4,11,2],[14,13,15],[12,5,7],[6,1,8]];
   function city(){
-    // Clean handoff to volumetric 3D farTokyo() above 680 m (eliminates pale fogged close-up blocks at 750m+)
-    if(altCur>680)return;
-    const tower=687+3100*round((X-687)/3100);
-    // Close-up hand-pixelated Skytree sprite below 680 m (seamless handoff to 634m 3D procedural Skytree at >= 680 m)
-    panel(tower-39,0,1250,78,380,'skytree',1,false,325);
-    // Iconic Skytree Iki (cyan-white) LED core + Tembo Deck rings + pulsing red tip at dusk & night!
-    const glow=sat((dark-.08)/.60+warm*.25);
-    if(glow>.06){
-      const dM=D+1250,k=F/dM,inv=1/dM;
-      const sx=ox+(tower-X)*k,topY=horizon+(Y-380)*k,botY=horizon+Y*k;
-      if(sx>-30&&sx<width+30){
-        const fog=1-exp(-.00124*325),invF=1-fog;
-        const hR=25+125*sun+64*warm,hG=47+147*sun+9*warm,hB=77+144*sun-34*warm;
-        const iki=rgba((86*glow+hR*fog)*invF+hR*fog,(238*glow+hG*fog)*invF+hG*fog,(255*glow+hB*fog)*invF+hB*fog);
-        const miyabi=rgba(198*invF+hR*fog,124*invF+hG*fog,255*invF+hB*fog);
-        const deckCol=rgba(255*invF+hR*fog,246*invF+hG*fog,210*invF+hB*fog);
-        const y0=max(0,round(topY)),y1=min(height,round(botY));
-        for(let y=y0;y<y1;y++){
-          const u=(y-topY)/max(1,botY-topY);
-          const col=(abs(u-.38)<.018||abs(u-.24)<.014)?deckCol:u>.38?iki:miyabi;
-          const half=(abs(u-.38)<.018)?max(2,round(7*k)):(abs(u-.24)<.014)?max(1,round(4.5*k)):max(0,round((.6+u*1.8)*k));
-          const rowOff=y*width;
-          for(let x=max(0,round(sx-half));x<=min(width-1,round(sx+half));x++){
-            if(depthMap[rowOff+x]<=inv+1e-6){px[rowOff+x]=col;depthMap[rowOff+x]=inv;}
-          }
-        }
-        if(sin(clock*3.4)>-.2&&y0>1){
-          const bx=round(sx);
-          if(bx>=1&&bx<width-1){
-            const red=rgba(255,66,58);
-            px[y0*width+bx]=red;px[(y0-1)*width+bx]=red;
-          }
-        }
-      }
-    }
+    if(horizon+(Y-188)*F/(D+560)>height)return;
+    const tower=687+clusterPeriod*round((X-687)/clusterPeriod);
     const road=floor((X+1)/68), reach=ceil((D+73)*range/68)+1;
     if(altCur<560){
       for(let i=road-reach;i<=road+reach;i++){
@@ -602,10 +662,10 @@ window.Tokio048 = (() => {
         }
       }
     }
-    const maxRow=altCur>520?6:altCur>380?10:15;
+    const maxRow=6;
     for(let row=0;row<maxRow;row++){
-      const z0=row<2?77+row*33:row<12?154+(row-2)*76:1070+(row-12)*320;
-      const span=row<2?21:row<5?30:row<12?43:66;
+      const z0=row<2?77+row*33:154+(row-2)*76;
+      const span=row<2?21:row<5?30:43;
       const rSpan=(D+z0+span*1.75)*range;
       const offset=random(row,27)*span;
       const first=floor((X-rSpan-offset)/span)-1,last=ceil((X+rSpan-offset)/span);
@@ -617,13 +677,13 @@ window.Tokio048 = (() => {
         let h=13+random(seed,6)*27,id=floor(random(seed,11)*48);
         if(row<3&&abs(x)<16)h=10;
         if(row===1&&n%6===0)h*=1.4;
-        if(row>=3&&row<12){
+        if(row>=3){
           const towers=z>265&&mod(x+1900,285)>130;
           h=(20+44*random(seed,4))*(towers?1.56+random(seed,8)*1.05:.79);
           if(h>80)id=(n%2?0:3)+6*(n%8);
           if(z>265&&abs(x+w/2-(tower-190)*z/1250-190)<58)h*=.53;
         }
-        if(row>=12)h=54+random(seed,12)*141;
+        if(z>210&&parcel(x+w*.5,z+len*.5,.5,w*.38)!==EAST)continue;
         building(x,z,w,h,len,id,n);
       }
     }
@@ -873,10 +933,10 @@ window.Tokio048 = (() => {
   ];
 
   function farTokyo(){
-    const fw=getFarWorld();
+    plain();
     const eyeH=max(1.5,Y);
-    const limitDist=sqrt(R2*eyeH);
-    const yStart=max(0,floor(horizonCurve));
+    const limitDist=sqrt(R2*eyeH)+34000;
+
     const nightGlow=sat((dark-.06)/.62+warm*.30);
     // Subtle authentic warm-indigo metropolis haze glow at night (never flat grey!)
     const hazeR=24+135*sun+66*warm+22*dark*nightGlow;
@@ -892,31 +952,53 @@ window.Tokio048 = (() => {
       if(depthMap[idx]<=inv){px[idx]=col;depthMap[idx]=inv;}
     };
 
+    // Cast each block's silhouette onto the ground, using depth to keep
+    // shadows off roofs and foreground objects. A common light direction
+    // anchors whole groups of towers to their neighbourhood.
+    function cast(x,z,w,len,h){
+      if(dark>.83||h*F/(D+z)<4)return;
+      const d=z+D,back=d+len+h*.38;
+      const bottom=min(height,round(horizon+F*eyeH/d));
+      const begin=max(0,round(horizon+F*eyeH/back));
+      const f=.28*sun*(1-.62*cloud);
+      for(let y=begin;y<bottom;y++){
+        const z0=F*eyeH/(y+.5-horizon);
+        const l=max(0,round(ox+(x-X+max(0,z0-d-len)*1.26)*F/z0));
+        const r=min(width,round(ox+(x-X+w+min(h*.48,(z0-d)*1.26))*F/z0));
+        for(let off=y*width+l,stop=y*width+r;off<stop;off++){
+          if(depthMap[off]*(z0-10)>1.02)continue;
+          const c=px[off];
+          px[off]=rgba((c&255)*(1-f),(c>>8&255)*(1-f*.9),(c>>16&255)*(1-f*.59));
+        }
+      }
+    }
     // Volumetric 3D Extruded Building Renderer (front facade + 3D perspective roof + shaded 3D side wall + office windows + Japanese neon signage!)
     function farBox(wx,baseElev,dZ,bw,bh,bLen,seed,neonProb,bStyle=0){
       const dFront=dZ+D,dBack=dFront+bLen;
       if(dFront<80||dFront>limitDist)return;
       const kF=F/dFront;
       const sx0=ox+(wx-X)*kF,sx1=ox+(wx+bw-X)*kF;
-      if(sx1<0||sx0>=width||sx1-sx0<.8)return;
+      if(sx1< -width*bLen/dFront||sx0>=width*(1+bLen/dFront)||sx1-sx0<.8)return;
       const invF=1/dFront,invB=1/dBack;
       const latF=((sx0+sx1)*.5-ox)**2*dFront/(R2*F);
       const yBotF=horizon+kF*(eyeH-baseElev+dFront*dFront/R2)+latF;
       const yTopF=horizon+kF*(eyeH-(baseElev+bh)+dFront*dFront/R2)+latF;
-      if(yTopF>=height||yBotF<0)return;
+      if(yTopF-(Y>bh+baseElev?(Y-bh-baseElev)*kF*bLen/dBack:0)>=height||yBotF<0)return;
 
-      const fog=smooth(2200,66000+altCur*2.8,dFront)*.74;
+      if(!baseElev)cast(wx,dZ,bw,bLen,bh);
+      const fog=.14*smooth(100,4200,dFront)+.18*smooth(2400,15500,dFront)+.16*smooth(10000,28000,dFront);
       const invFog=1-fog;
 
       // Curated Tokyo architectural material palette (glass curtain wall, pale concrete, dark slate, warm travertine)
       const tone=random(seed,4);
       let baseR,baseG,baseB;
-      if(bStyle===1){baseR=184;baseG=196;baseB=210;} // bright silver/white landmark glass
-      else if(bStyle===2){baseR=84;baseG=104;baseB=134;} // sleek dark corporate curtain-wall
+      if(bStyle===3){baseR=224;baseG=190;baseB=154;}
+      else if(bStyle===1){baseR=195;baseG=196;baseB=210;} // bright silver/white landmark glass
+      else if(bStyle===2){baseR=56;baseG=110;baseB=141;} // sleek dark corporate curtain-wall
       else if(tone>.72){baseR=166;baseG=176;baseB=190;}
       else if(tone>.46){baseR=136;baseG=148;baseB=166;}
-      else if(tone>.22){baseR=154;baseG=146;baseB=138;}
-      else{baseR=104;baseG=118;baseB=138;}
+      else if(tone>.22){baseR=203;baseG=166;baseB=136;}
+      else{baseR=115;baseG=144;baseB=155;}
 
       const frontCol=rgba(
         (baseR*lightR+5*dark)*invFog+hazeR*fog,
@@ -924,9 +1006,9 @@ window.Tokio048 = (() => {
         (baseB*lightB+17*dark)*invFog+hazeB*fog
       );
       const frontAlt=rgba(
-        (baseR*.88*lightR+4*dark)*invFog+hazeR*fog,
-        (baseG*.90*lightG+8*dark)*invFog+hazeG*fog,
-        (baseB*.94*lightB+16*dark)*invFog+hazeB*fog
+        (baseR*.53*lightR+4*dark)*invFog+hazeR*fog,
+        (baseG*.68*lightG+8*dark)*invFog+hazeG*fog,
+        (baseB*.81*lightB+16*dark)*invFog+hazeB*fog
       );
       const sideCol=rgba(
         (baseR*.64*lightR+3*dark)*invFog+hazeR*fog,
@@ -969,7 +1051,12 @@ window.Tokio048 = (() => {
       // 1) Front Facade
       const x0=max(0,round(sx0)),x1=min(width,round(sx1));
       const y0=max(0,round(yTopF)),y1=min(height,round(yBotF));
-      const pw=x1-x0,ph=y1-y0;
+      const pw=round(sx1)-round(sx0),ph=round(yBotF)-round(yTopF);
+      const rhythm=max(2,round(kF*4)),bay=max(2,round(kF*3.8));
+      const ribs=(seed&3)===1;
+      const glint=rgba(161*lightR,209*lightG,222*lightB);
+      const tile=bStyle===3?(seed&1?color(0x426693,1,fog):color(0x894b41,1,fog)):roofCol;
+      const roofGarden=(seed&3)===2?color(0x468865,1,fog):0;
       const vSignSide=random(seed,14)>.5;
       const vSignW=pw>=7?max(1,min(2,floor(pw*.18))):0;
       const vSignX=vSignSide?x0+1:x1-1-vSignW;
@@ -977,9 +1064,9 @@ window.Tokio048 = (() => {
       const crownSign=hasNeon&&ph>=6&&pw>=5&&random(seed,15)>.45;
 
       for(let y=y0;y<y1;y++){
-        const dy=y-y0;
+        const dy=y-round(yTopF);
         const rowOff=y*width;
-        const isFloorBand=(dy&1)===1&&dy>0&&dy<ph-1;
+        const isFloorBand=dy%rhythm!==0&&dy>0&&dy<ph-1;
         const floorLit=isFloorBand&&nightGlow>.10&&random(seed+dy*13,7)>.30;
         const rowTone=isFloorBand&&dark<.5?frontAlt:frontCol;
         const inCrown=crownSign&&dy>=1&&dy<=min(2,ph-2);
@@ -987,8 +1074,13 @@ window.Tokio048 = (() => {
         for(let x=x0;x<x1;x++){
           const idx=rowOff+x;
           if(depthMap[idx]>invF)continue;
-          const dx=x-x0;
+          const dx=x-round(sx0);
           let col=rowTone;
+          if(isFloorBand&&pw>4){
+            if(dx===0||dx===pw-1||dx%bay===0)col=ribs?parapetCol:frontCol;
+            else if(bStyle===2&&mod(dx+(dy>>1)+seed,26)<2)col=glint;
+            else if((dy+seed)%13<2)col=sideCol;
+          }
           if(dy===0){
             col=parapetCol;
           }else if(inCrown&&dx>=1&&dx<pw-1){
@@ -1016,7 +1108,7 @@ window.Tokio048 = (() => {
       if(eyeH>baseElev+bh&&yRoofBack<yTopF-.4){
         const ry0=max(0,round(yRoofBack)),ry1=min(height,round(yTopF));
         const rSpan=max(1,yTopF-yRoofBack);
-        const hasHelipad=bh>135&&(x1-x0)>=8&&(ry1-ry0)>=4;
+        const hasHelipad=bh>135&&pw>=8&&rSpan>=4&&(seed&1);
         for(let y=ry0;y<ry1;y++){
           const t=sat((y-yRoofBack)/rSpan);
           const lx=bx0+(sx0-bx0)*t,rx=bx1+(sx1-bx1)*t;
@@ -1029,7 +1121,14 @@ window.Tokio048 = (() => {
           for(let x=cx0;x<cx1;x++){
             const idx=rowOff+x;
             if(depthMap[idx]>invRow)continue;
-            let c=isBackEdge?parapetCol:roofCol;
+            let c=isBackEdge?parapetCol:tile;
+            const u=(x-lx)/(rx-lx);
+            if(pw>5&&rSpan>2&&!hasHelipad){
+              if(u<.12)c=parapetCol;
+              else if(u>.79||t>.88)c=frontCol;
+              else if(t>.22&&t<.62&&u>.23&&u<.61)c=u>.52||t>.48?sideCol:parapetCol;
+              else if(roofGarden&&u>.66&&u<.78&&t<.82)c=roofGarden;
+            }
             if(midY&&abs(x-(cx0+cx1)*.5)<1.2)c=nightGlow>.2?winWarm:parapetCol;
             px[idx]=c;
             depthMap[idx]=invRow;
@@ -1055,7 +1154,7 @@ window.Tokio048 = (() => {
               const idx=y*width+x;
               if(depthMap[idx]>invCol)continue;
               const dy=y-sy0;
-              let c=sideCol;
+              let c=(y-sy0)%rhythm===0&&pw>6?frontAlt:sideCol;
               if(nightGlow>.12&&(dy&1)===1&&dy>1&&((x+seed)&1)===0&&random(seed+x*11,dy*17)>.68){
                 c=winTint;
               }
@@ -1067,23 +1166,22 @@ window.Tokio048 = (() => {
       }
 
       // Rooftop red aviation obstruction beacon on skyscrapers > 110 m
-      if(bh>110&&y0>1&&(blink||((seed&1)===0))){
+      if(bh>110&&x1>x0&&yTopF<height&&y0>1&&(blink||((seed&1)===0))){
         const mx=(x0+x1)>>1;
         putPx(mx,y0-1,invF,rgba(255,64,54));
         if(nightGlow>.3)putPx(mx,y0-2,invF,rgba(255,112,96));
       }
     }
 
-    // 1. Procedural 3D Tokyo Skytree (634 m!) — seamless handoff from close-up sprite at alt >= 680 m up to 14,000 m!
-    if(altCur>=680&&altCur<14000){
-      const dM=1250+D;
+    // Skytree uses one fixed height and a single projected silhouette.
+    {
+      const dM=1660+D;
       if(dM<limitDist){
         const k=F/dM,inv=1/dM;
         const spanX=(width*.5)/k+120;
-        const t0=floor((X-spanX-687)/3100),t1=ceil((X+spanX-687)/3100);
+        const t0=floor((X-spanX-687)/clusterPeriod),t1=ceil((X+spanX-687)/clusterPeriod);
         const fog=smooth(2400,66000+altCur*2.8,dM)*.62,invFog=1-fog;
-        // Smoothly grow from close-up sprite height (380m) at 680m to full iconic 634m spire by 1450m
-        const skyH=380+254*smooth(680,1450,altCur);
+        const skyH=634;
         const baseY=horizon+k*(eyeH+dM*dM/R2);
         const steelLit=rgba((214*lightR+12*dark)*invFog+hazeR*fog,(224*lightG+16*dark)*invFog+hazeG*fog,(236*lightB+24*dark)*invFog+hazeB*fog);
         const steelShd=rgba((154*lightR+8*dark)*invFog+hazeR*fog,(168*lightG+12*dark)*invFog+hazeG*fog,(188*lightB+20*dark)*invFog+hazeB*fog);
@@ -1091,14 +1189,14 @@ window.Tokio048 = (() => {
         const miyabiGlow=rgba(196*invFog+hazeR*fog,124*invFog+hazeG*fog,255*invFog+hazeB*fog);
         const deckLit=rgba(255*invFog+hazeR*fog,246*invFog+hazeG*fog,216*invFog+hazeB*fog);
         for(let ti=t0;ti<=t1;ti++){
-          const twx=687+ti*3100;
+          const twx=687+ti*clusterPeriod;
           const sx=ox+(twx-X)*k;
           if(sx<-40||sx>width+40)continue;
           const latDrop=(sx-ox)**2*dM/(R2*F);
-          const y1=min(height,round(baseY+latDrop));
-          const y0=max(0,round(baseY+latDrop-skyH*k));
+          const y1=round(baseY+latDrop);
+          const y0=round(baseY+latDrop-skyH*k);
           const th=max(1,y1-y0);
-          for(let y=y0;y<y1;y++){
+          for(let y=max(0,y0);y<min(height,y1);y++){
             const u=(y-y0)/th; // 0 = antenna tip, 1 = tripod base
             const isGalleria=abs(u-.29)<.022;
             const isTembo=abs(u-.44)<.030;
@@ -1109,6 +1207,15 @@ window.Tokio048 = (() => {
             for(let x=lx;x<=rx;x++){
               if(depthMap[rowOff+x]>inv)continue;
               let col=x<=sx?steelLit:steelShd;
+              if(!isTembo&&!isGalleria&&u>.48&&abs(x-sx)<halfPx*.78&&halfPx>=4){
+                const truss=abs(mod((x-round(sx))*.5+y*.42,5)-2.5);
+                if(truss>1.05&&abs(x-sx)>halfPx*.14)continue;
+                col=steelShd;
+              }
+              if(isTembo||isGalleria){
+                const ledge=abs(u-(isTembo?.44:.29))/(isTembo?.030:.022);
+                if(ledge>.7){px[rowOff+x]=ledge>.88?steelShd:steelLit;depthMap[rowOff+x]=inv;continue}
+              }
               if(nightGlow>.12){
                 if(isTembo||isGalleria)col=deckLit;
                 else if(abs(x-sx)<=max(0,halfPx*.42))col=u>.44?ikiGlow:miyabiGlow;
@@ -1130,9 +1237,9 @@ window.Tokio048 = (() => {
       }
     }
 
-    // 2. Elevated Shuto Expressway & Animated N700S Shinkansen Viaducts (z = 560 m & z = 1480 m)
-    if(altCur>120&&altCur<6500){
-      const viaducts=[{z:580,elev:26,h:8,shinkansen:true},{z:1480,elev:24,h:7,shinkansen:false}];
+    // Elevated railway at the reserved 580 m corridor.
+    {
+      const viaducts=[{z:580,elev:26,h:6,shinkansen:true}];
       for(const v of viaducts){
         const dM=v.z+D;
         if(dM>limitDist)continue;
@@ -1144,8 +1251,6 @@ window.Tokio048 = (() => {
         const deckCol=rgba((126*lightR+5*dark)*invFog+hazeR*fog,(134*lightG+8*dark)*invFog+hazeG*fog,(146*lightB+15*dark)*invFog+hazeB*fog);
         const pierCol=rgba((96*lightR+4*dark)*invFog+hazeR*fog,(104*lightG+7*dark)*invFog+hazeG*fog,(118*lightB+14*dark)*invFog+hazeB*fog);
         const lampCol=rgba(255*invFog+hazeR*fog,198*invFog+hazeG*fog,104*invFog+hazeB*fog);
-        const headCol=rgba(255*invFog+hazeR*fog,246*invFog+hazeG*fog,208*invFog+hazeB*fog);
-        const tailCol=rgba(255*invFog+hazeR*fog,54*invFog+hazeG*fog,52*invFog+hazeB*fog);
         const deckH=max(1,round(v.h*k));
         const step=dM/F;
         let wx=X-ox*step;
@@ -1158,17 +1263,11 @@ window.Tokio048 = (() => {
           if(mod(wx,75)<7){
             for(let y=max(0,dy1);y<py1;y++)putPx(x,y,inv,pierCol);
           }
-          // Streaming expressway traffic lights at dusk & night!
-          if(nightGlow>.12&&dy0>1){
-            const flowR=mod(wx-clock*34,62),flowL=mod(wx+clock*31,58);
-            if(flowR<4.5)putPx(x,dy0-1,inv,headCol);
-            else if(flowL<4.5)putPx(x,dy0-1,inv,tailCol);
-          }
         }
         // Sleek animated N700S Shinkansen bullet train gliding across Tokyo!
         if(v.shinkansen){
-          const trainPeriod=2400;
-          const trainX=mod(clock*82,trainPeriod);
+          const trainPeriod=1220;
+          const trainX=mod(clock*71+930,trainPeriod);
           const spanX=(width*.5)/k+420;
           const p0=floor((X-spanX-trainX)/trainPeriod),p1=ceil((X+spanX-trainX)/trainPeriod);
           const bodyCol=rgba((244*lightR+18*nightGlow)*invFog+hazeR*fog,(248*lightG+20*nightGlow)*invFog+hazeG*fog,(254*lightB+22*nightGlow)*invFog+hazeB*fog);
@@ -1178,14 +1277,17 @@ window.Tokio048 = (() => {
             const tx0=trainX+p*trainPeriod,tLen=210;
             const sx0=max(0,round(ox+(tx0-X)*k)),sx1=min(width,round(ox+(tx0+tLen-X)*k));
             if(sx0>=sx1)continue;
-            const tH=max(2,round(4.6*k));
+            const tH=max(3,round(6*k));
             for(let x=sx0;x<sx1;x++){
               const latDrop=(x-ox)**2*dM/(R2*F);
               const ty1=round(deckY+latDrop),ty0=ty1-tH;
               for(let y=max(0,ty0);y<min(height,ty1);y++){
                 const isStripe=y===ty1-1;
-                const isWin=nightGlow>.12&&y===ty0+1&&((x-sx0)&1)===0;
-                putPx(x,y,inv+1e-7,isStripe?stripeCol:isWin?winCol:bodyCol);
+                const carX=(x-ox)/k+X-tx0;
+                if(min(carX,tLen-carX)<10*(ty1-y)/tH)continue;
+                const isWin=y===ty0+1&&mod(carX,4)<2.5;
+                if(mod(carX,23)<.9)continue;
+                putPx(x,y,inv+1e-7,isStripe?stripeCol:isWin?nightGlow>.12?winCol:stripeCol:bodyCol);
               }
             }
           }
@@ -1193,70 +1295,40 @@ window.Tokio048 = (() => {
       }
     }
 
-    // 3. Continuous Volumetric 3D Mid-Range Tokyo Urban Carpet (z = 290 m .. 7,200 m)
-    // Slim, crisp, vertically-proportioned Japanese towers & mid-rises across all mid/high altitudes (ZERO flat shoeboxes!)
-    if(altCur>80&&altCur<7500){
-      const bands=[
-        {z:290,  span:54,  wMin:22, wMax:38, depth:34, hMin:20, hMax:64,  neon:.70},
-        {z:460,  span:62,  wMin:24, wMax:44, depth:38, hMin:24, hMax:82,  neon:.66},
-        {z:680,  span:74,  wMin:28, wMax:50, depth:44, hMin:28, hMax:98,  neon:.62},
-        {z:960,  span:88,  wMin:30, wMax:56, depth:48, hMin:30, hMax:114, neon:.58},
-        {z:1340, span:104, wMin:34, wMax:62, depth:54, hMin:34, hMax:128, neon:.54},
-        {z:1820, span:124, wMin:38, wMax:68, depth:60, hMin:36, hMax:138, neon:.50},
-        {z:2460, span:148, wMin:44, wMax:78, depth:68, hMin:38, hMax:146, neon:.46},
-        {z:3320, span:178, wMin:48, wMax:88, depth:78, hMin:40, hMax:152, neon:.42},
-        {z:4520, span:218, wMin:56, wMax:98, depth:88, hMin:42, hMax:158, neon:.38},
-        {z:6200, span:268, wMin:64, wMax:112,depth:96, hMin:44, hMax:164, neon:.34}
-      ];
-      for(let bi=0;bi<bands.length;bi++){
-        const B=bands[bi];
-        const dM=B.z+D;
-        if(dM>limitDist)continue;
-        // Hand off cleanly from close-up Sumida city() below 560 m
-        if(altCur<560&&bi<2)continue;
-        if(altCur<380&&bi<3)continue;
-        const k=F/dM;
-        const baseY=horizon+k*(eyeH+dM*dM/R2);
-        if(baseY-(B.hMax*1.4)*k>=height||baseY<0)continue;
-        const rSpan=(width*.5)/k+B.span*2;
-        const i0=floor((X-rSpan)/B.span)-1,i1=ceil((X+rSpan)/B.span)+1;
-        for(let i=i0;i<=i1;i++){
-          const seed=bi*20011+i*97+17;
-          const wx=i*B.span+(random(seed,1)-.5)*B.span*.38;
-          const rivGap=abs(mod(wx+1800,3400)-1800)<140;
-          if(rivGap||random(seed,2)<.14)continue;
-          // Slim realistic tower proportions (never stretched into wide warehouse boxes!)
-          const bw=B.wMin+(B.wMax-B.wMin)*random(seed,3);
-          const bLen=B.depth*(.68+.48*random(seed,5));
-          const zJit=(random(seed,6)-.5)*B.depth*1.35;
-          const node=abs(sin(wx*.0011+bi*.85))>.72;
-          const bh=(B.hMin+(B.hMax-B.hMin)*pow(random(seed,7),node?.52:1.25))*(node?1.36:1);
-          farBox(wx,0,B.z+zJit,bw,bh,bLen,seed,node?B.neon*1.32:B.neon*.55,node&&bh>100?2:0);
-          // Secondary staggered neighbor building in wider far slots so mid-altitude Tokyo stays richly populated!
-          if(bi>=4&&random(seed,19)>.34){
-            const s2=seed+503;
-            const bw2=B.wMin+(B.wMax-B.wMin)*random(s2,3);
-            const bh2=(B.hMin+(B.hMax-B.hMin)*pow(random(s2,7),1.15))*(node?1.18:.95);
-            farBox(wx+bw+8+random(s2,1)*22,0,B.z+zJit+(random(s2,6)-.5)*B.depth*1.1,bw2,bh2,bLen*.88,s2,B.neon*.62,0);
-          }
+    // Apartment blocks, offices and narrow houses. Lots are generated once
+    // per neighbourhood, with space left around the shrines and the rivers.
+    for(const row of lots){
+      const d=row.z+D;
+      if(horizon+(Y-row.maxHeight)*F/(d+row.pitch*1.5)>height)continue;
+      const reach=(d+row.pitch*1.5)*range+row.pitch;
+      const a=floor((X-reach)/row.pitch),b=ceil((X+reach)/row.pitch);
+      for(let i=a;i<=b;i++){
+        const index=i&127;
+        let lot=row.items[index];
+        if(!lot||lot.i!==i)lot=row.items[index]=address(row,i);
+        if(!lot.w)continue;
+        const {x,z,w,len,h,seed,sign,style}=lot;
+        farBox(x,0,z,w,h,len,seed,sign,style);
+        if(h>74&&w*F/d>5){
+          const topH=7+random(seed,6)*h*.13;
+          farBox(x+w*.15,h,z+len*.18,w*.67,topH,len*.61,seed+17,0,style);
         }
       }
     }
-
     // 4. Stationary Iconic Tokyo Districts & Hand-Crafted Landmarks (Shibuya, Shinjuku, Minato/Tokyo Tower, Marunouchi, Odaiba/Rainbow Bridge, Yokohama)
-    if(altCur<12500){
-      const periodC=fw.clusterPeriod;
-      for(const cl of fw.clusters){
+    {
+      const periodC=clusterPeriod;
+      for(const cl of clusters){
         const dM=cl.d+D;
         if(dM>limitDist)continue;
         const k=F/dM;
         const baseY=horizon+k*(eyeH+dM*dM/R2);
-        if(baseY-(cl.maxH+110)*k>=height||baseY<0)continue;
+        if(horizon+(eyeH-cl.maxH-120)*F/(dM+cl.depth*.5+95)>=height||baseY<0)continue;
         const inv=1/dM;
-        const fog=smooth(2400,66000+altCur*2.8,dM)*.72;
+        const fog=smooth(800,15500,dM)*.27;
         const invFog=1-fog;
         const spanX=(width*.5)/k+cl.w;
-        const p0=floor((X-spanX-cl.wx)/periodC),p1=ceil((X+spanX-cl.wx)/periodC);
+        const p0=ceil((X-spanX-cl.wx)/periodC),p1=floor((X+spanX-cl.wx)/periodC);
         for(let p=p0;p<=p1;p++){
           const cx=cl.wx+p*periodC;
 
@@ -1270,7 +1342,9 @@ window.Tokio048 = (() => {
             const distFromCore=abs(off)/(cl.w*.56);
             const bh=max(36,cl.maxH*(1-.50*distFromCore*distFromCore)*(.56+.44*random(seed,3)));
             const style=cl.landmark==='station'?2:(random(seed,18)>.72?1:0);
-            farBox(cx+off-bw*.5,0,cl.d+zOff,bw,bh,bLen,seed,cl.neon,style);
+            if(parcel(cx+off,cl.d+zOff+bLen*.5,.5,bw*.35)!==EAST)continue;
+            if(cl.landmark==='tokyotower'&&abs(off)<105)continue;
+            farBox(cx+off-bw*.5,0,cl.d+zOff,bw,bh,bLen,seed,cl.neon*.48,style);
           }
 
           // --- ICONIC TOKYO LANDMARK 1: SHINJUKU TWIN TOCHŌ (243 m) + MODE GAKUEN COCOON TOWER (204 m) ---
@@ -1285,11 +1359,11 @@ window.Tokio048 = (() => {
             const csx=ox+(cocX-X)*cocK,cH=204*cocK;
             if(csx>-30&&csx<width+30&&cH>5){
               const latDrop=(csx-ox)**2*cocD/(R2*F);
-              const cy1=min(height,round(horizon+cocK*(eyeH+cocD*cocD/R2)+latDrop));
+              const cy1=round(horizon+cocK*(eyeH+cocD*cocD/R2)+latDrop);
               const cy0=max(0,round(cy1-cH));
               const cocW=rgba((214*lightR+18*nightGlow)*invFog+hazeR*fog,(226*lightG+24*nightGlow)*invFog+hazeG*fog,(242*lightB+34*nightGlow)*invFog+hazeB*fog);
               const cocG=rgba((86*lightR+42*nightGlow)*invFog+hazeR*fog,(136*lightG+108*nightGlow)*invFog+hazeG*fog,(184*lightB+134*nightGlow)*invFog+hazeB*fog);
-              for(let y=cy0;y<cy1;y++){
+              for(let y=cy0;y<min(height,cy1);y++){
                 const u=(y-cy0)/max(1,cy1-cy0);
                 // Iconic tapered cocoon ellipse silhouette!
                 const half=max(1,round(sin(PI*(.12+.76*u))*23*cocK));
@@ -1311,7 +1385,7 @@ window.Tokio048 = (() => {
             const tx=ox+(cx-X)*tk,th=333*tk;
             if(tx>-40&&tx<width+40&&th>6){
               const latDrop=(tx-ox)**2*tdM/(R2*F);
-              const ty1=min(height,round(horizon+tk*(eyeH+tdM*tdM/R2)+latDrop));
+              const ty1=round(horizon+tk*(eyeH+tdM*tdM/R2)+latDrop);
               const ty0=max(0,round(ty1-th));
               const spanY=max(1,ty1-ty0);
               const redDay=rgba(222*lightR*invFog+hazeR*fog,64*lightG*invFog+hazeG*fog,46*lightB*invFog+hazeB*fog);
@@ -1330,7 +1404,7 @@ window.Tokio048 = (() => {
                 (232*lightB*(1-nightGlow)+146*nightGlow)*invFog+hazeB*fog
               ):whtDay;
 
-              for(let y=ty0;y<ty1;y++){
+              for(let y=ty0;y<min(height,ty1);y++){
                 const u=(y-ty0)/spanY; // 0 = tip, 1 = ground legs
                 const isTopDeck=abs(u-.25)<.025;
                 const isMainDeck=abs(u-.54)<.038;
@@ -1369,12 +1443,12 @@ window.Tokio048 = (() => {
               if(sx<-25||sx>width+25)continue;
               const latDrop=(sx-ox)**2*sdM/(R2*F);
               const bwPx=max(2,round(28*sk)),bhPx=max(3,round((38+36*random(m,5))*sk));
-              const y1=min(height,round(sBase+latDrop-12*sk));
+              const y1=round(sBase+latDrop-12*sk);
               const y0=max(0,y1-bhPx);
-              const nRGB=NEON_PAL[(m+p)%NEON_PAL.length];
+              const nRGB=NEON_PAL[mod(m+p,NEON_PAL.length)];
               const glowC=rgba(nRGB[0]*invFog+hazeR*fog,nRGB[1]*invFog+hazeG*fog,nRGB[2]*invFog+hazeB*fog);
               const frameC=rgba(255*invFog+hazeR*fog,248*invFog+hazeG*fog,220*invFog+hazeB*fog);
-              for(let y=y0;y<y1;y++){
+              for(let y=y0;y<min(height,y1);y++){
                 const rowOff=y*width;
                 for(let x=max(0,round(sx-bwPx*.5));x<min(width,round(sx+bwPx*.5));x++){
                   if(depthMap[rowOff+x]>sInv)continue;
@@ -1402,9 +1476,9 @@ window.Tokio048 = (() => {
                 const sx=round(ox+(pxW-X)*bk);
                 if(sx<-10||sx>width+10)continue;
                 const lat=(sx-ox)**2*bdM/(R2*F);
-                const py1=min(height,round(bWaterY+lat)),py0=max(0,round(py1-126*bk));
+                const py1=round(bWaterY+lat),py0=round(py1-126*bk);
                 const pw=max(1,round(11*bk));
-                for(let y=py0;y<py1;y++){
+                for(let y=max(0,py0);y<min(height,py1);y++){
                   const u=(y-py0)/max(1,py1-py0);
                   const crossBar=abs(u-.12)<.05||abs(u-.50)<.05;
                   for(let x=max(0,sx-pw);x<=min(width-1,sx+pw);x++){
@@ -1522,165 +1596,229 @@ window.Tokio048 = (() => {
       }
     }
 
-    // 5. Continuous Earth-Curved Greater Tokyo + Tokyo Bay + Haneda Ground Plane (y = yStart .. height-1)
-    // Uses true averaged mip night-emission density + crisp world-space high-frequency sparkle (ZERO bathroom tiles, ZERO smeared night blobs!)
-    const dipPx=horizonCurve-horizon;
-    const colLimb=farOcc;
-    for(let x=0;x<width;x++){
-      const u=(x-ox)/F;
-      colLimb[x]=horizon+dipPx*sqrt(1+u*u);
+    // All the details use the same projection and depth test as the towers.
+    // Crossing a bridge or passing a building hides traffic behind its deck.
+    function point(x,z,h){
+      const d=D+z,k=F/d;
+      return [round(ox+(x-X)*k),round(horizon+k*(Y-h+(d*d+(x-X)**2)/R2)),1/d];
     }
-    for(let y=yStart;y<height;y++){
-      const q=(y+.5-horizon)/F;
-      const disc=q*q-4*eyeH/R2;
-      if(disc<0)continue;
-      const dM=(q-sqrt(disc))*R2*.5;
-      if(dM<1||dM>limitDist+600)continue;
-      const step=dM/F; // metres per pixel
-      const inv=1/dM;
-      const uTexPerPx=step*.1;
-      let uMip=0;
-      if(uTexPerPx>8)uMip=4;else if(uTexPerPx>4)uMip=3;else if(uTexPerPx>2)uMip=2;else if(uTexPerPx>1)uMip=1;
-      const uArr=fw.urbanMips[uMip],uSize=1024>>uMip,uMask=uSize-1,uScale=.1/(1<<uMip);
-      const macroMix=smooth(3400,22000,dM);
-      const mTexPerPx=step/125;
-      let mMip=0;
-      if(mTexPerPx>8)mMip=4;else if(mTexPerPx>4)mMip=3;else if(mTexPerPx>2)mMip=2;else if(mTexPerPx>1)mMip=1;
-      const mArr=fw.macroMips[mMip],mSize=1024>>mMip,mMask=mSize-1,mScale=(1/125)/(1<<mMip);
-
-      const uRow=(floor(dM*uScale)&uMask)*uSize;
-      const mRow=(floor(dM*mScale)&mMask)*mSize;
-      const fogFar=max(165000,limitDist*.92);
-      const fog=smooth(7500,fogFar,dM)*.64;
-      const invFog=1-fog;
-      const rowOff=y*width;
-      // Power-of-two quantized world-metre sparkle cell so dSpark advances monotonically in true world metres (ZERO vertical barcode streaks!)
-      const oct=max(4,floor(Math.log2(max(16,step*1.35))));
-      const sparkInv=1/(1<<oct);
-      const dSpark=floor(dM*sparkInv);
-      let wx=X-ox*step;
-      for(let x=0;x<width;x++,wx+=step){
-        if(y<colLimb[x])continue;
-        const idx=rowOff+x;
-        if(depthMap[idx]>=inv)continue;
-        const uc=uArr[uRow+(floor(wx*uScale)&uMask)];
-        let r=uc&255,g=(uc>>8)&255,b=(uc>>16)&255;
-        let emit=(uc>>>24)/255;
-        if(macroMix>0){
-          const mc=mArr[mRow+(floor((wx+32000)*mScale)&mMask)];
-          const u=1-macroMix;
-          r=r*u+(mc&255)*macroMix;
-          g=g*u+((mc>>8)&255)*macroMix;
-          b=b*u+((mc>>16)&255)*macroMix;
-          emit=emit*u+((mc>>>24)/255)*macroMix;
-        }
-        r=r*lightR+3*dark;
-        g=g*lightG+5*dark;
-        b=b*lightB+13*dark;
-        if(nightGlow>0&&emit>.05){
-          // Soft ambient urban light pool + crisp pinpoint multi-color jewel sparkle (never washed-out blobs or vertical streaks!)
-          const amb=nightGlow*emit*.32;
-          r+=(146-r)*amb;g+=(96-g)*amb;b+=(62-b)*amb;
-          const xSpark=floor(wx*sparkInv);
-          const sp=random(xSpark*3+oct*17+7,dSpark*5+oct*31+11);
-          const thresh=1-emit*.82;
-          if(sp>thresh){
-            const strength=sat((sp-thresh)/(1-thresh+.001));
-            const e=nightGlow*(.42+.58*strength);
-            if(emit>.68&&sp>.88){
-              // Sparkling Tokyo neon & arterial cyan/magenta/gold jewels
-              const nc=NEON_PAL[(xSpark+dSpark)&3];
-              r+=(nc[0]-r)*e;g+=(nc[1]-g)*e;b+=(nc[2]-b)*e;
-            }else if(emit>.52){
-              // Warm sodium-amber expressway & avenue threads
-              r+=(255-r)*e;g+=(196-g)*e;b+=(98-b)*e;
-            }else{
-              // Crisp warm-gold residential streetlights
-              r+=(238-r)*e*.82;g+=(174-g)*e*.82;b+=(104-b)*e*.82;
-            }
-          }
-        }
-        px[idx]=rgba(r*invFog+hazeR*fog,g*invFog+hazeG*fog,b*invFog+hazeB*fog);
-        depthMap[idx]=inv;
+    function stroke(a,b,col,size=1){
+      const dx=b[0]-a[0],dy=b[1]-a[1],n=max(1,abs(dx),abs(dy));
+      for(let i=0;i<=n;i++){
+        const x=round(a[0]+dx*i/n),y=round(a[1]+dy*i/n),inv=a[2]+(b[2]-a[2])*i/n;
+        for(let j=0;j<size;j++)putPx(x,y+j,inv+1e-9,col);
       }
     }
-
-    // 6. Stationary Kanto Mountain Ranges & Iconic Snow-Capped Mount Fuji (34 km .. 256 km)
-    farOcc.fill(height);
-    const {RL,RMask,RRows,periodX,dist,elev,mat}=fw;
-    const maxRange=sqrt(R2*(eyeH+3900))+8000;
-    const idxPerM=RL/periodX;
-    const palFoot=[[72,96,86],[88,112,96],[108,128,108],[128,144,120],[148,158,132]];
-    const palRidge=[[68,86,120],[84,104,138],[104,124,156],[126,144,174],[152,168,194]];
-    const palFuji=[[78,96,136],[98,118,156],[124,142,176],[186,198,214],[244,248,252]];
-    const pals=[palFoot,palRidge,palFuji];
-
-    for(let j=0;j<RRows;j++){
-      const dM=dist[j];
-      if(dM>maxRange)break;
-      const k=F/dM;
-      const baseY=horizon+k*(eyeH+dM*dM/R2);
-      if(baseY-3900*k>=height)continue;
-      const step=dM/F;
-      const row=j*RL,prevRow=max(0,j-1)*RL;
-      const fogFarR=max(195000,limitDist*.95);
-      const fog=smooth(28000,fogFarR,dM)*.64;
-      const invFog=1-fog;
-      const latFactor=dM/(R2*F);
-      const inv=1/dM;
-      for(let x=0;x<width;x++){
-        const occ=farOcc[x];
-        if(occ<=0)continue;
-        const dxPx=x-ox;
-        const latDrop=dxPx*dxPx*latFactor;
-        const yBase=min(height,round(baseY+latDrop));
-        const wx=X+dxPx*step;
-        const q=wx*idxPerM;
-        const ix=floor(q),frac=q-ix;
-        const i0=ix&RMask,i1=(ix+1)&RMask;
-        const h0=elev[row+i0],h1=elev[row+i1];
-        const h=h0+(h1-h0)*frac;
-        if(h<=0){
-          if(yBase<occ)farOcc[x]=yBase;
-          continue;
+    const roadDark=color(0x424966,.9,.12),rail=color(0xf1e2c2,1,.11);
+    const portRed=color(0xe1493a,1,.16),teal=color(0x245477,1,.13);
+    const head=color(0xfff1c3,1,.03,true),tail=color(0xff5234,1,.01,true);
+    const carriage=color(0xe8eded,1,.07);
+    const yellow=color(0xeaaa39,1,.06,true);
+    const navy=color(0x2e486a,.92,.11),roof=color(0x426370,1,.08);
+    function roadLine(z,centre,half,level,arched,traffic){
+      const k=F/(D+z);
+      if(abs(X-centre)>half+range*(D+z)||horizon+(Y-level-75)*k>height)return;
+      const dy=max(1,round(6*k)),left=point(centre-half,z,level),right=point(centre+half,z,level);
+      const red=arched?portRed:rail;
+      stroke(left,right,roadDark,dy+1);
+      stroke(point(centre-half,z-1,level+1),point(centre+half,z-1,level+1),red);
+      for(let i=-3;i<=3;i++){
+        const u=centre+half*i*.25;
+        stroke(point(u,z,level-3),point(u,z,0),navy,max(1,round(k*3)));
+      }
+      if(arched){
+        let prev;
+        for(let i=0;i<=22;i++){
+          const f=i/11-1,wx=centre+f*half;
+          const next=point(wx,z-2,level+(.21*half)*(1-f*f)+1);
+          if(prev)stroke(prev,next,red,max(1,round(k*2)));
+          if((i%2)===0)stroke(next,point(wx,z-2,level+1),nightGlow>.4?yellow:red);
+          prev=next;
         }
-        const yTop=max(0,round(baseY+latDrop-h*k));
-        const yEnd=min(occ,yBase);
-        if(yTop>=yEnd)continue;
-        const kind=mat[row+i0];
-        const pal=pals[kind];
-        const slopeX=elev[row+((i0+3)&RMask)]-elev[row+((i0-3)&RMask)];
-        const slopeZ=h-elev[prevRow+i0];
-        const lit=2.0+slopeX/(44+abs(slopeX))*1.8-slopeZ/(130+abs(slopeZ))*.6;
-        const shadeIdx=min(4,max(0,round(lit)));
-        const span=max(1,yBase-yTop);
-        const snowLine=kind===2?2320+160*sin(i0*.42)+90*cos(i0*1.1):9999;
-        for(let y=yTop;y<yEnd;y++){
-          const idx=y*width+x;
-          if(depthMap[idx]>inv)continue;
-          const elevAtY=h*(1-(y-yTop)/span);
-          let r,g,b;
-          if(kind===2&&elevAtY>snowLine){
-            const sunFace=shadeIdx>=2;
-            r=(sunFace?248:192)*(.32+.68*sun+.24*warm)+14*dark;
-            g=(sunFace?250:204)*(.36+.64*sun+.04*warm)+18*dark;
-            b=(sunFace?254:224)*(.50+.50*sun-.12*warm)+26*dark;
-          }else{
-            const col=pal[shadeIdx];
-            r=col[0]*lightR+6*dark;
-            g=col[1]*lightG+10*dark;
-            b=col[2]*lightB+18*dark;
+      }
+      if(traffic){
+        for(let dir=-1;dir<=1;dir+=2){
+          const spacing=32,shift=mod(clock*dir*18+dir*61,spacing);
+          for(let x=centre-half+shift;x<centre+half;x+=spacing){
+            const h=level+(dir===1?5:2),p=point(x,z-4,h),col=dir===1?head:tail;
+            stroke(p,point(x+5,z-4,h),col,max(1,round(1.8*k)));
           }
-          const effFog=kind===2?fog*.58:fog;
-          const effInv=1-effFog;
-          px[idx]=rgba(r*effInv+hazeR*effFog,g*effInv+hazeG*effFog,b*effInv+hazeB*effFog);
-          depthMap[idx]=inv;
         }
-        farOcc[x]=yTop;
       }
     }
+    if(Y<5200){
+      // Sumida crossings meet the same bank curves used in parcel().
+      for(let i=1;i<=5;i++){
+        let z=786*i+393;
+        for(let j=0;j<5;j++)z=786*i+393+.13*riverAxis(z);
+        const x=riverAxis(z),w=88+z*.032;
+        roadLine(z,x,w,18,i%2===1,true);
+      }
+      // A curving elevated road leads the eye into the bay.
+      const left=round(X/clusterPeriod)*clusterPeriod;
+      const fogLamp=color(0xffb635,1,.04,true);
+      let prev=null;
+      for(let z=350;z<5300;z+=17){
+        const wx=left+westRoad(z);
+        if(abs(wx-X)>range*(D+z)+48||horizon+(Y-44)*F/(D+z)>height){prev=null;continue}
+        const p=point(wx,z,29),r=max(1,round(11*F/(D+z)));
+        if(prev){
+          const n=max(1,abs(p[0]-prev[0]),abs(p[1]-prev[1]));
+          for(let i=0;i<=n;i++){
+            const x=round(prev[0]+(p[0]-prev[0])*i/n),y=round(prev[1]+(p[1]-prev[1])*i/n);
+            const inv=prev[2]+(p[2]-prev[2])*i/n;
+            for(let j=-r;j<=r;j++)putPx(x+j,y,inv,abs(j)===r?nightGlow>.3?fogLamp:rail:j===0?yellow:roadDark);
+          }
+        }
+        prev=p;
+      }
+      for(let dir=-1;dir<=1;dir+=2)for(let z=370+mod(clock*dir*24,37);z<5290;z+=37){
+        const x=left+westRoad(z)+dir*5;
+        const p=point(x,z,31);
+        if(p[1]>height||p[0]<0||p[0]>width)continue;
+        stroke(p,point(x,z+6,31),dir>0?tail:head,max(1,round(F*1.8/z)));
+      }
+      // Five-storey pagoda, red gate and broad tiled worship hall in Asakusa.
+      const tx=left-392,tz=1140;
+      if(abs(tx-X)<(D+tz)*range+210&&horizon+(Y-95)*F/(D+tz+200)<height){
+        function eaves(x,z,base,span,high){
+          const k=F/(z+D),n=max(2,round(high*k)),size=round(span*k);
+          const [cx,cy,inv]=point(x,z,base);
+          for(let i=-size;i<=size;i++){
+            const f=abs(i)/size,top=cy-round(n*((1-f)**1.6+.18*f**5)),end=cy-round(n*.21*f**4);
+            for(let j=top;j<=end;j++)putPx(cx+i,j,inv,j===top?rail:j===end?navy:i>0?teal:roof);
+            putPx(cx+i,end+1,inv,portRed);
+          }
+        }
+        const x=tx-76;
+        for(let j=0;j<5;j++){
+          const y=14+j*9,w=18-j;
+          box(x-w*.5,y,tz,w,8,17,0xb62f24,0x882522,0x4b565c);
+          panel(x-w*.3,y,tz-1,w*.6,6,0xf9b760);
+          eaves(x,tz-2,y+8,w,7);
+        }
+        stroke(point(x,tz,60),point(x,tz,81),yellow);
+        box(tx+1,10,tz+21,83,25,65,0xb32f1f,0x812a20,0x314557);
+        for(let i=0;i<8;i++)panel(tx+5+10*i,12,tz+19,5,19,0xf4d09b);
+        eaves(tx+42,tz+18,35,54,24);
+        for(const dir of [-1,1])box(tx+38+dir*10,6,tz-74,3,18,3,0xe33d1e);
+        panel(tx+23,22,tz-75,34,4,0xc03721);
+        eaves(tx+40,tz-76,26,21,6);
+      }
+      // Colourful river buses and a V-shaped wake, following the water.
+      for(let j=0;j<5;j++){
+        const z=780+mod(663*j+clock*10,3340),x=riverAxis(z)+left-19;
+        if(abs(x-X)>range*(D+z)+40||horizon+(Y-12)*F/(D+z+60)>height)continue;
+        const pos=point(x,z,4),stern=point(riverAxis(z-24)+left-19,z-24,4);
+        for(const d of [-1,1])stroke(stern,point(riverAxis(z-60)+d*12+left-19,z-60,1),rail);
+        stroke(pos,stern,navy,max(2,round(7*F/z)));
+        stroke(pos,stern,j%2?carriage:yellow,max(1,round(4*F/z)));
+      }
+    }
+    // Edge lights and embankment reflections, coloured by crossing.
+    if(nightGlow>.10&&Y<2600){
+      for(let i=1;i<5;i++){
+        let z=393+i*786;
+        for(let j=0;j<5;j++)z=393+i*786+.13*riverAxis(z);
+        const axis=riverAxis(z),span=42+z*.026;
+        for(let k=-4;k<=4;k++){
+          const p=point(axis+k*span/5,z,19);
+          const c=i%2?tail:head;
+          if(p[0]<0||p[0]>=width||p[1]>=height)continue;
+          putPx(p[0],p[1],p[2]+1e-7,c);
+          const len=round(46*F/z);
+          for(let j=1;j<len;j++){
+            const q=point(axis+k*span/5,z-j*1.1,1);
+            const x=q[0]+round(sin(clock*2+j*8+k)),y=q[1]+j;
+            if(x<0||x>=width||y>=height||y<0)continue;
+            const pos=x+y*width;
+            if(depthMap[pos]>(1+len/F*1.7)*q[2])continue;
+            const m=nightGlow*(1-j/len)*(.25+.5*random(j,k));
+            const v=px[pos];
+            px[pos]=rgba((v&255)+m*235,(v>>8&255)+m*(i%2?68:160),(v>>16&255)+m*55);
+          }
+        }
+      }
+    }
+    if(Y<14000){
+      // Aqua-Line: projected spans close the gaps between terrain samples.
+      const east=point(6200,14446,31),west=point(-1970,17060,31);
+      stroke(west,east,nightGlow>.3?yellow:rail);
+      for(let x=-1790;x<6200;x+=410){
+        const z=16430-.32*x;
+        stroke(point(x,z,0),point(x,z,33),navy,1);
+      }
+      farBox(6160,0,14400,85,103,95,198,0,1);
+      // Warehouses, stacks and service lanes on the reclaimed waterfront.
+      for(let z=5060;z<10150;z+=172){
+        for(const coast of [bayLeft(z),bayRight(z)]){
+          if(abs(coast-X)>range*(z+D)+1530)continue;
+          for(let x=coast-1060;x<coast+1060;x+=192){
+            const id=round(z+71*x),w=76+random(id)*72;
+            if(parcel(x,z,.5)!==PORT||parcel(x+w,z+74,.5)!==PORT)continue;
+            farBox(x,0,z,w,17+random(id,91)*24,83,id,0,1);
+          }
+        }
+      }
+      // Container gantries on the quays. Cargo vessels stay inside the channel.
+      for(let j=0;j<14;j++){
+        const z=5510+j*319,x=bayLeft(z)-70;
+        if(parcel(x,z,.5)!==PORT||abs(x-X)>(D+z)*range+170)continue;
+        const size=max(1,round(F*10/z));
+        for(let i=-1;i<=1;i+=2){
+          stroke(point(x+i*26,z,8),point(x+i*16,z,89),portRed,size);
+          stroke(point(x+i*16,z,89),point(x,z,132),rail);
+        }
+        stroke(point(x-58,z,87),point(x+106,z,87),portRed,size+1);
+        stroke(point(x,z,132),point(x+99,z,88),rail);
+        stroke(point(x+71,z,88),point(x+71,z,46),navy);
+      }
+      for(let j=0;j<13;j++){
+        const z=6020+j*810+260*sin(2*j);
+        const x0=bayLeft(z)+1790,x1=bayRight(z)-1680;
+        if(x1-x0<490||abs(z-airZ)<2200)continue;
+        const x=x0+mod(741*j+clock*10,x1-x0);
+        const stern=point(x-72,z,15),bow=point(x+72,z,15);
+        if(stern[0]>width||bow[0]<0)continue;
+        for(const dir of [-1,1])stroke(stern,point(x-228,z+dir*72,3),rail);
+        stroke(stern,bow,navy,3);stroke(stern,bow,j%3===0?portRed:carriage,2);
+        stroke(point(x-55,z,36),point(x-37,z,36),head,2);
+      }
+      // Symmetric runway markings, taxiways, terminals and approach lights.
+      const airport=(a,b,h)=>point(airX+(a-.36*b)/1.1296,airZ+(b+.36*a)/1.1296,h);
+      for(const b of [-856,856]){
+        stroke(airport(-1750,b,5),airport(1750,b,5),roadDark,3);
+        for(let i=-17;i<=17;i++){
+          const p=airport(i*96,b,9);
+          putPx(p[0],p[1],p[2]+1e-8,abs(i)>15?tail:head);
+        }
+        stroke(airport(-1510,b*.66,6),airport(1510,b*.66,6),yellow);
+      }
+      for(let i=-2;i<=2;i++){
+        const x=airX+i*268;
+        farBox(x-103,0,airZ+i*94,206,48,112,i+151,0,1);
+        stroke(airport(i*288,0,26),airport(i*288,-460,22),rail,3);
+      }
+      // A small jet on final approach. Heading and bank are independent of
+      // the player's glider, and the plane leaves the scene after touchdown.
+      const a=mod(clock*81+4020,17100)-9840;
+      if(a<1640){
+        const h=12+max(0,-a-1070)*.067;
+        const nose=airport(a+63,-856,h+10),rear=airport(a-61,-856,h+10);
+        stroke(airport(a-27,-945,h+8),airport(a+8,-856,h+8),carriage,2);
+        stroke(airport(a-27,-767,h+8),airport(a+8,-856,h+8),carriage,2);
+        stroke(rear,nose,head,2);
+        stroke(rear,airport(a-68,-856,h+57),tail,2);
+      }
+    }
+    silhouettes();
   }
 
+  let preparing=false;
+  function deferWarm(){
+    if(window.requestIdleCallback)window.requestIdleCallback(prepare,{timeout:90});
+    else setTimeout(()=>prepare({timeRemaining:()=>4}),14)
+  }
   let tick=0,active=false,previousPlay=false,stillKey='';
   function update(urban,playing,dt,still){
     if(!urban){active=false;return}
@@ -1690,9 +1828,9 @@ window.Tokio048 = (() => {
   }
   function render(c,w,h,alt,t,s,still=false,wind=10,viewer=false){
     if(!ready()||!w||!h)return 0;
+    if(!preparing&&window.setTimeout){preparing=true;deferWarm()}
     light(s);
-    const low=alt<260;
-    if(low&&typeof WindClouds!=='undefined')WindClouds.draw(c,w,h,alt,s,'urban',t,wind,viewer);
+
     const key=still?[w,h,round(alt),lighting].join('/'):null;
     if(!key||key!==stillKey){
       camera(w,h,alt,t,still);
@@ -1703,7 +1841,7 @@ window.Tokio048 = (() => {
     }
     c.save();c.imageSmoothingEnabled=false;
     c.drawImage(surface,0,0);c.restore();
-    return low||typeof WindClouds==='undefined'?0:WindClouds.draw(c,w,h,alt,s,'urban',t,wind,viewer);
+    return typeof WindClouds==='undefined'?0:WindClouds.draw(c,w,h,alt,s,'urban',t,wind,viewer);
   }
   function scene(c,w,h,alt,s,still,wind=10,viewer=false){
     return render(c,w,h,alt,tick,s,still,wind,viewer);
@@ -1797,5 +1935,5 @@ window.Tokio048 = (() => {
           .04*sin(q*1.95),.21+.5*pulse,pulse*(1-.83*near),pulse,1+1.03*near);
     if(typeof WindClouds!=='undefined')WindClouds.veil(c,w,h,haze);
   }
-  return {version,revision,update,scene,render,preview,close,framing,ready,sky,plane,showFlight,get time(){return tick}};
+  return {cloudBand,clipClouds,version,revision,update,scene,render,preview,close,framing,ready,sky,plane,showFlight,get time(){return tick}};
 })();

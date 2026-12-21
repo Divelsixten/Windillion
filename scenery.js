@@ -456,7 +456,7 @@ const WindClouds=(()=>{
     const earth=g.createLinearGradient(0,y,0,h);
     earth.addColorStop(0,tone(147,193,214));earth.addColorStop(.15,tone(123,174,202));
     earth.addColorStop(1,sea?tone(59,116,158):tone(68,102,134));
-    g.fillStyle=earth;if(prov)g.globalAlpha=high*.24;g.fillRect(x,y,end-x,h-y);g.globalAlpha=high
+    g.fillStyle=earth;if(prov||city)g.globalAlpha=high*.24;g.fillRect(x,y,end-x,h-y);g.globalAlpha=high
    }
   }
   const pathFloor=canyon?max(1620,base*.8):max(130,base*.8),wisps=[];
@@ -503,10 +503,10 @@ const WindClouds=(()=>{
      const radius=step*(L.rScale+N(4)*L.rVar),height=L.hBase+L.hVar*N(5);
      const a=L.alt+(N(6)-.5)*L.spreadY;
      const fade=(1-visibility*smooth((D-4200)/18500))*(1-smooth((D-11500)/165000))*L.alpha;
-     if((sea||prov)&&L.shadow>0&&z<7000&&D>1000&&night<.8){
+     if((sea||prov||city)&&L.shadow>0&&z<7000&&D>1000&&night<.8){
       const u=focus/D,y=mid+focus*(eye/D+D/12742000),rx=radius*u,ry=rx*eye/D*.48;
       if(ry>1&&y+ry<h+ry*2&&y-ry>horizon){
-       g.fillStyle=sea?'#074761':'#263b22';
+       g.fillStyle=sea?'#074761':city?'#172c4d':'#263b22';
        g.globalAlpha=min(.30,(sea?.15:.12)*L.shadow*fade*(1-night)*(1-smooth((z-4200)/2800)));
        for(let j=-1;j<=1;j+=.125){const dx=rx*sqrt(1-j*j);g.fillRect(round(w/2+(x+a*.17)*u-dx),round(y+ry*j),round(dx*2),max(1,round(ry*.125)))}
       }
@@ -552,14 +552,15 @@ const WindClouds=(()=>{
    }
   }
   items.sort((a,b)=>b.Z-a.Z);
-  const relief=prov&&window.Valleys?.cloudBand;
+  const terrain=prov?window.Valleys:city?window.Tokio048:null;
+  const relief=terrain?.cloudBand;
   let activeBand=-1;
   for(const c of items){
    if(relief){
     const band=relief(c.Z);
     if(band!==activeBand){
      if(activeBand>=0)g.restore();
-     if(band>=0){g.save();Valleys.clipClouds(g,w,h,band)}
+     if(band>=0){g.save();terrain.clipClouds(g,w,h,band)}
      activeBand=band
     }
    }
