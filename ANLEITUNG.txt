@@ -1,14 +1,15 @@
-1 IN A WINDILLION   /   V0.4.36
+1 IN A WINDILLION   /   V0.4.37
 
 Öffne zum Testen solo.html?viewer=1 über deinen lokalen Webserver oder die veröffentlichte Website. Im Objektkatalog kannst du auch ohne laufende KI durch die Landschaften fliegen.
 
 Für ein Update die Dateien aus dem Ordner GitHub ins bestehende Projektverzeichnis mit index.html kopieren. Die neue Datei world036.js muss ebenfalls dort liegen. Die mitgelieferten Worker und der Relay-Code sind unverändert. Für dieses Update müssen sie nicht neu bereitgestellt werden.
 
-Wenn Gemini den Nadelwald nach der letzten ZIP weiterentwickelt hat, behalte deine neuere enf.js. Übernimm zusätzliche Änderungen an gemeinsam genutzten Dateien wie scenery.js und viewer03.js beim Zusammenführen.
+Im Nadelwald öffnet sich das Tal beim ersten Aufstieg. Die vollständige Sequenz mit Güterzug läuft in der Vorschau unter solo.html?viewer=1&object=enf-flight. Mit dem Höhenregler unter object=biome-enf lässt sich der Aufstieg auch von Hand auslösen.
 
-Zum lokalen Testen mit Node.js im Projektordner npm install und dann npm start ausführen. Den Viewer unter http://localhost:3000/solo.html?viewer=1&object=biome-sav öffnen. Mit npm test die Höhenberechnung und Skripte prüfen.
+Zum lokalen Testen mit Node.js im Projektordner npm install und dann npm start ausführen. Den Viewer unter http://localhost:3000/solo.html?viewer=1&object=enf-flight öffnen. Mit npm test die Höhenberechnung und Skripte prüfen.
 
 Für den Vergleich im Viewer eignen sich folgende Höhen
+  Nadelwald          0 m, dann auf „Answer Lift“ klicken
   Malediven        4’395 m und 32’000 m
   Tokyo            3’200 m und 32’000 m
   Grand Canyon    12’000 m und 32’000 m

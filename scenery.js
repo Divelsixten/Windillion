@@ -1,4 +1,4 @@
-const sceneryBuild2067="0.4.36";
+const sceneryBuild2067="0.4.37";
 const rarityColors=['#657080','#C5D2DE','#50F5B0','#57B9FF','#FF4055','#A58AFF','#FFD45C'];
 function rarityHUD(value){
  const el=document.getElementById('total');
@@ -456,7 +456,7 @@ const WindClouds=(()=>{
     const earth=g.createLinearGradient(0,y,0,h);
     earth.addColorStop(0,tone(147,193,214));earth.addColorStop(.15,tone(123,174,202));
     earth.addColorStop(1,sea?tone(59,116,158):tone(68,102,134));
-    g.fillStyle=earth;if(prov||city||sea||canyon||id==='sav')g.globalAlpha=high*.14;else if(enf)g.globalAlpha=high*.24;g.fillRect(x,y,end-x,h-y);g.globalAlpha=high
+    g.fillStyle=earth;if(prov||city||sea||canyon||id==='sav'||enf)g.globalAlpha=high*.14;g.fillRect(x,y,end-x,h-y);g.globalAlpha=high
    }
   }
   const pathFloor=canyon?max(1620,base*.8):enf?max(660,base*.8):max(130,base*.8),wisps=[];
@@ -769,7 +769,7 @@ if(window.Valleys)for(const [id,key,title] of [['crop','provence','Provence']]){
 if(window.EvergreenForest){
  const e=window.EvergreenForest;
  add('Landschaften','enf','Immergrüner Nadelwald · Seitenflug',(c,t)=>e.showFlight(c,t,W,H,v16Scene,options.height,false,options.wind),'Höhe in Metern · Flussplateau & 200-m-Klippe',0);
- add('Landschaften','enf-flight','Immergrüner Nadelwald · Aufstieg',(c,t)=>e.showFlight(c,t,W,H,v16Scene,0,true,options.wind),'Flussplateau → Wasserfall-Klippe → 8’000 m · 1×',0);
+ add('Landschaften','enf-flight','Immergrüner Nadelwald · Aufstieg',(c,t)=>e.showFlight(c,t,W,H,v16Scene,0,true,options.wind),'Flussplateau → Wasserfall und Güterzug am See → 8’000 m · 1×',0);
 }
 if(window.Maldives){
  for(const auto of [false,true])add('Landschaften','maldives'+(auto?'-flight':''),'Malediven'+(auto?' · Aufstieg':' · Seitenflug'),(c,t)=>Maldives.show(c,t,W,H,v16Scene,options.height,auto,options.wind),auto?'Aufstieg vom Wasser bis auf 3’000 m · 1×':'Höhe in Metern',0)

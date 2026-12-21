@@ -6,7 +6,7 @@
 
 **Think beyond the obvious. Fly beyond the ordinary.**
 
-![Version](https://img.shields.io/badge/version-0.4.36-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.4.37-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
 
 [**START FLYING**](https://divelsixten.github.io/Windillion/) · [Solo](https://divelsixten.github.io/Windillion/solo.html?mode=solo) · [Local multiplayer](https://divelsixten.github.io/Windillion/solo.html?mode=local)
 
@@ -33,6 +33,10 @@ A door is a natural first thought. But a piano lid, a folding spectacle arm or a
 | 01 · Think | 02 · Answer | 03 · Climb |
 | :--- | :--- | :--- |
 | Read a question with many possible answers. | Submit one answer before the timer expires. | Correct answers gain altitude according to their rarity. |
+
+## Evergreen valley 0.4.37
+
+Fly over the upper river until the first climb reveals the falls. Follow the freight train past the lake and over the steel bridge to the tunnel. Open `solo.html?viewer=1&object=enf-flight` for the automated tour or use `biome-enf` for manual control. The Grand Canyon now shows wooded rims and dry plateaus from high altitude.
 
 ## World update 0.4.36
 
@@ -107,6 +111,7 @@ The deployed backend configuration can differ from the worker source included in
 
 | Build | Changes |
 | :--- | :--- |
+| 0.4.37 | Evergreen valley, freight railway and canyon colours. |
 | 0.4.36 | Shared climb curve, 32,000 m ceiling, distance haze, atolls, Tokyo Bay, canyon relief and Kilimanjaro terrain. |
 | 0.4.8 | Tokyo – Sumida scenery and flight sequence. |
 | 0.4.8 · Traffic update 1 | Removed paragliders, high-altitude balloons, research rockets, meteors, X-15 and suborbital capsules from ambient traffic. |

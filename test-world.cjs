@@ -63,3 +63,57 @@ pilot.results[0].score=0;
 w.rescore(pilot);
 assert.equal(pilot.result.altitude_delta,3200);
 console.log('OK · offline multiplayer host, cap and recalculation');
+
+// Check the evergreen sequence in a headless canvas stub, with no external
+// modules. Snapshot only the software-rasterised terrain, before UI overlays.
+assert(!/Map Tester/i.test(load('solo.html')));
+assert(load('index.html').includes('object=biome-enf'));
+for(const html of ['index.html','solo.html']){
+ for(const name of ['enf','canyon','scenery','viewer03']){
+  if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
+  assert(load(html).includes(name+'.js?v='+JSON.parse(load('package.json')).version));
+ }
+}
+const forestContext={
+ save(){},restore(){},clearRect(){},fillRect(){},drawImage(){},
+ createImageData(width,height){return {width,height,data:new Uint8ClampedArray(width*height*4)}},
+ putImageData(frame){this.last=Buffer.from(frame.data)}
+};
+const root={document:{createElement:()=>({getContext:()=>forestContext})},WindWorld:w};
+root.window=root;
+vm.runInNewContext(load('enf.js'),root);
+const forest=root.EvergreenForest;
+function renderForest(z){
+ forest.scene(forestContext,384,216,z,forest.time,{kind:'clear'},{wind:9});
+ return forestContext.last;
+}
+forest.update(true,true,0,false);
+for(let i=0;i<180;i++)forest.update(true,true,.25,false);
+renderForest(0);
+assert.equal(forest.cliffX,null);
+renderForest(4);
+const edge=forest.cliffX;
+assert(edge>forest.time*100/3.6);
+let eye=forest.cameraEye(4,forest.time);
+for(let i=0;i<24;i++){
+ forest.update(true,true,.25,false);
+ const next=forest.cameraEye(240,forest.time);
+ assert(next>=eye&&next-eye<35);
+ eye=next;
+}
+const lake=renderForest(240);
+forest.update(true,true,0,true);
+assert.deepEqual(renderForest(240),lake);
+for(let i=0;i<24;i++)forest.update(true,true,.25,false);
+renderForest(1100);
+assert.equal(forest.cliffX,edge);
+assert(Math.abs(forest.cameraEye(32000,forest.time)-32000)<8);
+forest.reset();
+assert.equal(forest.time,0);
+assert.equal(forest.cliffX,null);
+console.log('OK · evergreen approach, one-time drop, pause, climb and renderer versions');
+forest.update(true,true,0,true);
+forest.seekAltitude(12000);
+assert(Math.abs(forest.cameraEye(12000,forest.time)-12000)<8);
+forest.seekAltitude(0);
+assert.equal(forest.cliffX,null);

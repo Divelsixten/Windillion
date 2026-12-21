@@ -1,4 +1,4 @@
-/* Windillion 0.4.36 · Grand Canyon
+/* Windillion 0.4.37 · Grand Canyon
    Single, periodic sandstone height field. */
 window.GrandCanyon=(()=>{
  'use strict';
@@ -62,6 +62,8 @@ window.GrandCanyon=(()=>{
   c.restore()
  }
  // Front-to-back voxel projection. Every ray shares the same world coordinates.
+ const waterInk=[42,92,98],forestInk=[49,74,57],sageInk=[111,118,87],desertInk=[174,147,108];
+ const limestone=[201,166,130],sandstone=[182,120,91],redBed=[157,87,69],shale=[125,89,84],gorge=[78,62,67];
  const L=4096,N=320,mask=L-1;
  let world,frame,rgba,limit;
  const surface=document.createElement('canvas'),gfx=surface.getContext('2d');
@@ -150,7 +152,11 @@ window.GrandCanyon=(()=>{
     const mesa=height+extent*125*field(i+35,v+940,256);
     const relief=mesa+(min(mesa,85+valley*1450)-mesa)*extent;
     far[j*L+i]=max(65,min(1580,round(relief)));
-    biome[j*L+i]=water<1.65?1:relief>1120&&m+n*.4>.12?2:relief>970&&m<-.15?3:0;
+    // Broad belts of forest and scrub on the rims. Smaller patches
+    // follow the local relief, with bare shoulders beside the drainages.
+    const moisture=.56*field(i+305,v+110,512)+.24*m+.14*n+.06*q;
+    biome[j*L+i]=water<1.65?1:relief>1110&&moisture>-.04?2:
+     relief>965&&moisture>-.24?3:relief>980?4:0;
    }
   }
   return {h,light,scale,palette,far,rows,biome}
@@ -185,6 +191,7 @@ window.GrandCanyon=(()=>{
   // limit[x] is the first occluded scanline of this ray. Draw each
   // visible pixel once, with strata evaluated at its world elevation.
   let deck;
+  const upland=sm(1250,4500,z);
   const ridgeLife=sm(90,310,z);
   const old=new Int32Array(W);
   function plantRow(d,row,origin,step,at,k){
@@ -247,7 +254,18 @@ window.GrandCanyon=(()=>{
      const elev=max(0,min(1599,((at-v)/k+.5)|0));
      const chip=noiseChip((i&mask)>>3,elev>>2);
      const tone=min(31,max(0,face+(chip>.94?5:chip<.055?-4:0)+(v===y&&end-y>6?3:0)));
-     if(!rgba[v*W+x])rgba[v*W+x]=palette[(fog*32+tone)*1600+elev]
+     if(!rgba[v*W+x]){
+      let src=palette[(fog*32+tone)*1600+elev];
+      if(upland>0){
+       const r=src&255,g=(src>>8)&255,b=src>>16&255;
+       const a=upland*.69;
+       const exposed=elev>1190&&end-y<=2&&shade>18;
+       const tint=exposed?sageInk:elev>1100?limestone:elev>650?sandstone:redBed;
+       const light=(tone-17)*2;
+       src=0xff000000|round(r+(tint[0]+light-r)*a)|round(g+(tint[1]+light-g)*a)<<8|round(b+(tint[2]+light-b)*a)<<16;
+      }
+      rgba[v*W+x]=src
+     }
     }
     limit[x]=y
    }
@@ -264,7 +282,7 @@ window.GrandCanyon=(()=>{
    const at=centre+k*(z+D*D/R2);
    if(at-1600*k>=H+1)continue;
    const step=.01/k,row=j*L;
-   const mist=airAt(D),clear=1-mist,regional=sm(5800,24000,D);
+   const mist=airAt(D),clear=1-mist,regional=sm(4300,16700,D);
    for(let x=0;x<W;x++){
     const end=limit[x];if(end<=centre)continue;
     const q=x0+(x-W*.5)*step,i=floor(q),a=q-i;
@@ -283,12 +301,19 @@ window.GrandCanyon=(()=>{
      const tone=min(31,max(0,shade-(cliff&&p>y?5:0)+round(grain*3-1.5)));
      const col=palette[tone*1600+max(0,min(1599,round(elev-(cliff?(p-y)/k:0))))];
      let red=col&255,green=col>>8&255,blue=col>>16&255;
-     // Woodland and sagebrush only on upper shelves, never painted down cliff faces.
-     if(land&&regional>0&&(land===1||abs(slope)<43&&(!cliff||p-y<2))){
-      const f=regional*(land===1?.94:land===2?.68:.54);
-      red+=((land===1?31:land===2?62:118)+tone*2-red)*f;
-      green+=((land===1?97:land===2?74:79)+tone*2-green)*f;
-      blue+=((land===1?115:land===2?52:45)+tone-blue)*f;
+     // Blend from the warm, ground-level wall swatches to natural-colour
+     // regional tones. Don't stretch the woodland down an exposed wall.
+     if(regional>0){
+      const flat=abs(slope)<52&&(!cliff||p===y);
+      const type=land===1?1:flat?land:0;
+      const h=elev-(cliff?(p-y)/k:0);
+      const light=(tone-17)*2.7+(grain-.5)*(type===2?17:9);
+      const swatch=type===1?waterInk:type===2?forestInk:type===3?sageInk:type===4?desertInk:
+        h>1160?limestone:h>810?sandstone:h>510?redBed:h>245?shale:gorge;
+      const f=regional*(type?.98:.87);
+      red+=(swatch[0]+light-red)*f;
+      green+=(swatch[1]+light-green)*f;
+      blue+=(swatch[2]+light*.87-blue)*f;
      }
      rgba[p*W+x]=0xff000000|round(red*clear+166*mist)|round(green*clear+192*mist)<<8|round(blue*clear+208*mist)<<16
     }
@@ -480,6 +505,6 @@ window.GrandCanyon=(()=>{
   Kilimanjaro.plane(out,w*.48,h*(.26+.068*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.66*f);
   if(typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,mist)
  }
- return {revision:'0.4.36',ready,sky,scene,close,showFlight,update,get time(){return tick},
+ return {revision:'0.4.37',ready,sky,scene,close,showFlight,update,get time(){return tick},
   plane:(...args)=>Kilimanjaro.plane(...args),framing:(...args)=>Kilimanjaro.framing(...args)}
 })();

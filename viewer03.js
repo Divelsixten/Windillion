@@ -35,7 +35,7 @@
   #viewer03 #ovbuild{margin:0 0 8px;font-size:12px;color:#9de8c4}
  </style>
  <div class="ov-top">
-  <div><h1>Object & Map Viewer · V0.4.36</h1><p class="ov-sub">Live-Katalog direkt aus den Spiel-Renderern · aktualisiert sich automatisch mit neuen Maps</p></div>
+  <div><h1>Object & Map Viewer · V0.4.37</h1><p class="ov-sub">Live-Katalog direkt aus den Spiel-Renderern · aktualisiert sich automatisch mit neuen Maps</p></div>
   <div style="display:flex;gap:8px;align-items:center"><button id="ovwide" type="button">Vollbreite</button><a class="ov-back" href="index.html">← Spiel</a></div>
  </div>
  <p id="ovbuild" role="status"></p>
@@ -85,8 +85,8 @@
  const $v=id=>document.getElementById(id),canvas=$v('ovcanvas'),vc=canvas.getContext('2d');
  const options={dir:1,elev:0,roll:0,humid:85,height:0,wind:15};
  const stamp=$v('ovbuild');
- const current=typeof Objects03!=='undefined'&&Objects03.version==='0.4.2.1'&&Objects03.revision==='0.4.10'&&typeof Aircraft040!=='undefined'&&Aircraft040.version==='0.4.0'&&Objects03.rendererFor('c130')==='Hercules R2'&&typeof Special042!=='undefined'&&Special042.version==='0.4.2.1'&&Special042.revision==='0.4.10'&&window.Tokio048?.version==='0.4.8'&&window.Tokio048?.revision==='0.4.36'&&window.SumidaPixels?.version==='0.4.8'&&typeof sceneryBuild2067!=='undefined'&&sceneryBuild2067==='0.4.36'&&window.Maldives?.revision==='0.4.36'&&window.Valleys?.revision==='0.4.36'&&window.EvergreenForest?.revision==='0.4.35'&&window.Kilimanjaro?.revision==='0.4.36'&&window.GrandCanyon?.revision==='0.4.36';
- stamp.textContent=current?'V0.4.36 · alle Renderer synchron · Live-Katalog aktiv':'Hinweis: Einzelne Renderer-Versionen weichen ab – Anzeige läuft mit vorhandenen Modulen.';
+ const current=typeof Objects03!=='undefined'&&Objects03.version==='0.4.2.1'&&Objects03.revision==='0.4.10'&&typeof Aircraft040!=='undefined'&&Aircraft040.version==='0.4.0'&&Objects03.rendererFor('c130')==='Hercules R2'&&typeof Special042!=='undefined'&&Special042.version==='0.4.2.1'&&Special042.revision==='0.4.10'&&window.Tokio048?.version==='0.4.8'&&window.Tokio048?.revision==='0.4.36'&&window.SumidaPixels?.version==='0.4.8'&&typeof sceneryBuild2067!=='undefined'&&sceneryBuild2067==='0.4.37'&&window.Maldives?.revision==='0.4.36'&&window.Valleys?.revision==='0.4.36'&&window.EvergreenForest?.revision==='0.4.37'&&window.Kilimanjaro?.revision==='0.4.36'&&window.GrandCanyon?.revision==='0.4.37';
+ stamp.textContent=current?'V0.4.37 · alle Renderer synchron · Live-Katalog aktiv':'Hinweis: Einzelne Renderer-Versionen weichen ab – Anzeige läuft mit vorhandenen Modulen.';
  if(!current)stamp.style.color='#ffbd92';
 
  // Non-linear altitude slider mapping: plenty of precision from 0–500 m, smoothly reaching 32,000 m.
@@ -98,7 +98,10 @@
   const a=Math.max(0,Math.min(ALT_MAX,Math.round(Number(val)||0)));
   hInput.value=a;
   hSlider.value=altToSlider(a);
-  if(stopLift)liftAnim=null;
+  if(stopLift){
+   liftAnim=null;
+   if(obj.value==='biome-enf')window.EvergreenForest?.seekAltitude?.(a);
+  }
  }
  hSlider.oninput=()=>setAlt(sliderToAlt(Number(hSlider.value)));
  hInput.oninput=()=>setAlt(hInput.value);
@@ -244,7 +247,7 @@
   if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();
   if(isLandscape(obj.value)&&!isAutoFlight(obj.value))setAlt(0);
  };
- $v('ovstep').onclick=()=>{paused=true;time+=1/60;$v('ovpause').textContent='Abspielen'};
+ $v('ovstep').onclick=()=>{paused=true;time+=1/60;if(obj.value==='biome-enf')window.EvergreenForest?.update?.(true,true,1/60,false);$v('ovpause').textContent='Abspielen'};
 
  function frame(now){
   for(const key of Object.keys(options)){const el=$v('ov'+key);if(el)options[key]=Number(el.value);}
