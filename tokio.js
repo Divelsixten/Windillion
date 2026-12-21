@@ -75,11 +75,11 @@ window.Tokio048 = (() => {
     let gg=g*(lum+side*.09)*(.33+.67*sun-.06*warm)+9*dark;
     let bb=b*(lum+side*.26)*(.52+.48*sun-.17*warm)+16*dark+9*side;
     if(lamp){
-      const e=dark*.94+.06*cloud;
+      const e=sat(dark*1.08+.10*cloud+warm*.22);
       if(b>=r-14&&r<157&&g<181){
-        rr+=(174+r*.45-rr)*e;gg+=(108+g*.54-gg)*e;bb+=(45+b*.46-bb)*e;
+        rr+=(218+r*.32-rr)*e;gg+=(146+g*.48-gg)*e;bb+=(62+b*.40-bb)*e;
       }else{
-        rr+=(r*1.1-rr)*e;gg+=(g*.95-gg)*e;bb+=(b*.87-bb)*e;
+        rr+=(min(255,r*1.22+14)-rr)*e;gg+=(min(255,g*1.12+8)-gg)*e;bb+=(min(255,b*1.06+6)-bb)*e;
       }
     }
     return rgba(rr+(25+125*sun+64*warm-rr)*fog,gg+(47+147*sun+9*warm-gg)*fog,bb+(77+144*sun-34*warm-bb)*fog);
@@ -100,7 +100,7 @@ window.Tokio048 = (() => {
     return c;
   }
 
-  // --- Stationary Far World Data (Greater Tokyo Ward Grid, Tokyo Bay, Skyline Clusters, Kanto & Mt. Fuji) ---
+  // --- Stationary Far World Data (Organic Greater Tokyo Wards, Tokyo Bay, Haneda, Iconic Districts, Kanto & Mt. Fuji) ---
   let farWorld=null;
   function buildMips(base,size){
     const mips=[base];
@@ -113,7 +113,8 @@ window.Tokio048 = (() => {
         const r=((c0&255)+(c1&255)+(c2&255)+(c3&255))>>2;
         const g=(((c0>>8)&255)+((c1>>8)&255)+((c2>>8)&255)+((c3>>8)&255))>>2;
         const b=(((c0>>16)&255)+((c1>>16)&255)+((c2>>16)&255)+((c3>>16)&255))>>2;
-        const a=max((c0>>>24),(c1>>>24),(c2>>>24),(c3>>>24)); // preserve emissive night-light tag in alpha byte
+        // True averaged night emission density in alpha byte (0..255) — NEVER max(), preventing night-light blob smearing!
+        const a=((c0>>>24)+(c1>>>24)+(c2>>>24)+(c3>>>24))>>2;
         next[y*ns+x]=((a<<24)|(b<<16)|(g<<8)|r)>>>0;
       }
       mips.push(next);cur=next;s=ns;
@@ -132,120 +133,190 @@ window.Tokio048 = (() => {
       return (mNoise[k00]*(1-ux)+mNoise[k10]*ux)*(1-uy)+(mNoise[k01]*(1-ux)+mNoise[k11]*ux)*uy;
     }
 
-    // 1. Stationary Tokyo Urban Ward Grid (1024x1024, 1 texel = 10 m => 10.24 km tile)
-    // Alpha channel stores night-light class: 0=dark/park, 1=residential glow, 2=avenue amber, 3=neon/office bright
+    // 1. Organic Stationary Tokyo Urban Fabric (1024x1024, 1 texel = 10 m => 10.24 km tile)
+    // Alpha byte (0..255) stores true night light intensity:
+    //   0 = dark water/park, 40..105 = residential glow, 145..195 = expressway/avenue amber, 210..255 = neon commercial hub
     const S=1024,urban=new Uint32Array(S*S);
     const roofPal=[
-      [152,158,168],[132,140,152],[168,166,158],[144,136,134],
-      [118,128,144],[176,174,166],[124,132,140],[158,148,138]
+      [146,154,166],[122,130,144],[164,162,154],[138,128,126],
+      [108,120,138],[172,170,162],[116,124,134],[152,140,130],
+      [130,142,158],[158,144,132],[100,112,126],[142,146,152]
     ];
+    const wardAngles=[0,0.30,-0.25,0.52];
+    const wardCells=[15,19,23];
     for(let j=0;j<S;j++)for(let i=0;i<S;i++){
-      const aveX=(i&63)<3,aveY=(j&63)<3;
-      const minorX=(i&15)===0,minorY=(j&15)===0;
-      const bx=i>>4,by=j>>4,bid=bx*73+by*311+13;
-      // Organic jagged-edged Tokyo parks (Imperial Palace moat, Yoyogi, Ueno)
-      const parkNoise=f2(i,j,72)+.45*f2(i+23,j+47,22)+.22*f2(i+7,j+13,8);
-      const isPark=parkNoise>.68&&!aveX&&!aveY;
-      // Meandering Arakawa / Sumida urban river channel
-      const rivX=680+54*sin(j*PI/256+.6)+22*cos(j*PI/128)+14*f2(i,j,32);
-      const isRiver=abs(i-rivX)<11;
-      let r,g,b,lit=0;
-      if(isRiver){
-        const edge=abs(i-rivX)>8.5;
+      const w0=f2(i,j,96),w1=f2(i+37,j+71,36),w2=f2(i+11,j+23,14);
+      // Discrete per-ward Japanese street orientation (straight blocks per ward, varied oblique angles across Tokyo — ZERO swirls, ZERO tile grid!)
+      const wardX=floor((i+28*w0)/160),wardY=floor((j+28*w1)/160);
+      const wardId=wardX*53+wardY*97;
+      const wardTilt=wardAngles[mod(wardId,4)];
+      const cosT=cos(wardTilt),sinT=sin(wardTilt);
+      const uRot=i*cosT-j*sinT;
+      const vRot=i*sinT+j*cosT;
+      const cellW=wardCells[mod(wardId+1,3)]; // straight 150m..230m Japanese ward blocks
+      const inBlockU=mod(uRot,cellW),inBlockV=mod(vRot,cellW);
+      const laneU=inBlockU<1.35,laneV=inBlockV<1.35;
+      // Sweeping curved Shuto Expressway / Yamanote rail corridors
+      const exp1=abs((j-(240+58*sin(i*PI/256+.4)+18*w0)));
+      const exp2=abs((i-(420+66*sin(j*PI/256+1.3)+22*w0)));
+      const ringDist=sqrt((i-512)**2+(j-512)**2);
+      const isYamanote=abs(ringDist-(290+24*w0))<4.2;
+      const isExpress=exp1<4.5||exp2<4.5||isYamanote;
+
+      // Imperial Palace East Gardens + dark moat ring at (512, 512)
+      const moatR=sqrt(((i-512)*1.08)**2+((j-512)*1.24)**2)+14*w1;
+      const isMoat=moatR>=64&&moatR<75;
+      const isPalace=moatR<64;
+      // Tokyo Dome distinctive bright white oval roof near (612, 390)
+      const domeR=sqrt(((i-612)*.9)**2+((j-390)*1.15)**2);
+      const isDome=domeR<14;
+      // Additional organic parks (Ueno, Yoyogi, Shinjuku Gyoen)
+      const parkNoise=f2(i+91,j+13,68)+.42*w1+.20*w2;
+      const isPark=isPalace||(parkNoise>.74&&!isExpress);
+      // Meandering Sumida & Arakawa rivers with concrete embankments & crossing bridges
+      const rivX1=740+62*sin(j*PI/256+.5)+20*cos(j*PI/128)+12*w1;
+      const rivX2=168+42*sin(j*PI/256+2.1)+14*w1;
+      const dRiv1=abs(i-rivX1),dRiv2=abs(i-rivX2);
+      const isRiver=(dRiv1<13||dRiv2<9)&&!isExpress;
+      const isRivBridge=(dRiv1<14||dRiv2<10)&&(mod(j+22,96)<3.5||isExpress);
+
+      const bx=floor(uRot/cellW),by=floor(vRot/cellW);
+      const bid=bx*137+by*409+19;
+      const hub=(w0+.45*w1)>.26;
+      const denseHub=(w0+.45*w1)>.48;
+      let r,g,b,emit=0;
+
+      if(isRivBridge){
+        r=148;g=152;b=162;
+        emit=((i+j)&3)===0?190:70;
+      }else if(isMoat||isRiver){
+        const edge=isRiver&&(dRiv1>10.5||(dRiv2>7&&dRiv2<9));
         const n=(random(i,j)-.5)*10;
-        r=(edge?138:44)+n;g=(edge?144:106)+n;b=(edge?150:136)+n;lit=0;
+        r=(edge?134:34)+n;g=(edge?140:88)+n;b=(edge?148:124)+n;
+        emit=0;
+      }else if(isDome){
+        const shade=1-domeR/18;
+        r=214+shade*28;g=218+shade*26;b=226+shade*22;
+        emit=domeR>11?210:120;
       }else if(isPark){
-        const n=random(i,j)*20;
-        r=54+n;g=96+n*1.1;b=56+n*.7;lit=0;
-      }else if(aveX||aveY){
-        // Major Tokyo arterial avenues with pinpoint sodium streetlamps
+        const canopy=random(i,j)*24+w2*16;
+        const sakura=random(i*3,j*7)>.94;
+        r=(sakura?164:44)+canopy*.9;
+        g=(sakura?128:88)+canopy*1.1;
+        b=(sakura?138:52)+canopy*.7;
+        emit=0;
+      }else if(isExpress){
+        // Dark elevated asphalt with crisp sodium-amber highway lamps & moving traffic feel
         const n=(random(i,j)-.5)*10;
-        r=88+n;g=94+n;b=106+n;
-        lit=((i+j)&3)===0?2:0;
-      }else if(minorX||minorY){
-        r=98;g=102;b=112;lit=random(i,j)>.82?1:0;
+        r=66+n;g=72+n;b=84+n;
+        emit=((i+j)&3)===0?205:((i+j)&1)?110:40;
+      }else if(laneU||laneV){
+        // Deep shadowed urban canyons between building blocks (adds crisp 3D depth to the city carpet!)
+        r=56;g=62;b=74;
+        emit=hub?(random(i,j)>.45?175:55):(random(i,j)>.78?95:0);
       }else{
-        const rc=roofPal[floor(random(bid,5)*roofPal.length)];
-        const n=(random(i,j)-.5)*18;
-        const hub=f2(i+19,j+41,64)>0.22;
-        r=rc[0]+n+(hub?10:0);g=rc[1]+n+(hub?12:0);b=rc[2]+n+(hub?16:0);
-        const lr=random(i*3+7,j*5+11);
-        // Sparkling pinpoint city lights (majority dark indigo roofs so night reads like constellations!)
-        lit=hub?(lr>.76?3:lr>.52?2:lr>.30?1:0):(lr>.86?2:lr>.62?1:0);
+        // Micro-varied Japanese building roofs + cast shadow edge along block SE border for faux-3D height!
+        const subX=floor(inBlockU/3.5),subY=floor(inBlockV/3.5);
+        const roofId=bid*17+subX*31+subY*53;
+        const rc=roofPal[floor(random(roofId,5)*roofPal.length)];
+        const castShadow=(inBlockU>cellW-3.0)||(inBlockV>cellW-2.6);
+        const hiRim=(inBlockU<2.8&&inBlockV<2.8);
+        const sMul=castShadow?.64:hiRim?1.12:1.0;
+        const n=(random(i,j)-.5)*14;
+        // Occasional traditional blue/terracotta kawara tile roof in older wards
+        const oldWard=!hub&&random(roofId,9)>.84;
+        const baseR=oldWard?98:rc[0],baseG=oldWard?112:rc[1],baseB=oldWard?132:rc[2];
+        r=(baseR+(hub?10:0))*sMul+n;
+        g=(baseG+(hub?12:0))*sMul+n;
+        b=(baseB+(hub?16:0))*sMul+n;
+        const lr=random(i*5+7,j*7+13);
+        if(denseHub)emit=lr>.62?245:lr>.34?165:lr>.18?85:0;
+        else if(hub)emit=lr>.72?235:lr>.46?145:lr>.24?65:0;
+        else emit=lr>.84?160:lr>.58?75:0;
       }
-      urban[j*S+i]=((lit<<24)|(channel(b)<<16)|(channel(g)<<8)|channel(r))>>>0;
+      urban[j*S+i]=((emit<<24)|(channel(b)<<16)|(channel(g)<<8)|channel(r))>>>0;
     }
     const urbanMips=buildMips(urban,S);
 
-    // 2. Stationary Macro Kanto Plain + Tokyo Bay Map (512x512, 1 texel = 250 m => 128 km basin)
-    // j = distance away from Sumida corridor (0..128 km), i = along flight direction (X = 0 maps to i = 128)
-    const M=512,macro=new Uint32Array(M*M);
+    // 2. Stationary Macro Kanto Plain + Tokyo Bay + Haneda Airport + Odaiba (1024x1024, 1 texel = 125 m => 128 km basin, 2x sharper rivers & coasts!)
+    const M=1024,macro=new Uint32Array(M*M);
     for(let j=0;j<M;j++)for(let i=0;i<M;i++){
-      const n0=f2(i,j,40),n1=f2(i+17,j+29,14),n2=f2(i+5,j+53,5);
-      // Tokyo Bay clearly visible sweeping right-of-center from 6.5 km to 36 km (j = 26..144)
-      const bayCenterX=178+26*sin(j*PI/120+.3);
-      const bayWidth=34+36*smooth(20,90,j)*(1-smooth(118,162,j));
-      const bayMask=smooth(18,30,j)*(1-smooth(136,162,j))*(1-smooth(bayWidth*.55,bayWidth,abs(i-bayCenterX)+10*n0));
-      // Winding Arakawa & Tama rivers draining into Tokyo Bay
-      const arakawa=abs(i-(118+22*sin(j*PI/75)+8*n1));
-      const tama=abs(j-(46+14*sin(i*PI/128+1.1)+6*n1));
-      const isRiver=(arakawa<2.2&&j<105)||(tama<1.8&&i<165);
-      // Reclaimed Odaiba / Toyosu rectangular port islands inside Tokyo Bay
-      const isOdaiba=bayMask>.52&&j>28&&j<56&&((i&7)>1&&(i&7)<6)&&((j&7)>1&&(j&7)<6)&&random(i>>3,j>>3)>.35;
-      // Rainbow Bridge / Tokyo Bay Aqua-Line crossing
-      const isBridge=bayMask>.48&&abs(j-62)<1.15&&abs(i-bayCenterX)<bayWidth*.85;
+      const n0=f2(i,j,80),n1=f2(i+34,j+58,28),n2=f2(i+10,j+106,10);
+      // Tokyo Bay sweeping dramatically right-of-center from 5.5 km to 38 km
+      const bayCenterX=356+56*sin(j*PI/232+.32);
+      const bayWidth=72+80*smooth(36,176,j)*(1-smooth(236,328,j));
+      const bayMask=smooth(32,56,j)*(1-smooth(272,328,j))*(1-smooth(bayWidth*.55,bayWidth,abs(i-bayCenterX)+18*n0));
+      // Winding Arakawa, Sumida & Tama rivers draining cleanly into Tokyo Bay
+      const arakawa=abs(i-(232+44*sin(j*PI/150)+16*n1));
+      const tama=abs(j-(92+28*sin(i*PI/256+1.1)+12*n1));
+      const isRiver=(arakawa<3.4&&j<210)||(tama<2.8&&i<330);
+      // Reclaimed Odaiba / Toyosu rectangular port islands inside northern Tokyo Bay
+      const isOdaiba=bayMask>.50&&j>48&&j<104&&((i&15)>2&&(i&15)<12)&&((j&15)>2&&(j&15)<12)&&random(i>>4,j>>4)>.30;
+      // Haneda Airport peninsula & criss-crossing runways jutting into western Tokyo Bay!
+      const hdx=i-288,hdy=j-108;
+      const isHanedaPad=bayMask>.35&&abs(hdx)<22&&abs(hdy)<18;
+      const isRunway=isHanedaPad&&(abs(hdx+hdy*.6)<1.8||abs(hdy-hdx*.55)<1.8||abs(hdx-10)<1.6);
+      // Rainbow Bridge (j=68) & Tokyo Bay Aqua-Line (j=148)
+      const isRainbow=bayMask>.46&&abs(j-68)<1.6&&abs(i-bayCenterX)<bayWidth*.75;
+      const isAquaLine=bayMask>.48&&abs(j-148)<1.6&&abs(i-bayCenterX)<bayWidth*.88;
 
-      let r,g,b,lit=0;
+      let r,g,b,emit=0;
       const spark=random(i*17+3,j*29+11);
-      if(isBridge){
-        r=194;g=200;b=210;lit=2;
+      if(isRunway){
+        r=182;g=188;b=196;emit=240; // Glowing Haneda Airport runway strobe lines!
+      }else if(isHanedaPad){
+        r=124+n2*8;g=130+n2*8;b=140+n2*8;emit=spark>.55?140:40;
+      }else if(isRainbow||isAquaLine){
+        r=200;g=206;b=216;emit=225;
       }else if(isOdaiba){
-        r=154+n2*12;g=158+n2*12;b=168+n2*12;lit=spark>.45?3:1;
+        r=148+n2*12;g=154+n2*12;b=166+n2*12;emit=spark>.35?220:95;
       }else if(bayMask>.52){
-        // Deep shimmering Tokyo Bay harbor water
         const depthFade=smooth(.52,.92,bayMask);
-        r=30-depthFade*8+n2*5;g=84-depthFade*14+n2*7;b=130-depthFade*10+n2*9;
-        if(random(i*13,j*19)>.991){r=202;g=230;b=240;}
-        lit=0;
+        r=26-depthFade*8+n2*5;g=78-depthFade*14+n2*7;b=126-depthFade*10+n2*9;
+        if(random(i*13,j*19)>.995){r=198;g=228;b=242;}
+        emit=0;
       }else if(isRiver){
-        r=44+n2*6;g=104+n2*8;b=138+n2*8;lit=0;
+        r=38+n2*6;g=94+n2*8;b=130+n2*8;emit=0;
       }else{
-        // Urban core fades into suburban Kanto & green mountain foothills beyond j > 155 (~38 km)
-        const urbanDensity=1-smooth(92,195,j+24*n0);
+        const urbanDensity=1-smooth(184,396,j+44*n0);
         if(urbanDensity>.32){
-          const hub=n1>.24;
-          r=132+n1*18+n2*10+(hub?16:0);
-          g=136+n1*16+n2*10+(hub?14:0);
-          b=148+n1*16+n2*10+(hub?16:0);
-          // Crisp arterial expressways & pinpoint hub constellations (NO solid cream blobs!)
-          const hwy=((i+j)&31)===0||((i-j)&31)===0;
-          lit=hwy?(spark>.25?2:1):hub?(spark>.70?3:spark>.46?2:spark>.22?1:0):(spark>.82?2:spark>.58?1:0);
+          const hub=n1>.22;
+          r=126+n1*18+n2*10+(hub?16:0);
+          g=130+n1*16+n2*10+(hub?14:0);
+          b=142+n1*16+n2*10+(hub?16:0);
+          // Radiating Shinkansen & Shuto arterial expressways glowing amber
+          const dxC=i-256,dyC=j-48;
+          const ang=Math.atan2(dyC,dxC);
+          const spoke=abs(sin(ang*6))<.048;
+          const ring=abs(sqrt(dxC*dxC+dyC*dyC)-68)<2.8||abs(sqrt(dxC*dxC+dyC*dyC)-136)<2.8;
+          if(spoke||ring)emit=215;
+          else emit=hub?(spark>.55?235:spark>.28?145:55):(spark>.74?150:spark>.48?75:0);
         }else if(urbanDensity>.08){
-          r=98+n1*22+n2*9;g=118+n1*18+n2*9;b=104+n1*16+n2*8;
-          lit=spark>.78?1:0;
+          r=92+n1*20+n2*9;g=114+n1*18+n2*9;b=100+n1*16+n2*8;
+          emit=spark>.76?70:0;
         }else{
-          // Lush green Kanto foothills approaching Chichibu / Tanzawa / Fuji
-          r=66+n1*16+n2*8;g=102+n1*18+n2*8;b=74+n1*12+n2*6;
-          lit=0;
+          r=62+n1*16+n2*8;g=98+n1*18+n2*8;b=70+n1*12+n2*6;
+          emit=0;
         }
       }
-      macro[j*M+i]=((lit<<24)|(channel(b)<<16)|(channel(g)<<8)|channel(r))>>>0;
+      macro[j*M+i]=((emit<<24)|(channel(b)<<16)|(channel(g)<<8)|channel(r))>>>0;
     }
     const macroMips=buildMips(macro,M);
 
-    // 3. Stationary Distant Skyline Clusters (Shinjuku, Marunouchi, Shiodome, Odaiba + Tokyo Tower)
+    // 3. Stationary Iconic Tokyo Districts & Landmarks (repeating every 14 km along flight path)
+    // Every district renders true 3D extruded buildings (front + 3D side + roof + windows + neon signs)
     const clusterPeriod=14000;
     const clusters=[
-      {wx:1650,d:2150,w:960,count:24,maxH:245,tower:false},   // Shinjuku-style dense glass towers
-      {wx:4600,d:3450,w:1180,count:28,maxH:220,tower:true},   // Minato / Tokyo Tower landmark!
-      {wx:8100,d:2650,w:920,count:22,maxH:205,tower:false},   // Marunouchi / Tokyo Station cluster
-      {wx:11500,d:4800,w:1350,count:24,maxH:190,tower:false}, // Shinagawa / Bayfront towers
-      {wx:3100,d:7600,w:1750,count:24,maxH:215,tower:false},  // Far Ikebukuro / Shibuya skyline
-      {wx:9700,d:10600,w:2100,count:22,maxH:200,tower:false}  // Far Yokohama / Bay horizon hub
+      {name:'shibuya',   wx:-1280,d:1460,w:980, depth:460,count:26,maxH:192,neon:1.0, landmark:'shibuya'},    // Left: Shibuya/Akihabara dense neon canyon!
+      {name:'shinjuku',  wx:1620, d:2150,w:1180,depth:560,count:30,maxH:252,neon:.92,landmark:'tocho'},      // Right-mid: Shinjuku Twin Tochō + Cocoon Tower!
+      {name:'minato',    wx:-440, d:3180,w:1220,depth:560,count:28,maxH:232,neon:.72,landmark:'tokyotower'}, // Center-left: 333m Tokyo Tower + Roppongi Hills!
+      {name:'marunouchi',wx:4350, d:2680,w:1120,depth:500,count:26,maxH:218,neon:.65,landmark:'station'},    // Marunouchi / Otemachi glass corporate hub
+      {name:'odaiba',    wx:2750, d:4850,w:1620,depth:660,count:22,maxH:182,neon:.88,landmark:'odaiba'},     // Right-far Bay: Rainbow Bridge + Odaiba Ferris Wheel + Fuji Orb!
+      {name:'ikebukuro', wx:-3150,d:6200,w:1820,depth:740,count:24,maxH:235,neon:.74,landmark:'sunshine'},   // Far-left Ikebukuro / Sunshine 60 skyline
+      {name:'yokohama',  wx:6200, d:8800,w:2200,depth:820,count:24,maxH:248,neon:.78,landmark:'landmark'}    // Far Yokohama Minato Mirai / Bay horizon
     ];
 
     // 4. Stationary Kanto Mountain Ranges & Iconic Mount Fuji 3D Relief (34 km .. 256 km)
-    // 240 smooth logarithmic depth rows evaluated with 100% seamless periodic isotropic world-km noise!
     const RL=2048,RMask=RL-1,RRows=240,periodX=160000;
     const dist=new Float32Array(RRows);
     const elev=new Uint16Array(RRows*RL);
@@ -267,10 +338,10 @@ window.Tokio048 = (() => {
       // Iconic Mount Fuji at stationary distance D = 92 km, framed right-of-center (wx ≈ +10 km)
       const fujiZ=max(0,1-abs(distM-92000)/19500);
       for(let i=0;i<RL;i++){
-        const xKm=i*periodX/(RL*1000); // isotropic world km (0..160 km => xKm*1.6 in [0, 256))
-        const n0=f2p(xKm*1.6,zKm*1.6,32);      // 20 km broad mountain massifs (100% seamless!)
-        const n1=f2p(xKm*1.6+29,zKm*1.6+11,16);// 10 km shoulders
-        const n2=f2p(xKm*1.6+7,zKm*1.6+3,8);   // 5 km detail
+        const xKm=i*periodX/(RL*1000);
+        const n0=f2p(xKm*1.6,zKm*1.6,32);
+        const n1=f2p(xKm*1.6+29,zKm*1.6+11,16);
+        const n2=f2p(xKm*1.6+7,zKm*1.6+3,8);
         const mBroad=.5+.5*n0,mRid=1-abs(n1);
         let h=0,kind=0;
         if(fChichibu>0){
@@ -283,7 +354,6 @@ window.Tokio048 = (() => {
           if(ah>h){h=ah;kind=1;}
         }
         if(fujiZ>0){
-          // Iconic sweeping concave volcanic silhouette of Mount Fuji (3,776 m)
           let dx=abs(i-128);if(dx>RL*.5)dx=RL-dx;
           const r=sqrt((dx/168)**2+((1-fujiZ)*1.02)**2);
           if(r<1.06){
@@ -479,13 +549,43 @@ window.Tokio048 = (() => {
   const facade=[[8,0,15],[3,24,7],[12,22,1],[8,18,2]];
   const stores=[[4,11,2],[14,13,15],[12,5,7],[6,1,8]];
   function city(){
-    if(altCur>2400)return;
+    // Clean handoff to volumetric 3D farTokyo() above 680 m (eliminates pale fogged close-up blocks at 750m+)
+    if(altCur>680)return;
     const tower=687+3100*round((X-687)/3100);
-    // Keep iconic Tokyo Skytree visible well into mid-altitude climb!
+    // Close-up hand-pixelated Skytree sprite below 680 m (seamless handoff to 634m 3D procedural Skytree at >= 680 m)
     panel(tower-39,0,1250,78,380,'skytree',1,false,325);
-    if(altCur>1650)return;
+    // Iconic Skytree Iki (cyan-white) LED core + Tembo Deck rings + pulsing red tip at dusk & night!
+    const glow=sat((dark-.08)/.60+warm*.25);
+    if(glow>.06){
+      const dM=D+1250,k=F/dM,inv=1/dM;
+      const sx=ox+(tower-X)*k,topY=horizon+(Y-380)*k,botY=horizon+Y*k;
+      if(sx>-30&&sx<width+30){
+        const fog=1-exp(-.00124*325),invF=1-fog;
+        const hR=25+125*sun+64*warm,hG=47+147*sun+9*warm,hB=77+144*sun-34*warm;
+        const iki=rgba((86*glow+hR*fog)*invF+hR*fog,(238*glow+hG*fog)*invF+hG*fog,(255*glow+hB*fog)*invF+hB*fog);
+        const miyabi=rgba(198*invF+hR*fog,124*invF+hG*fog,255*invF+hB*fog);
+        const deckCol=rgba(255*invF+hR*fog,246*invF+hG*fog,210*invF+hB*fog);
+        const y0=max(0,round(topY)),y1=min(height,round(botY));
+        for(let y=y0;y<y1;y++){
+          const u=(y-topY)/max(1,botY-topY);
+          const col=(abs(u-.38)<.018||abs(u-.24)<.014)?deckCol:u>.38?iki:miyabi;
+          const half=(abs(u-.38)<.018)?max(2,round(7*k)):(abs(u-.24)<.014)?max(1,round(4.5*k)):max(0,round((.6+u*1.8)*k));
+          const rowOff=y*width;
+          for(let x=max(0,round(sx-half));x<=min(width-1,round(sx+half));x++){
+            if(depthMap[rowOff+x]<=inv+1e-6){px[rowOff+x]=col;depthMap[rowOff+x]=inv;}
+          }
+        }
+        if(sin(clock*3.4)>-.2&&y0>1){
+          const bx=round(sx);
+          if(bx>=1&&bx<width-1){
+            const red=rgba(255,66,58);
+            px[y0*width+bx]=red;px[(y0-1)*width+bx]=red;
+          }
+        }
+      }
+    }
     const road=floor((X+1)/68), reach=ceil((D+73)*range/68)+1;
-    if(altCur<900){
+    if(altCur<560){
       for(let i=road-reach;i<=road+reach;i++){
         for(let j=0;j<3;j++){
           const k=i*3+j;
@@ -502,7 +602,7 @@ window.Tokio048 = (() => {
         }
       }
     }
-    const maxRow=altCur>850?12:15;
+    const maxRow=altCur>520?6:altCur>380?10:15;
     for(let row=0;row<maxRow;row++){
       const z0=row<2?77+row*33:row<12?154+(row-2)*76:1070+(row-12)*320;
       const span=row<2?21:row<5?30:row<12?43:66;
@@ -631,6 +731,32 @@ window.Tokio048 = (() => {
     panel(x-w*.5,base+.08,z,w,h,key,1,!right);
     const inset=h>2?.45:.78;
     ground(x-w*.5+inset,base+h-.15,z+.02,w-inset*2,h*.51,0xc3cfd2);
+    // Crisp glowing headlights & ruby taillights on Sumida riverside traffic at dusk & night
+    if(dark>.12||warm>.35){
+      const d=D+z;
+      if(d>1&&abs(x-X)<d*range+w){
+        const k=F/d,inv=1/(d-.06);
+        const fx=right?x+w*.48:x-w*.48,rx=right?x-w*.48:x+w*.48;
+        const headX=round(ox+(fx-X)*k),tailX=round(ox+(rx-X)*k);
+        const ly=round(horizon+(Y-(base+.62))*k);
+        if(ly>=1&&ly<height-1){
+          const headC=rgba(255,244,196),beamC=rgba(255,214,132),tailC=rgba(255,44,44);
+          const dir=right?1:-1;
+          if(headX>=1&&headX<width-1){
+            const idx=ly*width+headX;
+            if(depthMap[idx]<=inv+1e-5){px[idx]=headC;depthMap[idx]=inv;}
+            for(let b=1;b<=3;b++){
+              const bx=headX+dir*b;
+              if(bx>=0&&bx<width&&depthMap[(ly+1)*width+bx]<=inv+1e-5)px[(ly+1)*width+bx]=beamC;
+            }
+          }
+          if(tailX>=1&&tailX<width-1){
+            const idx=ly*width+tailX;
+            if(depthMap[idx]<=inv+1e-5){px[idx]=tailC;depthMap[idx]=inv;}
+          }
+        }
+      }
+    }
   }
   function drive(t,r){
     for(let dir=-1;dir<=1;dir+=2){
@@ -650,7 +776,7 @@ window.Tokio048 = (() => {
     }
   }
 
-  // Sumida River with ripples & reflections (bounded to true Sumida river channel width!)
+  // Sumida River with ripples & bright nighttime neon/streetlamp reflections
   const period=4096/(2*PI),wave=Float32Array.from({length:4096},(_,i)=>sin(i/period));
   function river(){
     if(altCur>680)return;
@@ -658,6 +784,7 @@ window.Tokio048 = (() => {
     if(first>=height)return;
     const sea=solid(0x24849c),foam=solid(0xe6fff1);
     const r=sea&255,g=sea>>>8&255,b=sea>>>16&255;
+    const reflBoost=dark*.32;
     for(let y=first;y<height;y++){
       const inv=(y+.5-horizon)/(Y*F),scale=F*inv,z=1/inv-D;
       // Only fill the real Sumida river channel (near bank is at z = -150 m)
@@ -670,7 +797,12 @@ window.Tokio048 = (() => {
         const q=wave[a&4095]+.53*wave[beta&4095]+.48*wave[gamma&4095];
         const sy=max(0,min(first-1,round(offset+amp*q)));
         const col=px[sy*width+min(width-1,max(0,x+round(q*5)))]||sea;
-        px[i]=q>1.86?foam:rgba(.57*r+.43*(col&255)+q*10,.57*g+.43*(col>>8&255)+q*13,.57*b+.43*(col>>16&255)+q*14);
+        const cr=col&255,cg=col>>8&255,cb=col>>16&255;
+        // Let vivid neon & warm streetlamps shimmer strongly across dark night ripples!
+        const bright=dark>.15&&(cr>145||cg>145||cb>175);
+        const wMix=bright?(.55+reflBoost):.43;
+        const sMix=1-wMix;
+        px[i]=q>1.86?foam:rgba(sMix*r+wMix*cr+q*(bright?14:10),sMix*g+wMix*cg+q*(bright?15:13),sMix*b+wMix*cb+q*(bright?16:14));
         depthMap[i]=inv;
       }
     }
@@ -729,108 +861,331 @@ window.Tokio048 = (() => {
     }
   }
 
-  // --- Continuous V0.4.32 Greater Tokyo, Tokyo Bay, Skyline Clusters, Kanto Mountains & Mount Fuji ---
+  // --- Continuous Volumetric 3D Greater Tokyo, Iconic Landmarks, Shinkansen, Tokyo Bay & Mount Fuji ---
+  const NEON_PAL=[
+    [255,48,136], // Shibuya magenta
+    [46,234,255], // Electric cyan
+    [255,182,56], // Warm izakaya gold
+    [255,62,68],  // Akihabara crimson
+    [82,255,164], // Arcade mint
+    [194,112,255],// Shinjuku violet
+    [255,242,190] // Bright white-gold
+  ];
+
   function farTokyo(){
     const fw=getFarWorld();
     const eyeH=max(1.5,Y);
     const limitDist=sqrt(R2*eyeH);
     const yStart=max(0,floor(horizonCurve));
-    const hazeR=25+135*sun+64*warm,hazeG=47+147*sun+12*warm,hazeB=77+144*sun-32*warm;
-    const nightGlow=sat((dark-.08)/.65+warm*.28);
-    const lightR=.26+.74*sun+.18*warm,lightG=.33+.67*sun-.04*warm,lightB=.50+.50*sun-.14*warm;
+    const nightGlow=sat((dark-.06)/.62+warm*.30);
+    // Subtle authentic warm-indigo metropolis haze glow at night (never flat grey!)
+    const hazeR=24+135*sun+66*warm+22*dark*nightGlow;
+    const hazeG=44+147*sun+12*warm+10*dark*nightGlow;
+    const hazeB=76+144*sun-32*warm+18*dark*nightGlow;
+    const lightR=.25+.75*sun+.19*warm,lightG=.32+.68*sun-.04*warm,lightB=.50+.50*sun-.14*warm;
+    const blink=sin(clock*3.4)>0;
 
-    // 1. Stationary Far Skyline Clusters (Shinjuku, Minato/Tokyo Tower, Marunouchi, Bayfront)
-    // Drawn into depthMap behind close-up Sumida buildings, occluding the ground & mountains behind them.
-    if(altCur<12000){
-      const blink=sin(clock*3.4)>0;
-      const periodC=fw.clusterPeriod;
-      for(const cl of fw.clusters){
-        const dM=cl.d+D;
-        if(dM>limitDist)continue;
-        const k=F/dM;
-        const baseY=horizon+k*(eyeH+dM*dM/R2);
-        if(baseY-cl.maxH*k>=height||baseY<0)continue;
-        const inv=1/dM;
-        const fog=smooth(2400,62000+altCur*2.8,dM)*.78;
-        const invFog=1-fog;
-        const spanX=(width*.5)/k+cl.w;
-        const p0=floor((X-spanX-cl.wx)/periodC),p1=ceil((X+spanX-cl.wx)/periodC);
-        for(let p=p0;p<=p1;p++){
-          const cx=cl.wx+p*periodC;
-          for(let b=0;b<cl.count;b++){
-            const seed=p*919+b*37+cl.d;
-            const off=(b/(cl.count-1)-.5)*cl.w+(random(seed,1)-.5)*28;
-            const bw=26+random(seed,2)*46;
-            const distFromCore=abs(off)/(cl.w*.55);
-            const bh=max(26,cl.maxH*(1-.55*distFromCore*distFromCore)*(.55+.45*random(seed,3)));
-            const bx=cx+off;
-            const left=ox+(bx-bw*.5-X)*k;
-            const x0=max(0,round(left)),x1=min(width,round(left+bw*k));
-            if(x0>=x1)continue;
-            const latDrop=((x0+x1)*.5-ox)**2*dM/(R2*F);
-            const y1=min(height,round(baseY+latDrop));
-            const y0=max(0,round(baseY+latDrop-bh*k));
-            if(y0>=y1)continue;
-            // Stepped pixel building palette (sunlit left face, shaded right face)
-            const tone=random(seed,4);
-            const baseR=tone>.6?154:tone>.3?126:104;
-            const baseG=tone>.6?166:tone>.3?142:120;
-            const baseB=tone>.6?180:tone>.3?162:142;
-            const litCol=rgba(
-              (baseR*lightR+5*dark)*invFog+hazeR*fog,
-              (baseG*lightG+9*dark)*invFog+hazeG*fog,
-              (baseB*lightB+16*dark)*invFog+hazeB*fog
-            );
-            const shdCol=rgba(
-              (baseR*.74*lightR+4*dark)*invFog+hazeR*fog,
-              (baseG*.78*lightG+8*dark)*invFog+hazeG*fog,
-              (baseB*.86*lightB+15*dark)*invFog+hazeB*fog
-            );
-            const winCol=rgba(
-              (246*invFog+hazeR*fog),
-              (208*invFog+hazeG*fog),
-              (132*invFog+hazeB*fog)
-            );
-            const split=x0+max(1,round((x1-x0)*.62));
-            for(let y=y0;y<y1;y++){
-              const rowOff=y*width;
-              const winRow=nightGlow>.12&&((y-y0)&1)===1&&(y-y0)>1;
-              for(let x=x0;x<x1;x++){
-                const idx=rowOff+x;
-                if(depthMap[idx]>inv)continue;
-                if(winRow&&((x-x0)&1)===0&&random(x*7+seed,y*11)>.62){
-                  px[idx]=winCol;
-                }else{
-                  px[idx]=x<split?litCol:shdCol;
-                }
-                depthMap[idx]=inv;
+    // Fast earth-curved Z-buffered pixel helper for procedural landmarks
+    const putPx=(x,y,inv,col)=>{
+      if(x<0||x>=width||y<0||y>=height)return;
+      const idx=y*width+x;
+      if(depthMap[idx]<=inv){px[idx]=col;depthMap[idx]=inv;}
+    };
+
+    // Volumetric 3D Extruded Building Renderer (front facade + 3D perspective roof + shaded 3D side wall + office windows + Japanese neon signage!)
+    function farBox(wx,baseElev,dZ,bw,bh,bLen,seed,neonProb,bStyle=0){
+      const dFront=dZ+D,dBack=dFront+bLen;
+      if(dFront<80||dFront>limitDist)return;
+      const kF=F/dFront;
+      const sx0=ox+(wx-X)*kF,sx1=ox+(wx+bw-X)*kF;
+      if(sx1<0||sx0>=width||sx1-sx0<.8)return;
+      const invF=1/dFront,invB=1/dBack;
+      const latF=((sx0+sx1)*.5-ox)**2*dFront/(R2*F);
+      const yBotF=horizon+kF*(eyeH-baseElev+dFront*dFront/R2)+latF;
+      const yTopF=horizon+kF*(eyeH-(baseElev+bh)+dFront*dFront/R2)+latF;
+      if(yTopF>=height||yBotF<0)return;
+
+      const fog=smooth(2200,66000+altCur*2.8,dFront)*.74;
+      const invFog=1-fog;
+
+      // Curated Tokyo architectural material palette (glass curtain wall, pale concrete, dark slate, warm travertine)
+      const tone=random(seed,4);
+      let baseR,baseG,baseB;
+      if(bStyle===1){baseR=184;baseG=196;baseB=210;} // bright silver/white landmark glass
+      else if(bStyle===2){baseR=84;baseG=104;baseB=134;} // sleek dark corporate curtain-wall
+      else if(tone>.72){baseR=166;baseG=176;baseB=190;}
+      else if(tone>.46){baseR=136;baseG=148;baseB=166;}
+      else if(tone>.22){baseR=154;baseG=146;baseB=138;}
+      else{baseR=104;baseG=118;baseB=138;}
+
+      const frontCol=rgba(
+        (baseR*lightR+5*dark)*invFog+hazeR*fog,
+        (baseG*lightG+9*dark)*invFog+hazeG*fog,
+        (baseB*lightB+17*dark)*invFog+hazeB*fog
+      );
+      const frontAlt=rgba(
+        (baseR*.88*lightR+4*dark)*invFog+hazeR*fog,
+        (baseG*.90*lightG+8*dark)*invFog+hazeG*fog,
+        (baseB*.94*lightB+16*dark)*invFog+hazeB*fog
+      );
+      const sideCol=rgba(
+        (baseR*.64*lightR+3*dark)*invFog+hazeR*fog,
+        (baseG*.69*lightG+6*dark)*invFog+hazeG*fog,
+        (baseB*.79*lightB+14*dark)*invFog+hazeB*fog
+      );
+      const roofCol=rgba(
+        (min(235,baseR*1.12+10)*lightR+4*dark)*invFog+hazeR*fog,
+        (min(235,baseG*1.12+10)*lightG+7*dark)*invFog+hazeG*fog,
+        (min(235,baseB*1.10+12)*lightB+13*dark)*invFog+hazeB*fog
+      );
+      const parapetCol=rgba(
+        (min(250,baseR*1.26+18)*lightR+5*dark)*invFog+hazeR*fog,
+        (min(250,baseG*1.24+16)*lightG+8*dark)*invFog+hazeG*fog,
+        (min(250,baseB*1.20+16)*lightB+14*dark)*invFog+hazeB*fog
+      );
+
+      // Nighttime office window palette (warm golden + crisp daylight-white + soft cyan office floors)
+      const winWarm=rgba(252*invFog+hazeR*fog,210*invFog+hazeG*fog,124*invFog+hazeB*fog);
+      const winCool=rgba(222*invFog+hazeR*fog,238*invFog+hazeG*fog,255*invFog+hazeB*fog);
+      const winGold=rgba(255*invFog+hazeR*fog,178*invFog+hazeG*fog,84*invFog+hazeB*fog);
+      const winTint=random(seed,8)>.42?winWarm:(random(seed,9)>.45?winCool:winGold);
+
+      // Optional glowing vertical / rooftop Japanese neon sign (vibrant day & blazing at dusk/night!)
+      const hasNeon=neonProb>0&&random(seed,11)<neonProb;
+      const nRGB=NEON_PAL[floor(random(seed,12)*NEON_PAL.length)];
+      const nBoost=nightGlow>.08?(.48+.52*nightGlow):(.34+.56*sun);
+      const neonCol=rgba(
+        min(255,nRGB[0]*nBoost+(nightGlow>.1?38*nightGlow:0))*invFog+hazeR*fog,
+        min(255,nRGB[1]*nBoost+(nightGlow>.1?22*nightGlow:0))*invFog+hazeG*fog,
+        min(255,nRGB[2]*nBoost+(nightGlow>.1?28*nightGlow:0))*invFog+hazeB*fog
+      );
+      const nRGB2=NEON_PAL[floor(random(seed,13)*NEON_PAL.length)];
+      const neonCol2=rgba(
+        min(255,nRGB2[0]*nBoost+(nightGlow>.1?36*nightGlow:0))*invFog+hazeR*fog,
+        min(255,nRGB2[1]*nBoost+(nightGlow>.1?20*nightGlow:0))*invFog+hazeG*fog,
+        min(255,nRGB2[2]*nBoost+(nightGlow>.1?26*nightGlow:0))*invFog+hazeB*fog
+      );
+
+      // 1) Front Facade
+      const x0=max(0,round(sx0)),x1=min(width,round(sx1));
+      const y0=max(0,round(yTopF)),y1=min(height,round(yBotF));
+      const pw=x1-x0,ph=y1-y0;
+      const vSignSide=random(seed,14)>.5;
+      const vSignW=pw>=7?max(1,min(2,floor(pw*.18))):0;
+      const vSignX=vSignSide?x0+1:x1-1-vSignW;
+      const vSignY0=y0+max(1,floor(ph*.18)),vSignY1=y0+floor(ph*.76);
+      const crownSign=hasNeon&&ph>=6&&pw>=5&&random(seed,15)>.45;
+
+      for(let y=y0;y<y1;y++){
+        const dy=y-y0;
+        const rowOff=y*width;
+        const isFloorBand=(dy&1)===1&&dy>0&&dy<ph-1;
+        const floorLit=isFloorBand&&nightGlow>.10&&random(seed+dy*13,7)>.30;
+        const rowTone=isFloorBand&&dark<.5?frontAlt:frontCol;
+        const inCrown=crownSign&&dy>=1&&dy<=min(2,ph-2);
+        const inVSign=hasNeon&&vSignW>0&&y>=vSignY0&&y<=vSignY1&&((y-vSignY0)%5)!==4;
+        for(let x=x0;x<x1;x++){
+          const idx=rowOff+x;
+          if(depthMap[idx]>invF)continue;
+          const dx=x-x0;
+          let col=rowTone;
+          if(dy===0){
+            col=parapetCol;
+          }else if(inCrown&&dx>=1&&dx<pw-1){
+            col=neonCol2;
+          }else if(inVSign&&x>=vSignX&&x<vSignX+vSignW){
+            col=neonCol;
+          }else if(floorLit&&((dx&1)===1||pw<5)&&dx>0&&dx<pw-1){
+            // Clustered architectural office rooms (blocks of 2-3 lit windows, realistic dark offices)
+            const roomHash=random(seed+(dx>>1)*19,dy*29);
+            if(roomHash>.46)col=roomHash>.84?winCool:winTint;
+          }
+          px[idx]=col;
+          depthMap[idx]=invF;
+        }
+      }
+
+      // 2) 3D Perspective Roof & Side Wall (computed via back edge at dBack)
+      const kB=F/dBack;
+      const bx0=ox+(wx-X)*kB,bx1=ox+(wx+bw-X)*kB;
+      const latB=((bx0+bx1)*.5-ox)**2*dBack/(R2*F);
+      const yRoofBack=horizon+kB*(eyeH-(baseElev+bh)+dBack*dBack/R2)+latB;
+      const yBotBack=horizon+kB*(eyeH-baseElev+dBack*dBack/R2)+latB;
+
+      // Top Roof Quad (visible whenever camera altitude > building roof!)
+      if(eyeH>baseElev+bh&&yRoofBack<yTopF-.4){
+        const ry0=max(0,round(yRoofBack)),ry1=min(height,round(yTopF));
+        const rSpan=max(1,yTopF-yRoofBack);
+        const hasHelipad=bh>135&&(x1-x0)>=8&&(ry1-ry0)>=4;
+        for(let y=ry0;y<ry1;y++){
+          const t=sat((y-yRoofBack)/rSpan);
+          const lx=bx0+(sx0-bx0)*t,rx=bx1+(sx1-bx1)*t;
+          const cx0=max(0,round(lx)),cx1=min(width,round(rx));
+          if(cx0>=cx1)continue;
+          const invRow=invB+(invF-invB)*t;
+          const rowOff=y*width;
+          const isBackEdge=y===ry0;
+          const midY=hasHelipad&&abs(t-.5)<.18;
+          for(let x=cx0;x<cx1;x++){
+            const idx=rowOff+x;
+            if(depthMap[idx]>invRow)continue;
+            let c=isBackEdge?parapetCol:roofCol;
+            if(midY&&abs(x-(cx0+cx1)*.5)<1.2)c=nightGlow>.2?winWarm:parapetCol;
+            px[idx]=c;
+            depthMap[idx]=invRow;
+          }
+        }
+      }
+
+      // Shaded 3D Side Wall (left face if building is right of camera, right face if left of camera)
+      const showLeft=wx>X+2,showRight=wx+bw<X-2;
+      if(showLeft||showRight){
+        const nx=showLeft?sx0:sx1,fx=showLeft?bx0:bx1;
+        const cStart=max(0,round(min(nx,fx))),cEnd=min(width,round(max(nx,fx)));
+        const spanC=nx-fx;
+        if(cEnd>cStart&&abs(spanC)>.5){
+          for(let x=cStart;x<cEnd;x++){
+            const t=sat((x-fx)/spanC);
+            const yt=yRoofBack+(yTopF-yRoofBack)*t;
+            const yb=yBotBack+(yBotF-yBotBack)*t;
+            const sy0=max(0,round(yt)),sy1=min(height,round(yb));
+            if(sy0>=sy1)continue;
+            const invCol=invB+(invF-invB)*t;
+            for(let y=sy0;y<sy1;y++){
+              const idx=y*width+x;
+              if(depthMap[idx]>invCol)continue;
+              const dy=y-sy0;
+              let c=sideCol;
+              if(nightGlow>.12&&(dy&1)===1&&dy>1&&((x+seed)&1)===0&&random(seed+x*11,dy*17)>.68){
+                c=winTint;
               }
-            }
-            // Blinking red aviation beacon atop tall skyscrapers
-            if(bh>155&&y0>1&&(blink||(b&1)===0)){
-              const mx=(x0+x1)>>1,bi=(y0-1)*width+mx;
-              if(mx>=0&&mx<width&&depthMap[bi]<=inv){px[bi]=rgba(255,78,66);depthMap[bi]=inv;}
+              px[idx]=c;
+              depthMap[idx]=invCol;
             }
           }
-          // Iconic Tokyo Tower red-and-white lattice spire in the Minato cluster!
-          if(cl.tower){
-            const tx=ox+(cx-X)*k,th=333*k;
-            if(tx>-24&&tx<width+24&&th>4){
-              const latDrop=(tx-ox)**2*dM/(R2*F);
-              const ty1=min(height,round(baseY+latDrop));
-              const ty0=max(0,round(baseY+latDrop-th));
-              const red=rgba((214*lightR+24*nightGlow)*invFog+hazeR*fog,(66*lightG+10*nightGlow)*invFog+hazeG*fog,(52*lightB)*invFog+hazeB*fog);
-              const wht=rgba((235*lightR+18*nightGlow)*invFog+hazeR*fog,(232*lightG+16*nightGlow)*invFog+hazeG*fog,(226*lightB)*invFog+hazeB*fog);
-              for(let y=ty0;y<ty1;y++){
-                const u=(y-ty0)/max(1,ty1-ty0);
-                const half=max(0,round((.5+pow(u,1.9)*19*k)));
-                const x0=max(0,round(tx-half)),x1=min(width-1,round(tx+half));
-                const band=((u*7)|0)&1;
-                const col=band?wht:red;
-                const rowOff=y*width;
-                for(let x=x0;x<=x1;x++){
-                  if(depthMap[rowOff+x]<=inv){px[rowOff+x]=col;depthMap[rowOff+x]=inv;}
-                }
+        }
+      }
+
+      // Rooftop red aviation obstruction beacon on skyscrapers > 110 m
+      if(bh>110&&y0>1&&(blink||((seed&1)===0))){
+        const mx=(x0+x1)>>1;
+        putPx(mx,y0-1,invF,rgba(255,64,54));
+        if(nightGlow>.3)putPx(mx,y0-2,invF,rgba(255,112,96));
+      }
+    }
+
+    // 1. Procedural 3D Tokyo Skytree (634 m!) — seamless handoff from close-up sprite at alt >= 680 m up to 14,000 m!
+    if(altCur>=680&&altCur<14000){
+      const dM=1250+D;
+      if(dM<limitDist){
+        const k=F/dM,inv=1/dM;
+        const spanX=(width*.5)/k+120;
+        const t0=floor((X-spanX-687)/3100),t1=ceil((X+spanX-687)/3100);
+        const fog=smooth(2400,66000+altCur*2.8,dM)*.62,invFog=1-fog;
+        // Smoothly grow from close-up sprite height (380m) at 680m to full iconic 634m spire by 1450m
+        const skyH=380+254*smooth(680,1450,altCur);
+        const baseY=horizon+k*(eyeH+dM*dM/R2);
+        const steelLit=rgba((214*lightR+12*dark)*invFog+hazeR*fog,(224*lightG+16*dark)*invFog+hazeG*fog,(236*lightB+24*dark)*invFog+hazeB*fog);
+        const steelShd=rgba((154*lightR+8*dark)*invFog+hazeR*fog,(168*lightG+12*dark)*invFog+hazeG*fog,(188*lightB+20*dark)*invFog+hazeB*fog);
+        const ikiGlow=rgba(86*invFog+hazeR*fog,238*invFog+hazeG*fog,255*invFog+hazeB*fog);
+        const miyabiGlow=rgba(196*invFog+hazeR*fog,124*invFog+hazeG*fog,255*invFog+hazeB*fog);
+        const deckLit=rgba(255*invFog+hazeR*fog,246*invFog+hazeG*fog,216*invFog+hazeB*fog);
+        for(let ti=t0;ti<=t1;ti++){
+          const twx=687+ti*3100;
+          const sx=ox+(twx-X)*k;
+          if(sx<-40||sx>width+40)continue;
+          const latDrop=(sx-ox)**2*dM/(R2*F);
+          const y1=min(height,round(baseY+latDrop));
+          const y0=max(0,round(baseY+latDrop-skyH*k));
+          const th=max(1,y1-y0);
+          for(let y=y0;y<y1;y++){
+            const u=(y-y0)/th; // 0 = antenna tip, 1 = tripod base
+            const isGalleria=abs(u-.29)<.022;
+            const isTembo=abs(u-.44)<.030;
+            const halfM=u<.22?1.8+u*10:isGalleria?17:isTembo?24:(8+pow((u-.22)/.78,1.55)*34);
+            const halfPx=max(0,round(halfM*k));
+            const lx=max(0,round(sx-halfPx)),rx=min(width-1,round(sx+halfPx));
+            const rowOff=y*width;
+            for(let x=lx;x<=rx;x++){
+              if(depthMap[rowOff+x]>inv)continue;
+              let col=x<=sx?steelLit:steelShd;
+              if(nightGlow>.12){
+                if(isTembo||isGalleria)col=deckLit;
+                else if(abs(x-sx)<=max(0,halfPx*.42))col=u>.44?ikiGlow:miyabiGlow;
+                else if(((y+x)&3)===0&&u>.44)col=ikiGlow;
+              }else if(isTembo||isGalleria){
+                col=rgba((110*lightR)*invFog+hazeR*fog,(158*lightG)*invFog+hazeG*fog,(196*lightB)*invFog+hazeB*fog);
+              }
+              px[rowOff+x]=col;
+              depthMap[rowOff+x]=inv;
+            }
+          }
+          // Flashing red beacon at antenna tip
+          if(y0>1&&(blink||nightGlow>.3)){
+            const bx=round(sx);
+            putPx(bx,y0-1,inv,rgba(255,62,56));
+            putPx(bx,y0-2,inv,rgba(255,96,84));
+          }
+        }
+      }
+    }
+
+    // 2. Elevated Shuto Expressway & Animated N700S Shinkansen Viaducts (z = 560 m & z = 1480 m)
+    if(altCur>120&&altCur<6500){
+      const viaducts=[{z:580,elev:26,h:8,shinkansen:true},{z:1480,elev:24,h:7,shinkansen:false}];
+      for(const v of viaducts){
+        const dM=v.z+D;
+        if(dM>limitDist)continue;
+        const k=F/dM,inv=1/dM;
+        const baseY=horizon+k*(eyeH+dM*dM/R2);
+        const deckY=horizon+k*(eyeH-v.elev+dM*dM/R2);
+        if(deckY>=height||baseY<0)continue;
+        const fog=smooth(2200,66000+altCur*2.8,dM)*.70,invFog=1-fog;
+        const deckCol=rgba((126*lightR+5*dark)*invFog+hazeR*fog,(134*lightG+8*dark)*invFog+hazeG*fog,(146*lightB+15*dark)*invFog+hazeB*fog);
+        const pierCol=rgba((96*lightR+4*dark)*invFog+hazeR*fog,(104*lightG+7*dark)*invFog+hazeG*fog,(118*lightB+14*dark)*invFog+hazeB*fog);
+        const lampCol=rgba(255*invFog+hazeR*fog,198*invFog+hazeG*fog,104*invFog+hazeB*fog);
+        const headCol=rgba(255*invFog+hazeR*fog,246*invFog+hazeG*fog,208*invFog+hazeB*fog);
+        const tailCol=rgba(255*invFog+hazeR*fog,54*invFog+hazeG*fog,52*invFog+hazeB*fog);
+        const deckH=max(1,round(v.h*k));
+        const step=dM/F;
+        let wx=X-ox*step;
+        for(let x=0;x<width;x++,wx+=step){
+          const latDrop=(x-ox)**2*dM/(R2*F);
+          const dy0=round(deckY+latDrop),dy1=min(height,dy0+deckH);
+          const py1=min(height,round(baseY+latDrop));
+          for(let y=max(0,dy0);y<dy1;y++)putPx(x,y,inv,y===dy0&&nightGlow>.18&&(floor(wx*.025)&3)===0?lampCol:deckCol);
+          // Supporting concrete viaduct piers every 75 m
+          if(mod(wx,75)<7){
+            for(let y=max(0,dy1);y<py1;y++)putPx(x,y,inv,pierCol);
+          }
+          // Streaming expressway traffic lights at dusk & night!
+          if(nightGlow>.12&&dy0>1){
+            const flowR=mod(wx-clock*34,62),flowL=mod(wx+clock*31,58);
+            if(flowR<4.5)putPx(x,dy0-1,inv,headCol);
+            else if(flowL<4.5)putPx(x,dy0-1,inv,tailCol);
+          }
+        }
+        // Sleek animated N700S Shinkansen bullet train gliding across Tokyo!
+        if(v.shinkansen){
+          const trainPeriod=2400;
+          const trainX=mod(clock*82,trainPeriod);
+          const spanX=(width*.5)/k+420;
+          const p0=floor((X-spanX-trainX)/trainPeriod),p1=ceil((X+spanX-trainX)/trainPeriod);
+          const bodyCol=rgba((244*lightR+18*nightGlow)*invFog+hazeR*fog,(248*lightG+20*nightGlow)*invFog+hazeG*fog,(254*lightB+22*nightGlow)*invFog+hazeB*fog);
+          const stripeCol=rgba((28*lightR+10*nightGlow)*invFog+hazeR*fog,(98*lightG+26*nightGlow)*invFog+hazeG*fog,(206*lightB+48*nightGlow)*invFog+hazeB*fog);
+          const winCol=rgba(255*invFog+hazeR*fog,234*invFog+hazeG*fog,166*invFog+hazeB*fog);
+          for(let p=p0;p<=p1;p++){
+            const tx0=trainX+p*trainPeriod,tLen=210;
+            const sx0=max(0,round(ox+(tx0-X)*k)),sx1=min(width,round(ox+(tx0+tLen-X)*k));
+            if(sx0>=sx1)continue;
+            const tH=max(2,round(4.6*k));
+            for(let x=sx0;x<sx1;x++){
+              const latDrop=(x-ox)**2*dM/(R2*F);
+              const ty1=round(deckY+latDrop),ty0=ty1-tH;
+              for(let y=max(0,ty0);y<min(height,ty1);y++){
+                const isStripe=y===ty1-1;
+                const isWin=nightGlow>.12&&y===ty0+1&&((x-sx0)&1)===0;
+                putPx(x,y,inv+1e-7,isStripe?stripeCol:isWin?winCol:bodyCol);
               }
             }
           }
@@ -838,8 +1193,337 @@ window.Tokio048 = (() => {
       }
     }
 
-    // 2. Continuous Earth-Curved Greater Tokyo + Tokyo Bay Ground Plane (y = yStart .. height-1)
-    // Shares exact spherical earth limb curvature with WindClouds at high altitude and respects Z-buffer!
+    // 3. Continuous Volumetric 3D Mid-Range Tokyo Urban Carpet (z = 290 m .. 7,200 m)
+    // Slim, crisp, vertically-proportioned Japanese towers & mid-rises across all mid/high altitudes (ZERO flat shoeboxes!)
+    if(altCur>80&&altCur<7500){
+      const bands=[
+        {z:290,  span:54,  wMin:22, wMax:38, depth:34, hMin:20, hMax:64,  neon:.70},
+        {z:460,  span:62,  wMin:24, wMax:44, depth:38, hMin:24, hMax:82,  neon:.66},
+        {z:680,  span:74,  wMin:28, wMax:50, depth:44, hMin:28, hMax:98,  neon:.62},
+        {z:960,  span:88,  wMin:30, wMax:56, depth:48, hMin:30, hMax:114, neon:.58},
+        {z:1340, span:104, wMin:34, wMax:62, depth:54, hMin:34, hMax:128, neon:.54},
+        {z:1820, span:124, wMin:38, wMax:68, depth:60, hMin:36, hMax:138, neon:.50},
+        {z:2460, span:148, wMin:44, wMax:78, depth:68, hMin:38, hMax:146, neon:.46},
+        {z:3320, span:178, wMin:48, wMax:88, depth:78, hMin:40, hMax:152, neon:.42},
+        {z:4520, span:218, wMin:56, wMax:98, depth:88, hMin:42, hMax:158, neon:.38},
+        {z:6200, span:268, wMin:64, wMax:112,depth:96, hMin:44, hMax:164, neon:.34}
+      ];
+      for(let bi=0;bi<bands.length;bi++){
+        const B=bands[bi];
+        const dM=B.z+D;
+        if(dM>limitDist)continue;
+        // Hand off cleanly from close-up Sumida city() below 560 m
+        if(altCur<560&&bi<2)continue;
+        if(altCur<380&&bi<3)continue;
+        const k=F/dM;
+        const baseY=horizon+k*(eyeH+dM*dM/R2);
+        if(baseY-(B.hMax*1.4)*k>=height||baseY<0)continue;
+        const rSpan=(width*.5)/k+B.span*2;
+        const i0=floor((X-rSpan)/B.span)-1,i1=ceil((X+rSpan)/B.span)+1;
+        for(let i=i0;i<=i1;i++){
+          const seed=bi*20011+i*97+17;
+          const wx=i*B.span+(random(seed,1)-.5)*B.span*.38;
+          const rivGap=abs(mod(wx+1800,3400)-1800)<140;
+          if(rivGap||random(seed,2)<.14)continue;
+          // Slim realistic tower proportions (never stretched into wide warehouse boxes!)
+          const bw=B.wMin+(B.wMax-B.wMin)*random(seed,3);
+          const bLen=B.depth*(.68+.48*random(seed,5));
+          const zJit=(random(seed,6)-.5)*B.depth*1.35;
+          const node=abs(sin(wx*.0011+bi*.85))>.72;
+          const bh=(B.hMin+(B.hMax-B.hMin)*pow(random(seed,7),node?.52:1.25))*(node?1.36:1);
+          farBox(wx,0,B.z+zJit,bw,bh,bLen,seed,node?B.neon*1.32:B.neon*.55,node&&bh>100?2:0);
+          // Secondary staggered neighbor building in wider far slots so mid-altitude Tokyo stays richly populated!
+          if(bi>=4&&random(seed,19)>.34){
+            const s2=seed+503;
+            const bw2=B.wMin+(B.wMax-B.wMin)*random(s2,3);
+            const bh2=(B.hMin+(B.hMax-B.hMin)*pow(random(s2,7),1.15))*(node?1.18:.95);
+            farBox(wx+bw+8+random(s2,1)*22,0,B.z+zJit+(random(s2,6)-.5)*B.depth*1.1,bw2,bh2,bLen*.88,s2,B.neon*.62,0);
+          }
+        }
+      }
+    }
+
+    // 4. Stationary Iconic Tokyo Districts & Hand-Crafted Landmarks (Shibuya, Shinjuku, Minato/Tokyo Tower, Marunouchi, Odaiba/Rainbow Bridge, Yokohama)
+    if(altCur<12500){
+      const periodC=fw.clusterPeriod;
+      for(const cl of fw.clusters){
+        const dM=cl.d+D;
+        if(dM>limitDist)continue;
+        const k=F/dM;
+        const baseY=horizon+k*(eyeH+dM*dM/R2);
+        if(baseY-(cl.maxH+110)*k>=height||baseY<0)continue;
+        const inv=1/dM;
+        const fog=smooth(2400,66000+altCur*2.8,dM)*.72;
+        const invFog=1-fog;
+        const spanX=(width*.5)/k+cl.w;
+        const p0=floor((X-spanX-cl.wx)/periodC),p1=ceil((X+spanX-cl.wx)/periodC);
+        for(let p=p0;p<=p1;p++){
+          const cx=cl.wx+p*periodC;
+
+          // Extruded 3D skyscraper massing for each district (sleek Tokyo tower silhouettes)
+          for(let b=0;b<cl.count;b++){
+            const seed=p*919+b*43+cl.d;
+            const off=(b/(cl.count-1)-.5)*cl.w+(random(seed,1)-.5)*34;
+            const zOff=(random(seed,16)-.5)*cl.depth;
+            const bw=28+random(seed,2)*38;
+            const bLen=30+random(seed,17)*38;
+            const distFromCore=abs(off)/(cl.w*.56);
+            const bh=max(36,cl.maxH*(1-.50*distFromCore*distFromCore)*(.56+.44*random(seed,3)));
+            const style=cl.landmark==='station'?2:(random(seed,18)>.72?1:0);
+            farBox(cx+off-bw*.5,0,cl.d+zOff,bw,bh,bLen,seed,cl.neon,style);
+          }
+
+          // --- ICONIC TOKYO LANDMARK 1: SHINJUKU TWIN TOCHŌ (243 m) + MODE GAKUEN COCOON TOWER (204 m) ---
+          if(cl.landmark==='tocho'){
+            // Tokyo Metropolitan Government Building (wide stepped podium + unmistakable twin towers!)
+            const tx=cx-80,tz=cl.d-90;
+            farBox(tx-48,0,tz,96,128,58,p*311+701,.35,1);          // Wide Gothic podium
+            farBox(tx-46,128,tz+4,38,116,46,p*311+702,.20,1);      // Left twin tower (North)
+            farBox(tx+8,128,tz+4,38,116,46,p*311+703,.20,1);       // Right twin tower (South)
+            // Mode Gakuen Cocoon Tower (rounded elliptical white diagrid skyscraper!)
+            const cocX=cx+185,cocD=cl.d-130+D,cocK=F/cocD,cocInv=1/cocD;
+            const csx=ox+(cocX-X)*cocK,cH=204*cocK;
+            if(csx>-30&&csx<width+30&&cH>5){
+              const latDrop=(csx-ox)**2*cocD/(R2*F);
+              const cy1=min(height,round(horizon+cocK*(eyeH+cocD*cocD/R2)+latDrop));
+              const cy0=max(0,round(cy1-cH));
+              const cocW=rgba((214*lightR+18*nightGlow)*invFog+hazeR*fog,(226*lightG+24*nightGlow)*invFog+hazeG*fog,(242*lightB+34*nightGlow)*invFog+hazeB*fog);
+              const cocG=rgba((86*lightR+42*nightGlow)*invFog+hazeR*fog,(136*lightG+108*nightGlow)*invFog+hazeG*fog,(184*lightB+134*nightGlow)*invFog+hazeB*fog);
+              for(let y=cy0;y<cy1;y++){
+                const u=(y-cy0)/max(1,cy1-cy0);
+                // Iconic tapered cocoon ellipse silhouette!
+                const half=max(1,round(sin(PI*(.12+.76*u))*23*cocK));
+                const lx=max(0,round(csx-half)),rx=min(width-1,round(csx+half));
+                for(let x=lx;x<=rx;x++){
+                  const diag=((x+y)%4===0)||((x-y+256)%4===0);
+                  putPx(x,y,cocInv,diag?cocW:cocG);
+                }
+              }
+            }
+          }
+
+          // --- ICONIC TOKYO LANDMARK 2: TOKYO TOWER (333 m) + ROPPONGI HILLS MORI TOWER ---
+          if(cl.landmark==='tokyotower'){
+            // Roppongi Hills Mori Tower beside Tokyo Tower
+            farBox(cx+230,0,cl.d-120,76,238,68,p*419+801,.40,1);
+            // Sculpted 333 m Tokyo Tower (concave Eiffel-style steel lattice, Main Deck 150m, Top Deck 250m, warm orange Landmark Light at night!)
+            const tdM=cl.d-160+D,tk=F/tdM,tInv=1/tdM;
+            const tx=ox+(cx-X)*tk,th=333*tk;
+            if(tx>-40&&tx<width+40&&th>6){
+              const latDrop=(tx-ox)**2*tdM/(R2*F);
+              const ty1=min(height,round(horizon+tk*(eyeH+tdM*tdM/R2)+latDrop));
+              const ty0=max(0,round(ty1-th));
+              const spanY=max(1,ty1-ty0);
+              const redDay=rgba(222*lightR*invFog+hazeR*fog,64*lightG*invFog+hazeG*fog,46*lightB*invFog+hazeB*fog);
+              const whtDay=rgba(242*lightR*invFog+hazeR*fog,238*lightG*invFog+hazeG*fog,232*lightB*invFog+hazeB*fog);
+              // Famous warm golden-orange night Landmark illumination!
+              const orangeNight=rgba((255*invFog+hazeR*fog),(138*invFog+hazeG*fog),(42*invFog+hazeB*fog));
+              const deckNight=rgba((255*invFog+hazeR*fog),(246*invFog+hazeG*fog),(212*invFog+hazeB*fog));
+              const redCol=nightGlow>.22?rgba(
+                (222*lightR*(1-nightGlow)+255*nightGlow)*invFog+hazeR*fog,
+                (64*lightG*(1-nightGlow)+128*nightGlow)*invFog+hazeG*fog,
+                (46*lightB*(1-nightGlow)+38*nightGlow)*invFog+hazeB*fog
+              ):redDay;
+              const whtCol=nightGlow>.22?rgba(
+                (242*lightR*(1-nightGlow)+255*nightGlow)*invFog+hazeR*fog,
+                (238*lightG*(1-nightGlow)+214*nightGlow)*invFog+hazeG*fog,
+                (232*lightB*(1-nightGlow)+146*nightGlow)*invFog+hazeB*fog
+              ):whtDay;
+
+              for(let y=ty0;y<ty1;y++){
+                const u=(y-ty0)/spanY; // 0 = tip, 1 = ground legs
+                const isTopDeck=abs(u-.25)<.025;
+                const isMainDeck=abs(u-.54)<.038;
+                let halfM=u<.15?1.5+u*8:isTopDeck?11:isMainDeck?19:(4+pow((u-.12)/.88,1.85)*36);
+                const half=max(0,round(halfM*tk));
+                const lx=max(0,round(tx-half)),rx=min(width-1,round(tx+half));
+                const archGap=u>.80?round(half*(u-.80)/.24):0; // Open arched legs at base!
+                const band=((u*7)|0)&1;
+                const col=(isMainDeck||isTopDeck)&&nightGlow>.18?deckNight:(band?whtCol:redCol);
+                const rowOff=y*width;
+                for(let x=lx;x<=rx;x++){
+                  if(archGap>0&&abs(x-tx)<archGap)continue;
+                  // Crisp lattice texture inside lower tower body
+                  if(u>.58&&!isMainDeck&&half>=4&&abs(x-tx)<half-1&&((x+y)&1)===0&&nightGlow<.25)continue;
+                  if(depthMap[rowOff+x]<=tInv){
+                    px[rowOff+x]=nightGlow>.25&&abs(x-tx)<max(1,half*.45)&&!isMainDeck&&!isTopDeck?orangeNight:col;
+                    depthMap[rowOff+x]=tInv;
+                  }
+                }
+              }
+              if(ty0>1){
+                const bx=round(tx);
+                putPx(bx,ty0-1,tInv,rgba(255,82,62));
+                if(blink)putPx(bx,ty0-2,tInv,rgba(255,220,160));
+              }
+            }
+          }
+
+          // --- ICONIC TOKYO LANDMARK 3: SHIBUYA / AKIHABARA GIANT NEON CANYON ---
+          if(cl.landmark==='shibuya'&&nightGlow>.08){
+            // Vibrant multi-color giant LED billboard wall along Shibuya Scramble front!
+            const sdM=cl.d-180+D,sk=F/sdM,sInv=1/sdM;
+            const sBase=horizon+sk*(eyeH+sdM*sdM/R2);
+            for(let m=0;m<9;m++){
+              const bx=cx+(m-4)*96,sx=ox+(bx-X)*sk;
+              if(sx<-25||sx>width+25)continue;
+              const latDrop=(sx-ox)**2*sdM/(R2*F);
+              const bwPx=max(2,round(28*sk)),bhPx=max(3,round((38+36*random(m,5))*sk));
+              const y1=min(height,round(sBase+latDrop-12*sk));
+              const y0=max(0,y1-bhPx);
+              const nRGB=NEON_PAL[(m+p)%NEON_PAL.length];
+              const glowC=rgba(nRGB[0]*invFog+hazeR*fog,nRGB[1]*invFog+hazeG*fog,nRGB[2]*invFog+hazeB*fog);
+              const frameC=rgba(255*invFog+hazeR*fog,248*invFog+hazeG*fog,220*invFog+hazeB*fog);
+              for(let y=y0;y<y1;y++){
+                const rowOff=y*width;
+                for(let x=max(0,round(sx-bwPx*.5));x<min(width,round(sx+bwPx*.5));x++){
+                  if(depthMap[rowOff+x]>sInv)continue;
+                  const stripe=((y-y0)%3)===1&&((x+m)%2)===0;
+                  px[rowOff+x]=stripe?frameC:glowC;
+                  depthMap[rowOff+x]=sInv;
+                }
+              }
+            }
+          }
+
+          // --- ICONIC TOKYO LANDMARK 4: TOKYO BAY RAINBOW BRIDGE + ODAIBA FERRIS WHEEL + FUJI TV ORB + BAY FERRIES ---
+          if(cl.landmark==='odaiba'){
+            const bdM=cl.d-380+D,bk=F/bdM,bInv=1/bdM;
+            const bWaterY=horizon+bk*(eyeH+bdM*bdM/R2);
+            // 4a) Rainbow Bridge (twin tall white suspension towers + catenary cables + lit double deck + bay water reflection!)
+            const brSpan=920,pL=cx-320,pR=cx+260;
+            const sxL=ox+(pL-X)*bk,sxR=ox+(pR-X)*bk;
+            if(sxR>-40&&sxL<width+40){
+              const pylonCol=rgba((232*lightR+24*nightGlow)*invFog+hazeR*fog,(236*lightG+24*nightGlow)*invFog+hazeG*fog,(244*lightB+20*nightGlow)*invFog+hazeB*fog);
+              const cableCol=rgba((210*lightR+42*nightGlow)*invFog+hazeR*fog,(220*lightG+30*nightGlow)*invFog+hazeG*fog,(236*lightB+20*nightGlow)*invFog+hazeB*fog);
+              const deckCol=rgba((184*lightR+62*nightGlow)*invFog+hazeR*fog,(190*lightG+42*nightGlow)*invFog+hazeG*fog,(202*lightB+16*nightGlow)*invFog+hazeB*fog);
+              // Twin suspension pylons (126 m tall)
+              for(const pxW of [pL,pR]){
+                const sx=round(ox+(pxW-X)*bk);
+                if(sx<-10||sx>width+10)continue;
+                const lat=(sx-ox)**2*bdM/(R2*F);
+                const py1=min(height,round(bWaterY+lat)),py0=max(0,round(py1-126*bk));
+                const pw=max(1,round(11*bk));
+                for(let y=py0;y<py1;y++){
+                  const u=(y-py0)/max(1,py1-py0);
+                  const crossBar=abs(u-.12)<.05||abs(u-.50)<.05;
+                  for(let x=max(0,sx-pw);x<=min(width-1,sx+pw);x++){
+                    if(!crossBar&&pw>=3&&abs(x-sx)<pw-1)continue;
+                    putPx(x,y,bInv,pylonCol);
+                  }
+                }
+                // Night shimmer reflection under bridge tower on Tokyo Bay!
+                if(nightGlow>.18){
+                  const reflC=rgba(255*invFog+hazeR*fog,216*invFog+hazeG*fog,142*invFog+hazeB*fog);
+                  for(let ry=1;ry<=min(16,round(50*bk));ry++){
+                    if((ry&1)===0)putPx(sx+round(sin(clock*3+ry)*1.2),py1+ry,bInv,reflC);
+                  }
+                }
+              }
+              // Sweeping catenary cables & lit bridge roadway
+              const xStart=max(0,round(ox+(cx-brSpan*.55-X)*bk));
+              const xEnd=min(width,round(ox+(cx+brSpan*.48-X)*bk));
+              const deckH=52;
+              for(let x=xStart;x<xEnd;x++){
+                const wxCur=X+(x-ox)/bk;
+                const lat=(x-ox)**2*bdM/(R2*F);
+                const yDeck=round(bWaterY+lat-deckH*bk);
+                // Rainbow-accented deck lights at night!
+                let dCol=deckCol;
+                if(nightGlow>.18&&((x&3)===0)){
+                  const nRGB=NEON_PAL[((x>>2)+floor(clock))%NEON_PAL.length];
+                  dCol=rgba(nRGB[0]*invFog+hazeR*fog,nRGB[1]*invFog+hazeG*fog,nRGB[2]*invFog+hazeB*fog);
+                }
+                putPx(x,yDeck,bInv,dCol);
+                putPx(x,yDeck+1,bInv,deckCol);
+                // Parabolic main suspension cable between towers & anchorages
+                let cabH=deckH;
+                if(wxCur>=pL&&wxCur<=pR){
+                  const u=(wxCur-pL)/(pR-pL)*2-1;
+                  cabH=deckH+10+(122-deckH-10)*u*u;
+                }else if(wxCur<pL){
+                  const u=sat((wxCur-(cx-brSpan*.55))/(pL-(cx-brSpan*.55)));
+                  cabH=deckH+(122-deckH)*u*u;
+                }else{
+                  const u=sat(((cx+brSpan*.48)-wxCur)/((cx+brSpan*.48)-pR));
+                  cabH=deckH+(122-deckH)*u*u;
+                }
+                const yCab=round(bWaterY+lat-cabH*bk);
+                putPx(x,yCab,bInv,cableCol);
+                // Vertical suspender cables
+                if(((x&5)===0)&&yCab<yDeck){
+                  for(let sy=yCab+1;sy<yDeck;sy+=2)putPx(x,sy,bInv,cableCol);
+                }
+              }
+            }
+
+            // 4b) Odaiba Giant Ferris Wheel (Daikanransha, 115 m diameter — glowing neon rainbow ring at night!)
+            const fwX=cx+580,fsx=ox+(fwX-X)*k;
+            const fwR=max(4,round(56*k));
+            if(fsx>-fwR-4&&fsx<width+fwR+4&&fwR>=4){
+              const lat=(fsx-ox)**2*dM/(R2*F);
+              const fcy=round(baseY+lat-66*k);
+              const rimDay=rgba(226*lightR*invFog+hazeR*fog,232*lightG*invFog+hazeG*fog,242*lightB*invFog+hazeB*fog);
+              const steps=max(24,fwR*6);
+              for(let s=0;s<steps;s++){
+                const ang=s/steps*2*PI+clock*.18;
+                const pxX=round(fsx+cos(ang)*fwR),pxY=round(fcy+sin(ang)*fwR);
+                const nRGB=NEON_PAL[floor(mod(ang/(2*PI)*NEON_PAL.length,NEON_PAL.length))];
+                const col=nightGlow>.12?rgba(nRGB[0]*invFog+hazeR*fog,nRGB[1]*invFog+hazeG*fog,nRGB[2]*invFog+hazeB*fog):rimDay;
+                putPx(pxX,pxY,inv,col);
+                // Inner glowing neon spoke every 45 deg
+                if(s%max(3,floor(steps/8))===0){
+                  for(let rStep=1;rStep<fwR;rStep+=2){
+                    putPx(round(fsx+cos(ang)*rStep),round(fcy+sin(ang)*rStep),inv,col);
+                  }
+                }
+              }
+              // A-frame support legs
+              const legY1=round(baseY+lat);
+              for(let y=fcy;y<legY1;y++){
+                const t=(y-fcy)/max(1,legY1-fcy);
+                putPx(round(fsx-t*fwR*.55),y,inv,rimDay);
+                putPx(round(fsx+t*fwR*.55),y,inv,rimDay);
+              }
+            }
+
+            // 4c) Fuji TV Metallic Sphere Landmark beside Ferris Wheel
+            const orbX=cx+390,osx=ox+(orbX-X)*k,orbR=max(2,round(19*k));
+            if(osx>-orbR-4&&osx<width+orbR+4&&orbR>=2){
+              farBox(orbX-54,0,cl.d,108,118,52,p*733+901,.35,1);
+              const lat=(osx-ox)**2*dM/(R2*F);
+              const ocy=round(baseY+lat-86*k);
+              const orbCol=nightGlow>.18?rgba(128*invFog+hazeR*fog,228*invFog+hazeG*fog,255*invFog+hazeB*fog):rgba(232*lightR*invFog+hazeR*fog,238*lightG*invFog+hazeG*fog,246*lightB*invFog+hazeB*fog);
+              for(let dy=-orbR;dy<=orbR;dy++)for(let dx=-orbR;dx<=orbR;dx++){
+                if(dx*dx+dy*dy<=orbR*orbR)putPx(round(osx+dx),ocy+dy,inv+1e-7,orbCol);
+              }
+            }
+
+            // 4d) Animated Tokyo Bay Ferries with wakes & night nav lights
+            for(let f=0;f<3;f++){
+              const dir=f%2?1:-1;
+              const fx=cx+(mod((f*480+dir*clock*14),1600)-800);
+              const fsxB=round(ox+(fx-X)*bk);
+              if(fsxB<2||fsxB>width-3)continue;
+              const lat=(fsxB-ox)**2*bdM/(R2*F);
+              const fy=round(bWaterY+lat+2+f*2);
+              const hullC=rgba((225*lightR+14*nightGlow)*invFog+hazeR*fog,(230*lightG+14*nightGlow)*invFog+hazeG*fog,(236*lightB+12*nightGlow)*invFog+hazeB*fog);
+              const wakeC=rgba((210*lightR)*invFog+hazeR*fog,(232*lightG)*invFog+hazeG*fog,(244*lightB)*invFog+hazeB*fog);
+              for(let bx=-2;bx<=2;bx++)putPx(fsxB+bx,fy,bInv,hullC);
+              if(nightGlow>.15){
+                putPx(fsxB,fy-1,bInv,rgba(255,228,142));
+                putPx(fsxB+dir*2,fy-1,bInv,dir>0?rgba(72,255,136):rgba(255,72,64));
+              }else{
+                for(let wk=3;wk<=7;wk++)putPx(fsxB-dir*wk,fy,bInv,wakeC);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 5. Continuous Earth-Curved Greater Tokyo + Tokyo Bay + Haneda Ground Plane (y = yStart .. height-1)
+    // Uses true averaged mip night-emission density + crisp world-space high-frequency sparkle (ZERO bathroom tiles, ZERO smeared night blobs!)
     const dipPx=horizonCurve-horizon;
     const colLimb=farOcc;
     for(let x=0;x<width;x++){
@@ -854,57 +1538,66 @@ window.Tokio048 = (() => {
       if(dM<1||dM>limitDist+600)continue;
       const step=dM/F; // metres per pixel
       const inv=1/dM;
-      // Pick mip level for urban grid (1 texel = 10 m at mip 0)
       const uTexPerPx=step*.1;
       let uMip=0;
       if(uTexPerPx>8)uMip=4;else if(uTexPerPx>4)uMip=3;else if(uTexPerPx>2)uMip=2;else if(uTexPerPx>1)uMip=1;
       const uArr=fw.urbanMips[uMip],uSize=1024>>uMip,uMask=uSize-1,uScale=.1/(1<<uMip);
-      // Blend smoothly into macro Kanto + Tokyo Bay map beyond 3.5 km
-      const macroMix=smooth(3200,22000,dM);
-      const mTexPerPx=step/250;
+      const macroMix=smooth(3400,22000,dM);
+      const mTexPerPx=step/125;
       let mMip=0;
-      if(mTexPerPx>4)mMip=3;else if(mTexPerPx>2)mMip=2;else if(mTexPerPx>1)mMip=1;
-      const mArr=fw.macroMips[mMip],mSize=512>>mMip,mMask=mSize-1,mScale=(1/250)/(1<<mMip);
+      if(mTexPerPx>8)mMip=4;else if(mTexPerPx>4)mMip=3;else if(mTexPerPx>2)mMip=2;else if(mTexPerPx>1)mMip=1;
+      const mArr=fw.macroMips[mMip],mSize=1024>>mMip,mMask=mSize-1,mScale=(1/125)/(1<<mMip);
 
       const uRow=(floor(dM*uScale)&uMask)*uSize;
       const mRow=(floor(dM*mScale)&mMask)*mSize;
-      // Distance atmospheric extinction scaled to horizon limit so high-altitude Tokyo Bay & Kanto remain clearly visible!
       const fogFar=max(165000,limitDist*.92);
-      const fog=smooth(7500,fogFar,dM)*.66;
+      const fog=smooth(7500,fogFar,dM)*.64;
       const invFog=1-fog;
       const rowOff=y*width;
+      // Power-of-two quantized world-metre sparkle cell so dSpark advances monotonically in true world metres (ZERO vertical barcode streaks!)
+      const oct=max(4,floor(Math.log2(max(16,step*1.35))));
+      const sparkInv=1/(1<<oct);
+      const dSpark=floor(dM*sparkInv);
       let wx=X-ox*step;
       for(let x=0;x<width;x++,wx+=step){
         if(y<colLimb[x])continue;
         const idx=rowOff+x;
         if(depthMap[idx]>=inv)continue;
         const uc=uArr[uRow+(floor(wx*uScale)&uMask)];
-        let r=uc&255,g=(uc>>8)&255,b=(uc>>16)&255,lit=uc>>>24;
+        let r=uc&255,g=(uc>>8)&255,b=(uc>>16)&255;
+        let emit=(uc>>>24)/255;
         if(macroMix>0){
           const mc=mArr[mRow+(floor((wx+32000)*mScale)&mMask)];
           const u=1-macroMix;
           r=r*u+(mc&255)*macroMix;
           g=g*u+((mc>>8)&255)*macroMix;
           b=b*u+((mc>>16)&255)*macroMix;
-          if(macroMix>.42){
-            const mLit=mc>>>24;
-            // Sub-grid crisp pixel sparkle so macro night zone never looks like 250 m blocks!
-            lit=mLit?(mLit===2&&((floor(wx*.02)+floor(dM*.02))&1)===0?2:random(floor(wx*.03),floor(dM*.03))>(mLit===3?.46:.64)?mLit:0):0;
-          }
+          emit=emit*u+((mc>>>24)/255)*macroMix;
         }
         r=r*lightR+3*dark;
-        g=g*lightG+6*dark;
+        g=g*lightG+5*dark;
         b=b*lightB+13*dark;
-        if(nightGlow>0&&lit>0){
-          // Crisp glittering Tokyo pinpoint constellation at night (never washed-out cream blocks!)
-          const e=nightGlow*(lit===3?.88:lit===2?.68:.34);
-          if(lit===3){
-            const neon=((x*3+y*7)&5)===0;
-            r+=((neon?255:252)-r)*e;g+=((neon?132:212)-g)*e;b+=((neon?186:128)-b)*e;
-          }else if(lit===2){
-            r+=(246-r)*e;g+=(174-g)*e;b+=(84-b)*e;
-          }else{
-            r+=(168-r)*e;g+=(126-g)*e;b+=(82-b)*e;
+        if(nightGlow>0&&emit>.05){
+          // Soft ambient urban light pool + crisp pinpoint multi-color jewel sparkle (never washed-out blobs or vertical streaks!)
+          const amb=nightGlow*emit*.32;
+          r+=(146-r)*amb;g+=(96-g)*amb;b+=(62-b)*amb;
+          const xSpark=floor(wx*sparkInv);
+          const sp=random(xSpark*3+oct*17+7,dSpark*5+oct*31+11);
+          const thresh=1-emit*.82;
+          if(sp>thresh){
+            const strength=sat((sp-thresh)/(1-thresh+.001));
+            const e=nightGlow*(.42+.58*strength);
+            if(emit>.68&&sp>.88){
+              // Sparkling Tokyo neon & arterial cyan/magenta/gold jewels
+              const nc=NEON_PAL[(xSpark+dSpark)&3];
+              r+=(nc[0]-r)*e;g+=(nc[1]-g)*e;b+=(nc[2]-b)*e;
+            }else if(emit>.52){
+              // Warm sodium-amber expressway & avenue threads
+              r+=(255-r)*e;g+=(196-g)*e;b+=(98-b)*e;
+            }else{
+              // Crisp warm-gold residential streetlights
+              r+=(238-r)*e*.82;g+=(174-g)*e*.82;b+=(104-b)*e*.82;
+            }
           }
         }
         px[idx]=rgba(r*invFog+hazeR*fog,g*invFog+hazeG*fog,b*invFog+hazeB*fog);
@@ -912,8 +1605,7 @@ window.Tokio048 = (() => {
       }
     }
 
-    // 3. Stationary Kanto Mountain Ranges & Iconic Snow-Capped Mount Fuji (24 km .. 250 km)
-    // Exact front-to-back earth-curvature heightfield, clipped against closer depthMap pixels!
+    // 6. Stationary Kanto Mountain Ranges & Iconic Snow-Capped Mount Fuji (34 km .. 256 km)
     farOcc.fill(height);
     const {RL,RMask,RRows,periodX,dist,elev,mat}=fw;
     const maxRange=sqrt(R2*(eyeH+3900))+8000;
@@ -962,7 +1654,6 @@ window.Tokio048 = (() => {
         const lit=2.0+slopeX/(44+abs(slopeX))*1.8-slopeZ/(130+abs(slopeZ))*.6;
         const shadeIdx=min(4,max(0,round(lit)));
         const span=max(1,yBase-yTop);
-        // Mount Fuji snowcap reaches down ~34% of its cone with jagged glacier tongues
         const snowLine=kind===2?2320+160*sin(i0*.42)+90*cos(i0*1.1):9999;
         for(let y=yTop;y<yEnd;y++){
           const idx=y*width+x;
@@ -970,7 +1661,6 @@ window.Tokio048 = (() => {
           const elevAtY=h*(1-(y-yTop)/span);
           let r,g,b;
           if(kind===2&&elevAtY>snowLine){
-            // Crisp snow-capped Mount Fuji cone with dusk/dawn alpenglow
             const sunFace=shadeIdx>=2;
             r=(sunFace?248:192)*(.32+.68*sun+.24*warm)+14*dark;
             g=(sunFace?250:204)*(.36+.64*sun+.04*warm)+18*dark;
@@ -981,7 +1671,6 @@ window.Tokio048 = (() => {
             g=col[1]*lightG+10*dark;
             b=col[2]*lightB+18*dark;
           }
-          // Less haze on Mount Fuji's tall upper peak so its iconic snow silhouette reads clearly!
           const effFog=kind===2?fog*.58:fog;
           const effInv=1-effFog;
           px[idx]=rgba(r*effInv+hazeR*effFog,g*effInv+hazeG*effFog,b*effInv+hazeB*effFog);
@@ -1042,17 +1731,32 @@ window.Tokio048 = (() => {
   }
   function sky(c,w,h,s,alt){
     if(alt>=13000)return;
-    const a=s.day*(1-(s.cover||0))*(1-(s.dusk||0))*(1-(s.dawn||0))*(1-smooth(2400,13000,alt));
-    if(a<.01)return;
-    const grad=c.createLinearGradient(0,0,0,h*.52);
-    grad.addColorStop(0,'#58b0de');grad.addColorStop(.52,'#a7dced');grad.addColorStop(1,'#ffefd0');
-    c.save();c.globalAlpha=a;c.fillStyle=grad;c.fillRect(0,0,w,h);c.restore();
+    const fade=1-smooth(2400,13000,alt);
+    const a=s.day*(1-(s.cover||0))*(1-(s.dusk||0))*(1-(s.dawn||0))*fade;
+    if(a>=.01){
+      const grad=c.createLinearGradient(0,0,0,h*.52);
+      grad.addColorStop(0,'#58b0de');grad.addColorStop(.52,'#a7dced');grad.addColorStop(1,'#ffefd0');
+      c.save();c.globalAlpha=a;c.fillStyle=grad;c.fillRect(0,0,w,h);c.restore();
+    }
+    // Subtle authentic Tokyo urban skyglow band along the horizon at night
+    const nGlow=(s.night||0)*fade*.55;
+    if(nGlow>=.02){
+      const midY=h*(.25+.17*close(alt));
+      const grad=c.createLinearGradient(0,midY-h*.22,0,midY+h*.10);
+      grad.addColorStop(0,'rgba(22,30,58,0)');
+      grad.addColorStop(.68,'rgba(68,48,88,0.45)');
+      grad.addColorStop(1,'rgba(118,74,86,0.58)');
+      c.save();c.globalAlpha=nGlow;c.fillStyle=grad;c.fillRect(0,0,w,h);c.restore();
+    }
   }
   function preview(c,t,w,h,s,alt,wind=10){
     if(!ready())return 0;
+    const isTwilight=(s.dusk||0)>.3||(s.dawn||0)>.3;
+    const isNight=!isTwilight&&(s.night||0)>.45;
     const grad=c.createLinearGradient(0,0,0,h*.52);
-    grad.addColorStop(0,s.night?'#0a172b':s.dusk?'#845674':'#58b0de');
-    grad.addColorStop(1,s.night?'#35496d':s.dusk?'#ffbb88':'#ffefd0');
+    grad.addColorStop(0,isNight?'#071022':isTwilight?'#6c4268':'#58b0de');
+    grad.addColorStop(.62,isNight?'#182648':isTwilight?'#c46d7a':'#a7dced');
+    grad.addColorStop(1,isNight?'#3d3358':isTwilight?'#ffbc84':'#ffefd0');
     c.fillStyle=grad;c.fillRect(0,0,w,h);
     return render(c,w,h,alt,t,s,false,wind,true);
   }
