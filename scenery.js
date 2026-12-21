@@ -427,16 +427,16 @@ const WindClouds=(()=>{
  let elapsed=0,drift=0,front=0;
  function tick(dt,wind,still){if(!still){elapsed+=dt;drift+=dt*min(90,max(0,Number(wind)||0))/3.6}}
  function draw(g,w,h,z,s,id,time,wind,viewer=false){
-  const sea=id==='water',prov=id==='crop',city=id==='urban',canyon=id==='barren';
-  const near=sea?Maldives.close(z):prov&&window.Valleys?Valleys.close(z):city&&window.Tokio048?Tokio048.close(z):0;
+  const sea=id==='water',prov=id==='crop',city=id==='urban',canyon=id==='barren',enf=id==='enf'&&window.EvergreenForest?.ready();
+  const near=sea?Maldives.close(z):prov&&window.Valleys?Valleys.close(z):city&&window.Tokio048?Tokio048.close(z):enf?EvergreenForest.close(z):0;
   const focus=min(.96*w,1.71*h);
   const canyonMid=.534-.26*smooth(z/1750),canyonBlend=smooth((z-800)/1600);
-  const mid=canyon?h*(canyonMid+canyonBlend*(.25-canyonMid)):h*(.25+(sea?.30:prov?.22:city?.17:0)*near);
-  const eye=max(1.5,z+1.5),horizon=mid+focus*sqrt(eye/3185500);
+  const mid=canyon?h*(canyonMid+canyonBlend*(.25-canyonMid)):h*(.25+(sea?.30:prov?.22:city?.17:enf?.21:0)*near);
+  const eye=enf&&EvergreenForest.cameraEye?EvergreenForest.cameraEye(z,time,viewer):max(1.5,z+1.5),horizon=mid+focus*sqrt(eye/3185500);
   const kind=['clear','cloudy','overcast','rain','storm','fog','snow'].includes(s.kind)?s.kind:'clear';
   const wet=s.cloud??s.cover??0,night=s.night||0,warm=max(s.dawn||0,s.dusk||0);
   const base=v18611CloudBase(id,kind),dayBucket=round((1-night)*10),warmBucket=round(warm*7);
-  const travel=(sea||prov||city||canyon?time:elapsed)*100/3.6-(viewer?time*min(90,max(0,Number(wind)||0))/3.6:drift);
+  const travel=(sea||prov||city||canyon||enf?time:elapsed)*100/3.6-(viewer?time*min(90,max(0,Number(wind)||0))/3.6:drift);
   let fog=0;
   g.save();g.imageSmoothingEnabled=false;
   const high=smooth((z-4200)/15000);
@@ -456,10 +456,10 @@ const WindClouds=(()=>{
     const earth=g.createLinearGradient(0,y,0,h);
     earth.addColorStop(0,tone(147,193,214));earth.addColorStop(.15,tone(123,174,202));
     earth.addColorStop(1,sea?tone(59,116,158):tone(68,102,134));
-    g.fillStyle=earth;if(prov||city)g.globalAlpha=high*.24;g.fillRect(x,y,end-x,h-y);g.globalAlpha=high
+    g.fillStyle=earth;if(prov||city||enf)g.globalAlpha=high*.24;g.fillRect(x,y,end-x,h-y);g.globalAlpha=high
    }
   }
-  const pathFloor=canyon?max(1620,base*.8):max(130,base*.8),wisps=[];
+  const pathFloor=canyon?max(1620,base*.8):enf?max(660,base*.8):max(130,base*.8),wisps=[];
   const marine=sea?smooth((110-z)/80):0;
   const visibility=marine*(.46+.54*wet);
   const layers=cloudSpecs(kind,id,base,pathFloor);
@@ -503,10 +503,10 @@ const WindClouds=(()=>{
      const radius=step*(L.rScale+N(4)*L.rVar),height=L.hBase+L.hVar*N(5);
      const a=L.alt+(N(6)-.5)*L.spreadY;
      const fade=(1-visibility*smooth((D-4200)/18500))*(1-smooth((D-11500)/165000))*L.alpha;
-     if((sea||prov||city)&&L.shadow>0&&z<7000&&D>1000&&night<.8){
+     if((sea||prov||city||enf)&&L.shadow>0&&z<7000&&D>1000&&night<.8){
       const u=focus/D,y=mid+focus*(eye/D+D/12742000),rx=radius*u,ry=rx*eye/D*.48;
       if(ry>1&&y+ry<h+ry*2&&y-ry>horizon){
-       g.fillStyle=sea?'#074761':city?'#172c4d':'#263b22';
+       g.fillStyle=sea?'#074761':city?'#172c4d':enf?'#163128':'#263b22';
        g.globalAlpha=min(.30,(sea?.15:.12)*L.shadow*fade*(1-night)*(1-smooth((z-4200)/2800)));
        for(let j=-1;j<=1;j+=.125){const dx=rx*sqrt(1-j*j);g.fillRect(round(w/2+(x+a*.17)*u-dx),round(y+ry*j),round(dx*2),max(1,round(ry*.125)))}
       }
@@ -552,7 +552,7 @@ const WindClouds=(()=>{
    }
   }
   items.sort((a,b)=>b.Z-a.Z);
-  const terrain=prov?window.Valleys:city?window.Tokio048:null;
+  const terrain=prov?window.Valleys:city?window.Tokio048:enf?window.EvergreenForest:null;
   const relief=terrain?.cloudBand;
   let activeBand=-1;
   for(const c of items){
@@ -610,7 +610,7 @@ const WindClouds=(()=>{
 function v164CloudFront(){WindClouds.veil(ctx,W,H)}
 function v164Density(){return WindClouds.density()}
 function v176Crescent(x,y,r){const radius=Math.max(3,Math.round(r)),offset=radius*.48,inner=radius*.94;for(let j=-radius;j<=radius;j++){let outer=Math.sqrt(Math.max(0,radius*radius-j*j)),left=-outer,right=outer,dy=j+radius*.13;if(Math.abs(dy)<inner){const q=Math.sqrt(inner*inner-dy*dy),a=offset-q,b=offset+q;if(a>left)rect(x+left,y+j,Math.min(right,a)-left,1,'#e6e9da');if(b<right)rect(x+Math.max(left,b),y+j,right-Math.max(left,b),1,'#e6e9da');}else if(right>left)rect(x+left,y+j,right-left,1,'#e6e9da');}}
-function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v16Light=null;v18611Sky(s,t);const valley=['crop','mosaic'].includes(activeBiome.id)&&window.Valleys,provView=activeBiome.id==='crop'&&window.Valleys,tokyoView=activeBiome.id==='urban'&&window.Tokio048?.ready(),maldives=activeBiome.id==='water'&&window.Maldives;if(activeBiome.id==='barren'||(valley&&activeBiome.id==='mosaic'))window.GrandCanyon?.sky(ctx,W,H,s,depth);if(provView)provView.sky(ctx,W,H,s,depth);if(maldives)maldives.sky(ctx,W,H,s,depth);if(activeBiome.id==='sav')window.Kilimanjaro?.sky(ctx,W,H,s,depth);if(tokyoView)window.Tokio048?.sky(ctx,W,H,s,depth);const e=V16env.state(),solar=clamp((e.minute-e.rise)/Math.max(1,e.set-e.rise)),sunY=H*(.48-.92*Math.sin(solar*Math.PI)),sunX=W*(.43+.14*solar),sunWarm=Math.pow(1-Math.sin(solar*Math.PI),1.5),sunColor=rgb(mix([255,250,224],[255,139,43],sunWarm));if(e.minute>=e.rise-8&&e.minute<=e.set+8&&s.day>.04&&s.cover<.82&&sunY+H*.04>0){ctx.save();ctx.globalAlpha=(1-s.cover)*ease((e.minute-e.rise+8)/12)*ease((e.set+8-e.minute)/12);pixelOval(sunX,sunY,H*.035,H*.035,sunColor);ctx.restore();}const star=Math.max(s.night*(1-s.cover),ease((depth-14500)/11500));for(let i=0;i<115&&star>.01;i++){ctx.globalAlpha=star*(.22+rand(i+9)*.65);rect(rand(i+300)*W,rand(i+210)*H*.75,i%17===0?2:1,1,'#dceaff');}ctx.globalAlpha=1;if(s.night>.6&&s.cover<.7){ctx.save();ctx.globalAlpha=s.night*(1-s.cover);v176Crescent(W*.78,H*.15,H*.027);ctx.restore();}
+function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v16Light=null;v18611Sky(s,t);const valley=['crop','mosaic'].includes(activeBiome.id)&&window.Valleys,provView=activeBiome.id==='crop'&&window.Valleys,tokyoView=activeBiome.id==='urban'&&window.Tokio048?.ready(),maldives=activeBiome.id==='water'&&window.Maldives,enfView=activeBiome.id==='enf'&&window.EvergreenForest?.ready();if(activeBiome.id==='barren'||(valley&&activeBiome.id==='mosaic'))window.GrandCanyon?.sky(ctx,W,H,s,depth);if(provView)provView.sky(ctx,W,H,s,depth);if(enfView)EvergreenForest.sky(ctx,W,H,s,depth);if(maldives)maldives.sky(ctx,W,H,s,depth);if(activeBiome.id==='sav')window.Kilimanjaro?.sky(ctx,W,H,s,depth);if(tokyoView)window.Tokio048?.sky(ctx,W,H,s,depth);const e=V16env.state(),solar=clamp((e.minute-e.rise)/Math.max(1,e.set-e.rise)),sunY=H*(.48-.92*Math.sin(solar*Math.PI)),sunX=W*(.43+.14*solar),sunWarm=Math.pow(1-Math.sin(solar*Math.PI),1.5),sunColor=rgb(mix([255,250,224],[255,139,43],sunWarm));if(e.minute>=e.rise-8&&e.minute<=e.set+8&&s.day>.04&&s.cover<.82&&sunY+H*.04>0){ctx.save();ctx.globalAlpha=(1-s.cover)*ease((e.minute-e.rise+8)/12)*ease((e.set+8-e.minute)/12);pixelOval(sunX,sunY,H*.035,H*.035,sunColor);ctx.restore();}const star=Math.max(s.night*(1-s.cover),ease((depth-14500)/11500));for(let i=0;i<115&&star>.01;i++){ctx.globalAlpha=star*(.22+rand(i+9)*.65);rect(rand(i+300)*W,rand(i+210)*H*.75,i%17===0?2:1,1,'#dceaff');}ctx.globalAlpha=1;if(s.night>.6&&s.cover<.7){ctx.save();ctx.globalAlpha=s.night*(1-s.cover);v176Crescent(W*.78,H*.15,H*.027);ctx.restore();}
  const ground=H*.59+depth/1500*H*.68+(activeBiome.id==='ebf'?H*.10:activeBiome.id==='dbf'?H*.015:shift);
  if(activeBiome.id==='sav'&&window.Kilimanjaro){const k=window.Kilimanjaro;k.backdrop(ctx,W,H,depth,k.time,s);}
  WindClouds.tick(dt,weather206?.wind,reduce);
@@ -618,11 +618,12 @@ function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v1
  if(canyonView)GrandCanyon.scene(ctx,W,H,depth,GrandCanyon.time,s,weather206||{});
  else if(maldives)maldives.scene(ctx,W,H,depth,maldives.time,s,weather206||{});
  else if(provView)provView.scene(ctx,W,H,'crop',depth,provView.time,s,weather206||{});
+ else if(enfView)EvergreenForest.scene(ctx,W,H,depth,EvergreenForest.time,s,weather206||{});
  else if(tokyoView)Tokio048.scene(ctx,W,H,depth,s,reduce,weather206?.wind||10);
  else WindClouds.draw(ctx,W,H,depth,s,activeBiome.id,t,weather206?.wind);
  if(!(valley&&activeBiome.id==='mosaic'&&depth<=2000))Objects03.draw(ctx,W,H,depth,dt,s,weather206,!reduce&&document.body.dataset.screen==='game');
  if(valley&&activeBiome.id==='mosaic')valley.scene(ctx,W,H,activeBiome.id,depth,valley.time,s,weather206||{});
- else if(!maldives&&!canyonView&&!provView&&!tokyoView&&(activeBiome.id==='sav'?depth<2130:ground-H*(activeBiome.id==='ebf'?.85:.45)<H)){v16GroundLight(s);v16Biome(activeBiome,ground,flightDistance,t);v16Light=null;}if(s.kind==='fog')v18611Fog(s,ground,t);
+ else if(!maldives&&!canyonView&&!provView&&!enfView&&!tokyoView&&(activeBiome.id==='sav'?depth<2130:ground-H*(activeBiome.id==='ebf'?.85:.45)<H)){v16GroundLight(s);v16Biome(activeBiome,ground,flightDistance,t);v16Light=null;}if(s.kind==='fog')v18611Fog(s,ground,t);
  Objects03.upper(ctx,W,H,depth,t,s);
  V184Traffic.draw(ctx,W,H,depth,dt,s,!reduce&&document.body.dataset.screen==='game');
 
@@ -764,6 +765,11 @@ add('Gebäude / Verkehr','barn','Scheune',(c,t)=>barn9(-35,35,2));add('Gebäude 
 add('Gebäude / Verkehr','tokio-flight','Tokio · Aufstieg',(c,t)=>Tokio048.showFlight(c,t,W,H,v16Scene,0,true,options.wind),'Sumida bis 8’000 m · 1×',0);
 if(window.Valleys)for(const [id,key,title] of [['crop','provence','Provence']]){
  for(const auto of [false,true])add('Landschaften',key+(auto?'-flight':''),title+(auto?' · Aufstieg':' · Seitenflug'),(c,t)=>Valleys.show(c,t,W,H,v16Scene,id,options.height,auto,options.wind),auto?'Sonnenblumenfeld bis 8’000 m · 1×':'Höhe in Metern',0)
+}
+if(window.EvergreenForest){
+ const e=window.EvergreenForest;
+ add('Landschaften','enf','Immergrüner Nadelwald · Seitenflug',(c,t)=>e.showFlight(c,t,W,H,v16Scene,options.height,false,options.wind),'Höhe in Metern · Flussplateau & 200-m-Klippe',0);
+ add('Landschaften','enf-flight','Immergrüner Nadelwald · Aufstieg',(c,t)=>e.showFlight(c,t,W,H,v16Scene,0,true,options.wind),'Flussplateau → Wasserfall-Klippe → 8’000 m · 1×',0);
 }
 if(window.Maldives){
  for(const auto of [false,true])add('Landschaften','maldives'+(auto?'-flight':''),'Malediven'+(auto?' · Aufstieg':' · Seitenflug'),(c,t)=>Maldives.show(c,t,W,H,v16Scene,options.height,auto,options.wind),auto?'Aufstieg vom Wasser bis auf 3’000 m · 1×':'Höhe in Metern',0)
