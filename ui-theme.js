@@ -252,6 +252,11 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
  border-color:var(--ui-accent)!important;
  color:var(--ui-ink-strong)!important;
 }
+#v17-settings button[aria-expanded=true]{
+ background:var(--ui-accent-bg)!important;
+ border-color:var(--ui-accent)!important;
+ color:var(--ui-cta-ink)!important;
+}
 #env-panel,#lang-panel,#exit-panel,#history-panel{
  background:var(--ui-bg-solid)!important;
  backdrop-filter:blur(var(--ui-blur))!important;
@@ -261,7 +266,11 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
  border-top:2px solid var(--ui-accent)!important;
  box-shadow:var(--ui-shadow)!important;
 }
-#env-panel small,#lang-panel small,#history-panel small{color:var(--ui-muted)!important}
+#lang-panel .lang-head{color:var(--ui-muted)!important;border-bottom-color:var(--ui-border)!important}
+#lang-panel .lang-opt{background:var(--ui-field)!important;border-color:var(--ui-border)!important}
+#lang-panel .lang-opt:hover{background:var(--ui-surface-hover)!important;border-color:var(--ui-accent)!important}
+#lang-panel .lang-check{color:var(--ui-accent-bright)!important}
+#env-panel small,#lang-panel small,#history-panel small,#exit-panel small{color:var(--ui-muted)!important}
 #env-panel button.selected,#lang-panel button.selected{
  background:var(--ui-accent-bg-hover)!important;
  border-color:var(--ui-accent)!important;
@@ -284,12 +293,12 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
 /* Account dialog & admin controls */
 #w20Dialog{
  background:var(--ui-bg-solid)!important;
- backdrop-filter:blur(var(--ui-blur))!important;
- -webkit-backdrop-filter:blur(var(--ui-blur))!important;
+ backdrop-filter:blur(12px)!important;
+ -webkit-backdrop-filter:blur(12px)!important;
  color:var(--ui-ink)!important;
  border:1px solid var(--ui-border-strong)!important;
  border-top:2px solid var(--ui-accent)!important;
- box-shadow:var(--ui-shadow)!important;
+ box-shadow:var(--ui-shadow),inset 0 1px 0 var(--ui-accent-soft)!important;
  font-family:var(--pixel,KrillionPixel,monospace)!important;
 }
 #w20Dialog input,#w20Dialog select{
@@ -297,18 +306,58 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
  color:var(--ui-ink)!important;
  border:1px solid var(--ui-border)!important;
 }
-#w20Dialog button{
+#w20Dialog input:hover:not(:disabled),#w20Dialog input:focus:not(:disabled),
+#w20Dialog select:hover:not(:disabled),#w20Dialog select:focus:not(:disabled){
+ border-color:var(--ui-accent)!important;
+ background:var(--ui-surface)!important;
+}
+#w20Dialog .w20-icon-btn,#w20Dialog .w20-secondary,#w20Dialog .w20-tile{
  background:var(--ui-surface)!important;
  color:var(--ui-ink)!important;
  border:1px solid var(--ui-border)!important;
- cursor:pointer;
 }
-#w20Dialog button:hover{
+#w20Dialog .w20-icon-btn:hover,#w20Dialog .w20-secondary:hover,#w20Dialog .w20-tile:hover{
  background:var(--ui-surface-hover)!important;
  border-color:var(--ui-accent)!important;
+ color:var(--ui-ink-strong)!important;
+}
+#w20Dialog .w20-primary{
+ background:var(--ui-accent-bg)!important;
+ border:2px solid var(--ui-cta)!important;
+ color:var(--ui-cta-ink)!important;
+ box-shadow:inset 0 0 0 2px var(--ui-accent-soft),0 4px 14px rgba(6,16,26,0.3)!important;
+}
+#w20Dialog .w20-primary:hover:not(:disabled){
+ background:var(--ui-accent-bg-hover)!important;
+ border-color:var(--ui-cta-bright)!important;
+ color:var(--ui-cta-ink)!important;
+}
+#w20Dialog .w20-tab{
+ background:transparent!important;
+ border:1px solid transparent!important;
+ color:var(--ui-muted)!important;
+}
+#w20Dialog .w20-tab:hover:not(.active){
+ background:rgba(44,69,90,0.45)!important;
+ color:var(--ui-ink)!important;
+}
+#w20Dialog .w20-tab.active{
+ background:var(--ui-accent-bg)!important;
+ border-color:var(--ui-accent)!important;
+ color:var(--ui-cta-ink)!important;
+}
+#w20Dialog .w20-danger{
+ background:rgba(104,42,54,0.52)!important;
+ border:1px solid rgba(240,132,146,0.5)!important;
+ color:#ffd6dc!important;
+}
+#w20Dialog .w20-danger:hover:not(:disabled){
+ background:rgba(128,48,62,0.78)!important;
+ border-color:var(--ui-danger)!important;
+ color:#fff!important;
 }
 #w20Dialog td,#w20Dialog th{border-bottom-color:var(--ui-border)!important}
-#w20Dialog a{color:var(--ui-accent-bright)!important}
+#w20Dialog a:not(.w20-tile){color:var(--ui-accent-bright)!important}
 #w20Trash{background:rgba(104,42,54,0.88)!important;border-color:var(--ui-danger)!important;color:var(--ui-ink-strong)!important}
 
 @media(prefers-reduced-motion:reduce){
