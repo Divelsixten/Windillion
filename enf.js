@@ -1,4 +1,4 @@
-/* Windillion 0.4.37 · Evergreen valley
+/* Windillion 0.4.40 · Evergreen valley
    Coordinates in metres. x follows the glider, d is depth and y is up. */
 window.EvergreenForest=(()=>{
 'use strict';
@@ -18,7 +18,7 @@ const packRGB=(r,g,b)=>(0xff000000|(min(255,max(0,b|0))<<16)|(min(255,max(0,g|0)
 const R2=12742000;
 const CRUISE=100/3.6;
 const PLATEAU_Y=200;
-const REVISION='0.4.37';
+const REVISION='0.4.40';
 const BAND_SIZE=2048,MASK=BAND_SIZE-1;
 const CLIFF_DISSOLVE_MAX=3600;
 
@@ -44,7 +44,8 @@ let frameImg=null,rgba=null,occ=null;
 let clock=0,playing=false,wasOn=false,wind=0,attitude=null;
 let lastAlt=0,lastLight={},lastViewW=640,lastViewH=360,lastViewer=false,lastWaterY=0,lastBankY=0;
 let riverMask=null,bankLine=null,smoothBank=null;
-const planeBuf=make(1,1),planeCtx=planeBuf.getContext('2d');
+const planeBuf=make(1,1),planeCtx=planeBuf.getContext('2d',{willReadFrequently:true});
+const reflectionBuf=make(1,1),reflectionCtx=reflectionBuf.getContext('2d');
 const shadeBuf=make(350,154),shadeCtx=shadeBuf.getContext('2d');
 const riverDrops=Array.from({length:20},()=>({cycle:null,amount:0,seed:0}));
 let lastDropTime=-1;
@@ -54,7 +55,7 @@ function resetDrops(){
 }
 const wavePeriod=4096/(2*PI),waveLUT=Float32Array.from({length:4096},(_,i)=>sin(i/wavePeriod));
 
-// Choreographed first-ascent cliff state (guarantees waterfall reveal even on 100-pt 3.0 s climb!)
+// The first climb fixes a single world position for the cliff.
 let gameCliffX=null;
 let transitionT=0;
 let cacheCliffKey=null;
@@ -85,43 +86,15 @@ function saveEdge(i){
  for(let x=0;x<W;x++)b.edge[x]=min(occ[x],crowns[x]);
 }
 
-// Harmonious Pacific Northwest / British Columbia conifer & alpine palette (0..31)
+// Shadow, canopy, forest floor, water, bank, rock, ice, snow and timber.
 const PAINTS=[
- [18,42,36],   // 0 deep under-canopy shadow
- [26,58,46],   // 1 dark spruce/hemlock forest
- [37,78,56],   // 2 classic evergreen canopy
- [50,98,66],   // 3 sunlit Douglas fir
- [66,114,70],  // 4 warm cedar/pine crown
- [40,80,78],   // 5 cool blue-spruce ridge
- [74,104,58],  // 6 mossy forest floor / fern understory
- [96,124,68],  // 7 sheltered valley meadow
- [112,130,76], // 8 warm sunlit fern glade (subtle, earthy)
- [54,86,86],   // 9 misty subalpine conifer slope
- [18,52,66],   // 10 deep cold highland river / glacial lake
- [28,74,84],   // 11 cold alpine pine-teal river channel
- [52,102,104], // 12 shallow mossy pebble riffle / mineral jade
- [176,204,210],// 13 aerated mountain river whitewater / foam
- [144,138,120],// 14 gravel shingle bar
- [66,74,78],   // 15 wet shoreline stone / riprap
- [36,44,54],   // 16 dark wet basalt cliff
- [64,76,88],   // 17 cool shaded granite cliff
- [98,108,116], // 18 weathered alpine granite
- [142,144,136],// 19 sunlit granite ledge
- [48,82,50],   // 20 cliff moss shelf
- [76,110,60],  // 21 sunlit moss ledge
- [118,196,214],// 22 waterfall turquoise cascade
- [206,236,244],// 23 waterfall aerated whitewater
- [244,250,254],// 24 bright foam / spray crest
- [236,244,248],// 25 crisp alpine snowfield
- [52,82,98],   // 26 shadowed alpine slate
- [78,106,124], // 27 cool blue-grey alpine face (shadowed snow/rock)
- [120,84,56],  // 28 timber cabin wall
- [94,50,42],   // 29 cedar shingle roof
- [142,124,96], // 30 sandy trail / driftwood
- [18,28,36]    // 31 deep gorge / cliff under-shadow
+ [19,43,48],[25,63,63],[34,78,73],[46,96,81],[72,115,86],[36,75,80],
+ [84,112,70],[119,142,80],[151,160,89],[53,94,103],
+ [24,75,99],[32,105,125],[49,145,151],[183,224,219],
+ [175,160,127],[99,105,94],[33,56,68],[58,77,90],[91,107,115],[146,147,134],
+ [48,76,59],[83,113,73],[110,190,206],[193,231,239],[245,250,250],
+ [251,249,223],[110,139,173],[168,196,211],[120,84,56],[94,50,42],[142,124,96],[20,40,54]
 ];
-
-// Material × Shade × Fog lookup table
 const paintTable=new Uint32Array(64*32*32);
 let lutKey='';
 function rebuildLUT(fogR,fogG,fogB,snowAmt,wetDark){
@@ -136,11 +109,11 @@ function rebuildLUT(fogR,fogG,fogB,snowAmt,wetDark){
    const isWater=(m>=10&&m<=13)||(m>=22&&m<=24);
    const isFoliage=(m>=0&&m<=5)||m===9;
    const isCliff=(m>=16&&m<=21);
-   const dust=snowAmt*(isFoliage?.48:m===6||m===7||m===8?.60:isCliff?.18:0);
+   const dust=snowAmt*(isFoliage?.43:m===6||m===7||m===8?.56:isCliff?.18:0);
    const wet=isWater?1:(1-wetDark*(isCliff?.22:.10));
    for(let sh=0;sh<32;sh++){
     const a=sh-15;
-    const v=1+a*.033;
+    const v=1+a*(m>=25&&m<=27?.014:.030);
     let r=(src[0]*v+a*1.7)*wet;
     let gr=(src[1]*v+a*.85)*wet;
     let b=(src[2]*v-a*.65)*wet;
@@ -160,8 +133,8 @@ function rebuildLUT(fogR,fogG,fogB,snowAmt,wetDark){
 rebuildLUT(142,184,204,0,0);
 
 // The event fixes one coordinate for the whole flight. Only the observer moves.
-const speed=20, railLevel=23, bridgeA=185, bridgeB=417, portal=1560;
-const route=u=>602+94*sin((u-410)*.0031)+.31*u+max(0,u-355)**2*.00073;
+const speed=20, railLevel=34, bridgeA=174, bridgeB=442, portal=1195;
+const route=u=>362+58*sin((u-303)*.004)+.093*u+max(0,u-490)**2*.00126;
 const river=x=>21+6*sin(x*.017)+4*sin(x*.032);
 const halfRiver=x=>63+5*sin(.035*x+1)+3*sin(.091*x);
 const CABIN_STEP=300;
@@ -171,14 +144,11 @@ function cabinSpec(slot){
  const wd=river(wx)+halfRiver(wx)+6.8+(slot===0?0:rand(s+1)*1.6);
  return {wx,wd,seed:s};
 }
-// Sculpted horseshoe waterfall gorge & natural curved headland rim
-const lip=d=>{
- const gorgeRecess=-26*exp(-(((d-21)/52)**2))+9*sin(d*.091)+5*tNoise(24,d,11);
- const flankSweep=min(d,98)*.72-18-max(0,d-98)*.76+min(90,max(0,d-86)*.42)*fbm(33,d,102);
- return flankSweep+gorgeRecess;
-};
+// A slight skew shows the lip in profile. Retreat at either bank opens a notch.
+const lip=d=>.17*(d-21)-.60*max(0,-d-25)-.54*max(0,d-94)
+    +2.5*tNoise(d,8,17)+sm(86,280,d)*44*tNoise(d,100,140);
 let preview=null,previousZ=null,reduced=false;
-function reveal(age){return sm(.28,4.65,age)}
+function reveal(age){return sm(.28,4.68,age)}
 function close(z){
  const age=preview?preview.age:transitionT;
  return 1-reveal(age)*(.94+.06*sm(70,870,z));
@@ -189,7 +159,7 @@ function cameraEye(alt,time,viewer=false){
  // Retain the 200 m plateau datum for modest lifts. At altitude the visual
  // datum converges to the score scale without pulling the aircraft back down.
  const hold=PLATEAU_Y+6.8+min(48,climb)*sm(0,1.15,age);
- return hold+(climb-min(48,climb)-PLATEAU_Y*sm(250,1500,climb))*sm(5.8,11,age);
+ return hold+(climb-min(48,climb)-PLATEAU_Y*sm(250,1500,climb))*sm(7.95,11,age);
 }
 function enfCamera(w,h,z,time,anchor,viewer){
  const age=viewer&&preview?preview.age:transitionT;
@@ -200,30 +170,35 @@ function enfCamera(w,h,z,time,anchor,viewer){
    along:time*CRUISE,age,baseCliffX:anchor};
 }
 
-// High-density Provence-grade depth slices so distant mountain chains stay crisp
-// with zero vertical curtain stretching from 500 m to 32,000 m.
+// Static depth slices, with finer sampling in the distant mountain belt.
 function makeRows(){
  const list=[];
  for(let d=-550;d<740000;){
   const dx=d<2200?max(.67,(d+705)/800):max(3.6,(d+420)/560);
-  list.push({d,dx,rim:lip(d),first:1,last:0,high:-1e9,
+  const prepareAt=d>870&&d<CLIFF_DISSOLVE_MAX?
+     .012+.19*Math.log(d/870)/Math.log(CLIFF_DISSOLVE_MAX/870):0;
+  list.push({d,dx,rim:lip(d),prepareAt,pending:false,valleyAxis:320+440*sin(d*.0014)+180*sin(.003*d+2.1),first:1,last:0,high:-1e9,
    h:new Float32Array(BAND_SIZE),col:new Uint8Array(BAND_SIZE),
    shade:new Int8Array(BAND_SIZE),detail:new Uint8Array(BAND_SIZE)});
   d+=d<0?max(1.3,-d*.032)
-    :(d+18)*(d<70?.046:d<180?.020:d<2800?.0115:d<14000?.0080:d<55000?.0072:.011);
+    :(d+18)*(d<70?.046:d<180?.020:d<2800?.0115:d<16200?.0065:d<70000?.0039:.0067);
  }
  return list;
 }
 let rows=null;
-function invalidateNearCliff(key){
+function invalidateNearCliff(key,age){
  if(key===cacheCliffKey)return;
  const firstReveal=cacheCliffKey===null&&key!==null;
  cacheCliffKey=key;
  for(const r of rows){
   if(r.d>CLIFF_DISSOLVE_MAX)break;
+  // The distant valley is behind the plateau during the opening frames.
+  // Spread work over the initial 0.2 s before the camera pulls back.
+  r.pending=key!==null&&age<r.prepareAt;
+  if(firstReveal&&r.pending)continue;
   if(firstReveal&&r.d>=0&&r.d<850){
    // Reuse upstream samples. Only the rim and downstream cells change.
-   r.last=min(r.last,F((key+r.rim-7)/r.dx));
+   r.last=min(r.last,F((key+r.rim-76)/r.dx));
    if(r.last>=r.first)continue;
   }
   r.first=1;r.last=0;r.high=-1e9;
@@ -232,6 +207,15 @@ function invalidateNearCliff(key){
 
 // Connected Pacific Northwest mountain ranges, glacial valleys, continuous river-waterfall-lake
 // hydrology, and natural shoreline railway integration.
+const summits=[
+ [-9650,16100,1820,.42,.09],[-7380,12700,1790,.51,-.14],
+ [-6480,14120,2035,.66,.22],[-5400,13120,1580,.59,.28],
+ [-4240,12500,1685,.71,-.16],[-3290,14300,1545,.55,.12],
+ [-2500,16650,1530,.39,-.32],[260,17200,1290,.29,.14],
+ [2590,15300,1960,.51,-.16],[3820,13800,2110,.60,.27],
+ [4640,14500,1850,.50,.14],[5610,12570,1770,.46,.12],
+ [6730,11800,1280,.37,-.22],[8060,15020,1700,.43,.14]
+];
 function samplePoint(r,i,anchor){
  const p=i&MASK,d=r.d,x=i*r.dx,id=i*31+R(d*7)*97+13;
  const grain=rand(id),active=anchor!==null&&d<=CLIFF_DISSOLVE_MAX,u=active?x-anchor:x;
@@ -239,34 +223,35 @@ function samplePoint(r,i,anchor){
  let h=0,tone=2,bias=0,prop=0;
 
  // Evaluate upper river coordinates & check whether we sit on the plateau or stepped headland shoulder
- const rCenter=river(x),rHalf=halfRiver(x);
- const bank=abs(d-rCenter)-rHalf-2.6*tNoise(x,d,13);
- // Rocky granite spurs step naturally down on the flanks of the waterfall gorge
- const flankShoulder=active&&d<850&&d>-118&&bank>6&&brink<=0&&brink>-62;
-
- if(d<850&&brink>0&&d>-118){
+ const rCenter=d<850?river(x):0,rHalf=d<850?halfRiver(x):0;
+ const bank=d<850?abs(d-rCenter)-rHalf-2.6*tNoise(x,d,13):Infinity;
+ // Recessed banks leave the falling water clear of the rock.
+ const front=d<0?-112+22*tNoise(x,17,48)+13*tNoise(x,11,110):-112;
+ const flankShoulder=active&&d<850&&d>front&&bank>8&&brink<=0&&brink>-44;
+ if(d<850&&brink>0&&d>front){
   const shelf=1-sm(290,850,d);
   const raw=fbm(x+163,d,115),patch=fbm(x+83,d-231,55);
   h=PLATEAU_Y*shelf;
   if(bank<0){
    const nearLip=active?sm(64,0,brink):0;
-   const lipDrop=nearLip*nearLip*5.0;
+   const lipDrop=nearLip*nearLip*2.0;
    h=max(0,h-lipDrop);
    tone=nearLip>.55?13:(bank>-9||nearLip>.35?12:bank>-24?11:10);
    bias=R(nearLip*3.5);
-   if(active&&brink<14&&brink>2&&abs(d-rCenter)<rHalf*.72&&tNoise(x,d,16)>.48){
-    h+=2.4+1.8*grain;tone=16;prop=4;
-   }
   }else{
-   const trees=bank>12&&brink>6&&d>-25;
+   const trees=bank>10&&brink>6&&d>-25;
    const rimBevel=active?sm(0,14,brink):1;
    h+=(1.8+max(0,raw+.34)*16+patch*4.5+sm(120,600,d)*(72+95*raw))*sm(0,36,bank)*rimBevel+min(2.1,bank*.35)*rimBevel;
-   if(d<0)h=PLATEAU_Y+min(3,bank*.11)+.45*patch;
+   if(d<0){
+    h=PLATEAU_Y+min(3,bank*.11)+.45*patch;
+    if(bank>11&&brink>24&&d>front+5&&grain<.014)prop=1+F(rand(id+5)*3);
+   }
    tone=bank<3.2?(patch>0?14:15):bank<9.5?6:patch>.26?7:raw>.12?3:1;
    bias=R(patch*4.5+raw*2.5+(grain-.5)*2);
-   if(bank<5.5&&grain>.885&&d>0)prop=4;
-   else if(trees&&grain<min(.155,(patch>.19?.002:.020)*r.dx*max(1,(d+18)*.016)))prop=1+F(rand(id+2)*3);
-   if(trees&&bank<17&&grain>.996)prop=8;
+   if(bank<5.5&&grain>.914&&d>0)prop=4;
+   else if(bank>4&&bank<33&&d>0&&grain>.965)prop=10;
+   else if(trees&&grain<min(.13,(patch>.23?.001:patch<-.08?.016:.008)*r.dx*max(1,(d+18)*.016)))prop=1+F(rand(id+2)*3);
+   if(trees&&bank<17&&grain>.984)prop=4;
    if(bank>=7&&bank<12&&d>20&&grain>.998)prop=7;
    // Natural leveled shoreline clearing for 3D lakeside log cabins (frames cabin with conifers behind & flanking)
    if(d>24&&d<185&&bank>=0&&bank<32&&brink>24){
@@ -282,133 +267,157 @@ function samplePoint(r,i,anchor){
     }
    }
   }
-  if(brink<7&&bank>0&&grain<.30&&d>0)prop=4;
+  if(brink<7&&bank>0&&grain<.045&&d>0)prop=4;
   // Identify the entire plateau rim and cliff face for wallInk rendering
   if(d<490)prop|=128;
  }else if(flankShoulder){
   // Sculpted granite buttress & scree slope stepping naturally down from the forested cliff flanks
-  const dropFrac=sat(-brink/62);
+  const dropFrac=sat(-brink/44);
   const shelf=1-sm(290,850,d);
   const crag=fbm(x+61,d-27,28);
-  const stepCurve=1-(.45*sm(0,.36,dropFrac)+.36*sm(.40,.76,dropFrac)+.19*sm(.78,1,dropFrac));
+  const stepCurve=(.10+.35*sm(19,98,bank))*(1-sm(0,1,dropFrac));
   h=max(0,PLATEAU_Y*shelf*stepCurve+crag*18*(1-dropFrac));
   if(h<3.2){
    h=0;tone=10;bias=R(2*crag);
   }else if(dropFrac>.78){
    tone=crag>.14?15:17;bias=R(3*crag+(grain-.5)*1.5);
-   if(grain>.86)prop=4;
+   if(grain>.955)prop=4;
   }else{
    tone=crag>.22?18:crag>-.12?17:20;
    bias=R(3.5*crag+(grain-.5)*2);
-   if(stepCurve>.25&&stepCurve<.85&&crag>.12&&grain<.032*r.dx)prop=1+F(rand(id+5)*3);
+   if(stepCurve>.18&&crag>.12&&grain<.020*r.dx)prop=1+F(rand(id+5)*3);
   }
   // Keep wallInk active across the entire stepped rocky buttress so vertical drops stay textured
   if(d<490&&h>3.5)prop|=128;
  }else{
-  // Regional Pacific Northwest / Cascade mountain ranges & glacial river valleys
-  const region=sm(5500,62000,d),scale=1550+region*12500;
-  const broad=fbm(x+137,d,scale*2.8),n=fbm(x+94,d-611,scale);
-  const fine=fbm(x+21,d+43,scale*.28),grove=tNoise(x+36,d,72+.015*max(0,d));
-  // World-anchored meso-scale conifer canopy texture (gives forested slopes crisp treetop grain at 500–8,000 m!)
-  const canopyM=tNoise(x+19,d-11,26+d*.0085);
-  const canopyS=tNoise(x-73,d+41,11+d*.0038);
-  const warpX=scale*.72*broad,warpD=scale*.58*n;
-  // Sharp folded Cascade alpine spines & secondary spurs (prevents flat grey tabletops at 5,000–12,000 m)
-  const ridgeA=1-abs(tNoise(x+warpX,d+warpD,scale*.82)+.20*fine);
-  const ridgeB=1-abs(tNoise(x+4180-warpX*.4,d+1920+warpD*.5,scale*1.55)+.24*n);
-  const ridgeC=1-abs(tNoise(x-2710+warpX*.25,d+3840-warpD*.3,scale*.46)+.15*grove);
-  const relief=sm(1180,8800,d);
-  const alpine=sm(6800,21500,d);
-  const mass=tNoise(x+28410,d-3180,14200);
-  const chain=.46+.74*sm(-.30,.62,mass);
-  const spine=sm(.15,1.0,ridgeA)**1.35*sm(-.26,.65,n+.62*broad);
-  const shoulder=sm(.20,1.0,ridgeB)**1.25*(.42+.58*sat(broad+.5));
+  // Keep wavelengths fixed in world space. Changing noise frequency with
+  // depth bends the range into streaks as the camera gains height.
+  const broad=tNoise(x+951,d,4600),n=tNoise(x+94,d-611,1150);
+  const fine=tNoise(x+21,d+43,380),grove=tNoise(x+36,d,105);
+  const valleyAxis=r.valleyAxis;
+  const shoulder=sm(110,1500,abs(x-valleyAxis));
+  const foothills=65+55*n+37*fine+7*grove+shoulder*(103+77*broad);
+  const foothillBand=sm(900,3200,d);
+  const foot=max(16,50+46*n+23*fine+11*grove)*(1-foothillBand)+foothills*foothillBand;
+  const divide=sm(2300,7000,d)*(155+200*shoulder+210*broad+134*n+39*fine);
+  h=max(6,foot+divide);
+  if(d>5900){
+   const ramp=sm(5900,14200,d);
+   const lowSaddle=345+290*broad+208*n+88*fine;
+   h+=ramp*lowSaddle;
+   if(d<24100){
+    // A saddle near the glider flanked by glacial cirques to east and west.
+    // Ribs fan out from each summit towards the valley.
+    const col=mod(x+10400,20800)-10400;
+    let high=0;
+    for(const p of summits){
+     const dz=d-p[1],depth=abs(dz)*.83;
+     if(depth>4800)continue;
+     let ax=col-p[0]+p[4]*dz;
+     if(ax>10400)ax-=20800;else if(ax< -10400)ax+=20800;
+     const lateral=abs(ax);
+     const bevel=max(lateral,depth)+.42*min(lateral,depth);
+     const peak=p[2]-p[3]*bevel;
+     if(peak<high-100)continue;
+     const gully=tNoise(ax+.25*dz+64*fine,d*.38,320);
+     high=max(high,peak-abs(gully)*194*sm(0,900,bevel));
+    }
+    if(high>0)h=max(h,high+65*fine+24*grove+38*tNoise(x,d,170));
+   }
+   if(d>16400){
+    // Wide valleys and long ranges at altitude. Only use detail the
+    // current depth strip can resolve, even beyond the 100 km mark.
+    const warp=3800*tNoise(x+6340,d-2100,25000);
+    const axis=x+.41*d+warp;
+    const shield=tNoise(axis+23090,d-8760,21800);
+    const range=tNoise(axis-3619,d*.57,9200);
+    const spur=tNoise(axis+1080*range,d+1200,3970);
+    const rib=tNoise(axis+539,d*.79,1850)*(1-sm(63000,192000,d));
+    const local=tNoise(x-90,d+71,790)*(1-sm(31000,106000,d));
+    const big=sm(-.56,.43,shield+.38*range);
+    const faces=1-abs(range+.19*spur);
+    const top=396+big*(2130*faces**2+325*spur+250*rib+135*local);
+    const basin=abs(tNoise(x+warp+625,d-943,13700)+.061*spur);
+    const shore=sm(.022+.08*(1-big),.30,basin);
+    const plain=165+104*spur+78*range+45*rib;
+    const z=max(0,plain+top)*shore;
+    h+=(z-h)*sm(16400,28800,d);
+   }
+  }
 
-  const hill=max(0,36+112*n+52*fine+14*grove+sm(450,1500,d)*44);
-  const midRange=relief*(190+360*max(0,ridgeA-.14)+150*max(0,ridgeC-.25)+180*n+75*fine);
-  const highAlps=alpine*chain*(180+440*max(0,broad+.15)+2080*spine+1080*shoulder+260*max(0,ridgeC-.2)+190*fine);
-  h=hill+midRange+highAlps;
-
-  // Continuous, meandering glacial rivers & valley lakes carved naturally between mountain chains
-  const basin=abs(tNoise(x+warpX,d-322,scale*2.08)+.17*n+.042*fine);
-  const creek=abs(tNoise(x-300,d+warpX,scale*.86)+.09*fine);
-  const channel=min(basin-.048-.105*sm(.04,.44,broad),creek-.012+sm(.18,.64,basin)*.22);
-  h*=sm(-.001,.27,channel);
-
+  let bankDistance=500;
   if(active){
    const line=route(u),delta=d-line;
    const outletShift=68*sin(delta*.0032)+22*sin(delta*.009);
-   const stream=abs(u-301-outletShift)-(82+24*sin(.019*d)+grove*15);
-   const shore=max(delta+58+14*grove+10*fine,-d-155+65*grove,
-       u-1290-190*fine,-u-245+grove*50);
-   const water=min(shore,stream+max(0,d-1520)*.28);
-   const valley=1-sm(1700,CLIFF_DISSOLVE_MAX,d);
-   const smooth=sm(0,255,water);
+   const stream=abs(u-301-outletShift)-(87+15*sin(.019*d)+grove*15);
+   const meander=301+68*sin((d-400)*.0032)+22*sin((d-400)*.009)+200*sm(1350,2900,d)*sin(.004*d);
+   const course=stream+(abs(u-meander)-(78-30*sm(1000,3300,d)+27*fine)-stream)*sm(910,1410,d);
+   const shore=max(delta+72+25*grove+18*fine+17*tNoise(x+220,d,46),-d-255+78*grove+52*sin(u*.009),
+       u-1260-142*fine-82*grove-130*sin(.009*d+.3)-28*tNoise(x-4,d,42),
+       -u-245+grove*50);
+   const pool=(Math.hypot((u-265)*.90,(d-2470)*.66)-202+35*fine+20*grove);
+   const water=min(shore,course+max(0,d-2400)*.34,pool);
+   bankDistance=max(0,-water);
+   const valley=1-sm(2850,CLIFF_DISSOLVE_MAX,d);
+   const smooth=sm(0,168+44*grove,water);
    let local=max(28+16*grove,h)*smooth;
    // Natural shoreline railway grade: gentle sloped bank with stone riprap along water
    if(u<portal&&u>-560){
-    const gap=sm(0,52,max(bridgeA-u,u-bridgeB));
+    const gap=sm(-19,20,max(bridgeA-u,u-bridgeB));
     if(gap>.01){
-     const bankRise=sm(-108,-14,delta);
+     const bankRise=sm(-124-21*grove,-17,delta);
      const innerBlend=1-sm(22,105,delta);
-     const gradeH=bankRise*(railLevel-2.2)*gap;
-     local+=(gradeH-local)*innerBlend*sm(-116,-86,delta)*gap;
+     const gradeH=bankRise*(railLevel-2.2);
+     local+=(gradeH-local)*innerBlend*sm(-123-25*grove,-87,delta)*gap;
     }
    }
    // Natural forested hillside rising above the tunnel portal
-   local+=sm(portal-18,portal+135,u)*(1-sm(1540,2040,u))*122*(1-sm(0,320,abs(delta)));
+   local+=sm(portal-18,portal+135,u)*(1-sm(portal,portal+440,u))*122*(1-sm(0,320,abs(delta)));
    h+=valley*(local-h);
-   if(valley>.95&&delta<42&&delta>-115&&u<portal&&u>-560&&max(bridgeA-u,u-bridgeB)>4)prop=9;
+   if(valley>.95&&delta<42&&delta>-142&&u<portal&&u>-560&&max(bridgeA-u,u-bridgeB)>4)prop=9;
    if(water<0&&valley>.99&&prop!==9)h=0;
   }
 
   if(h<.36){
    h=0;
-   // Organically feathered turquoise plunge pool beneath the waterfall impact zone
-   const plumeWarp=fbm(x+17,d-23,34)*28;
-   const plunge=active&&d>-80&&d<155&&u>-40&&u<155?
-     exp(-(((u-34+plumeWarp*.6)/66)**2)-(((d-21+plumeWarp)/68)**2)):0;
-   tone=plunge>.56?13:plunge>.34?12:plunge>.16?11:(n+grove*.12>.22?11:10);
-   bias=R(2.5*fine+(grain-.5)*1.5+plunge*4.5);
+   tone=bankDistance<12?12:bankDistance<38?11:10;
+   bias=R(fine);
   }else{
-   // Subtle organic treetop canopy bumpiness on forested hills (eliminates smooth 3D clay look!)
-   const treeZone=sm(5,28,h)*(1-sm(1120,1480,h))*(1-sm(14000,32000,d));
-   if(treeZone>0&&prop!==9){
-    h+=treeZone*(5.5+min(16,d*.0028))*(.5+.5*canopyM+.25*canopyS);
-   }
-
-   const canopy=n*.42+grove*.24+fine*.26+canopyM*.38+canopyS*.22;
-   // Natural clearings ONLY on gentle low valley floors
-   const valleyGlade=d<3400&&h>7&&h<68&&grove>.56&&fine>.08&&canopyM>.12;
-   if(h<2.6)tone=canopyM>.08?14:15;
-   else if(valleyGlade)tone=grove>.70?8:7;
-   else if(d>3600)tone=canopy>.32?4:canopy>.10?3:canopy>-.14?2:canopy>-.36?1:canopy>-.54?5:9;
-   else tone=canopy>.34?4:canopy>.12?3:canopy>-.14?2:canopy>-.38?1:5;
-   // Coherent meso-scale canopy contrast + gentle world-locked shading (zero per-frame flicker!)
-   bias=R(3.0*fine+2.2*n+2.6*canopyM+1.6*canopyS+(grain-.5)*1.4);
-
-   // Subalpine granite & crisp alpine snowpeaks on sharp spines
-   const rockLine=1260+180*n+140*fine-90*region;
-   const snowLine=1880+170*fine+120*n-105*region;
-   if(h>snowLine){
-    tone=25;
-    bias=R(2*fine+1.5*n+1.2*canopyM);
-   }else if(h>rockLine){
-    tone=h>rockLine+320||ridgeA>.72?18:17;
-    if(fine+.35*n>.32)tone=27;
-    bias=R(2.8*n+1.8*fine+1.5*canopyM);
+   const valleyGlade=d<2400&&grove>.61&&h<92;
+   const forest=tNoise(x+19,d,65)+.24*tNoise(x-73,d+41,24);
+   const patch=grove*.25+fine*.42+n*.41;
+   const canopyFade=sm(1900,8000,d);
+   if(h<3.1)tone=grove>.05?14:15;
+   else if(valleyGlade)tone=grove>.8?8:7;
+   else if(d<3700)tone=patch>.28?3:patch>-.09?2:patch>-.32?1:5;
+   else tone=patch>.22?2:patch>-.24?5:9;
+   bias=(forest>.35?1:forest<-.35?-1:0)*(1-sm(4000,11000,d))|0;
+   if(h>8&&h<1150&&prop!==9)h+=(6+4*forest)*(1-canopyFade);
+   if(h>710){
+    const run=tNoise(x+.28*d+55*fine,d*.31,207);
+    const moraine=tNoise(x-80*grove,d,486);
+    const line=sm(16000,28000,d);
+    const elev=h+(1-line)*(168*run+120*moraine+140*fine)+line*(93*n-310);
+    if(elev>1510+90*broad){
+     tone=25;
+    }else if(elev>1010){
+     tone=run>.24?18:run<-.37?17:26;
+     bias=moraine>.18?1:-1;
+    }else if(h>860)tone=9;
    }
 
    if(prop===9){
     prop=0;
-    tone=h<3.2?15:h<9?14:h<17?6:1;
-    bias=R(2*fine+1.5*canopyM+(grain-.5)*1.2);
-    if(h>15&&grain<.045*r.dx)prop=1+F(rand(id+4)*3);
-    else if(h<6&&grain>.88)prop=4;
-   }else if(d<1650&&h>5){
-    // Smoothly taper individual 3D-stamped fir trees out between 980 m and 1650 m
-    const treeFade=1-sm(980,1640,d);
-    if(grain<treeFade*(valleyGlade?.010:min(.16,.034+max(0,d)*.000038))){
+    tone=h<3.2?15:h<8?14:h<15?6:h<24?21:grove>.12?6:2;
+    bias=R(2*fine+1.5*grove+(grain-.5)*1.2);
+    if(d-route(u)>19&&h>15&&grain<.023*r.dx)prop=1+F(rand(id+4)*3);
+    else if(h<6&&grain>.97)prop=4;
+    else if(d-route(u)<-23&&grain<.017&&h>9)prop=10;
+   }else if(d<2850&&h>5){
+    const treeFade=(1-sm(1190,2460,d))*sm(-.74,.10,forest+.6*grove+.32);
+    if(d<0&&h<16)tone=grove>.12?6:21;
+    if(grain<treeFade*(valleyGlade?.005:min(.16,.032+max(0,d)*.000034))&&
+        !(active&&abs(d-route(u))<77&&u<portal+46)){
      prop=1+F(rand(id+9)*3);
      if(grain<.00032&&d<960)prop=6;
     }
@@ -438,39 +447,70 @@ function cacheStrip(r,a,b,baseCliffX){
 
 const glows=[];
 
-// Build small asymmetric Pacific Northwest firs/cedars/spruces once.
-// Deliberate pixel clusters at 5 contrast levels stay crisp down to 5 px tall.
+// Draw overlapping fans of needles. The fill between branch tips survives
+// minification. Use cool interior shadows, midtone fans and a broken sun edge.
+const needle=[
+ [[71,54,45],[22,52,53],[27,72,68],[39,96,77],[68,123,82],[123,160,107]],
+ [[83,60,46],[29,58,49],[38,79,67],[61,102,77],[88,132,90],[151,171,109]],
+ [[60,50,44],[21,48,60],[27,64,74],[36,86,86],[61,113,104],[108,149,117]]
+];
 const firs=Array.from({length:48},(_,id)=>{
- const art=new Uint8Array(64*128);
+ const art=new Uint8Array(64*128),species=F(id/16);
  let seed=157*id+3;
  const dice=()=>rand(seed++);
- const put=(x,y,c)=>{if(x>=0&&x<64&&y>=0&&y<128)art[R(y)*64+R(x)]=c};
- const lean=(dice()-.5)*8, skirt=94+dice()*26;
- const trunk=y=>31+lean*(1-y/128);
- for(let j=0;j<128;j++){
-  const m=R(trunk(j));put(m,j,1);
-  if(j>58){put(m-1,j,2);put(m+1,j,1)}
+ function span(y,a,b,c){
+  if(y<0||y>=128)return;
+  for(let x=max(0,R(a));x<=min(63,R(b));x++)art[y*64+x]=c;
  }
- for(let root=skirt;root>2;root-=2+dice()*4.8){
-  const width=2+22*(root/skirt)**.82;
-  for(const side of [-1,1]){
-   const n=width*(.46+.54*dice()),droop=1+dice()*8.5;
-   const color=side<0?(dice()<.58?5:4):(dice()<.26?4:3);
-   for(let k=0;k<=n;k++){
-    const f=k/n,x=trunk(root)+side*k,y=root+f*(droop+4*sin(f*3))+2*dice()-4;
-    const len=(1-f)*8+dice()*4;
-    for(let l=-2;l<len;l++)put(x,y+l,l<1?color:l<len*.49?max(3,color-1):2);
-    if(dice()<.26)put(x,y-3,side<0?6:4);
+ const lean=(dice()-.5)*10;
+ const trunk=y=>31+lean*(1-y/128);
+ const bottom=R(101+dice()*14)-(species===1?9:0);
+ for(let j=0;j<128;j++){
+  const x=trunk(j);
+  span(j,x-j*.018,x+j*.018,j>bottom-8?1:2);
+  if(j>bottom)span(j,x-1.5,x-.6,3);
+  if(j<bottom-7)span(j,x-j*.079,x+j*.079,2);
+ }
+ // Each branch has an underside, a shaded centre and a sunlit spray of
+ // new growth. Fork the ends and leave some sky between successive boughs.
+ for(let side of [-1,1]){
+  for(let y=bottom-12;y>=0;){
+   const p=y/bottom;
+   const radius=R((3+24*p**.95)*(.74+.42*dice()));
+   const up=3+dice()*7,drop=R((4+11*dice())*(p*.62+.38));
+   const root=trunk(y);
+   const catches=dice()>.32,cut=R(1+dice()*4);
+   let split=0,shoot=0;
+   for(let i=0;i<radius;i++){
+    if(i>=split){
+     split=i+1+F(1+dice()*3);
+     shoot=1+R(dice()*(2+5*p));
+    }
+    const t=i/radius;
+    const arm=R(y+drop*t+sin(t*PI)*2.4-(t>.86?up*(t-.86):0));
+    const thickness=1+R((1-t)*(.75+p)*6);
+    const x=R(root)+side*i,tip=arm-thickness-shoot;
+    const lit=side<0?1:0;
+    const bottomY=arm+R(dice()*2);
+    span(tip,x,x,3+lit);
+    for(let k=max(0,tip);k<=bottomY;k++){
+     const core=k-tip;
+     const shadow=k>arm-1 || (t<.38&&side>0);
+     let c=shadow?2:(core<=shoot?3+lit:2+lit);
+     if(core<=1&&catches&&t>.29)c+=1;
+     if(lit&&core===0&&shoot>=cut+1&&t>.48)c=6;
+     span(k,x,x,c);
+    }
    }
+   y-=4+R((2+p*6)*dice());
   }
  }
+ for(let j=1;j<14;j++){
+  span(j,trunk(j)-j*.22,trunk(j)+j*.16,j<5?5:4);
+ }
+
  return art;
 });
-const needle=[
- [[30,36,34],[13,40,39],[20,60,55],[36,84,68],[56,112,82],[112,146,92]],
- [[50,38,30],[18,41,32],[28,64,44],[46,92,54],[76,122,64],[144,158,80]],
- [[28,33,34],[15,41,45],[25,60,65],[44,84,84],[70,118,108],[124,156,128]]
-];
 
 // True 3D Tokyo-style Pacific Northwest Lakeside Log Cabin + Red Cedar Canoe.
 // Built from genuine 3D world-space textured faces (panel3D, side3D, ground3D, roofSlope3D) with per-pixel
@@ -1031,31 +1071,51 @@ function drawCabins(cam,s,time,air,fogR,fogG,fogB,snowAmt){
 }
 let zbuf,crowns;
 function stampProp(x,y,kind,k,seed,time,night,snowAmt,d){
- if(x<-22||x>=W+22||y<-6||y>=H+200)return;
+ if(x<-52||x>=W+52||y<-6||y>=H+200)return;
  const r0=rand(seed),r1=rand(seed+37),r2=rand(seed+89);
  if(kind>=1&&kind<=3){
-  const h=min(184,max(4,R((kind===2?15:kind===3?24:21)*k*(.58+.77*r0))));
-  if(h<4||y-h>=H)return;
-  const w=max(1,R(h*(.16+.11*r2)));
-  const art=firs[F(48*r1)],pal=needle[kind-1],haze=min(.62,.30*sm(110,980,d)+.34*sm(900,3200,d));
+  const h=min(186,max(3,R((kind===2?16:kind===3?26:22)*k*(.54+.72*r0))));
+  if(y-h>=H)return;
+  const w=max(1,R(h*(.177+.112*r2)));
+  const art=firs[(kind-1)*16+F(16*r1)],pal=needle[kind-1],haze=.12*sm(118,305,d)+.145*sm(230,2020,d);
   // Only sway tall foreground trees (h >= 22) so mid-distance canopies never flicker!
   const sway=h>=22?sin(time*.85+seed)*min(1.4,(h-20)*.008*(1+wind*.035)):0;
-  const light=.84+.26*rand(seed+719);
+  const light=.96+.19*rand(seed+719);
   const colours=[0];
   for(let j=0;j<6;j++){
-   const c=pal[j],ice=j>=4?snowAmt*.84:0,sun=(1-haze)*(1-ice)*light;
+   const c=pal[j],ice=snowAmt*(j>=4?.77:j===3?.54:j===2?.26:.12),sun=(1-haze)*(1-ice)*light;
    colours.push(packRGB(c[0]*sun+134*haze+224*ice,c[1]*sun+176*haze+235*ice,c[2]*sun+196*haze+242*ice));
   }
   for(let row=max(0,h-y);row<h;row++){
    const yy=y-h+row;if(yy>=H)break;
    const centre=x+R(sway*(1-row/h)**2),edge=C(w*(.16+.89*row/h));
-   const base=F(128*row/h)*64;
+   const base=min(127,F(128*(row+.5)/h))*64;
    for(let dx=-edge;dx<=edge;dx++){
     const xx=centre+dx;if(xx<0||xx>=W)continue;
     const at=yy*W+xx;if(rgba[at])continue;
     let b=art[base+max(0,min(63,31+R(dx*29/w)))];
-    if(!b&&dx===0)b=row>h*.86?1:3;
+    if(!b&&dx===0)b=row>h*.9?1:3;
+    if(h<25&&b)b=min(b,4);
+    if(h<14){
+     if(dx===0)b=row<h*.44?4:3;
+     else if(abs(dx)===1&&row>=h*.46&&row<h*.92)b=dx<0?4:3;
+    }
     if(b){rgba[at]=colours[b];zbuf[at]=d;if(yy<crowns[xx])crowns[xx]=yy}
+   }
+  }
+  return;
+ }
+ if(kind===10){
+  const size=min(28,max(2,R(k*(1+1.2*r2))));
+  const light=packRGB(151,164,87),foliage=packRGB(87,125,69),low=packRGB(45,93,68);
+  for(let j=-size;j<=size;j++){
+   const u=x+j;if(u<0||u>=W)continue;
+   const h=R(size*(.44+.22*sin(j*.8+seed)+.31*rand(seed+j+407))*(1-.6*abs(j)/size));
+   for(let i=0;i<=h;i++){
+    const yy=y-i;if(yy<0||yy>=H)continue;
+    const p=yy*W+u;if(rgba[p])continue;
+    rgba[p]=i===h&&j<.32*size?light:i>h*.48?foliage:low;
+    zbuf[p]=d;
    }
   }
   return;
@@ -1126,127 +1186,218 @@ function stampProp(x,y,kind,k,seed,time,night,snowAmt,d){
   for(let j=0;j<sh;j++){
    const yy=y-j;if(yy<0||yy>=H)continue;
    for(let dx=-1;dx<=1;dx++){
-    const xx=x+dx;if(xx<0||xx>=W&&!rgba[yy*W+xx])continue;
-    if(xx>=0&&xx<W&&!rgba[yy*W+xx])rgba[yy*W+xx]=dx>0?cShade:cSnag;
+    const xx=x+dx;if(xx<0||xx>=W)continue;
+    if(!rgba[yy*W+xx])rgba[yy*W+xx]=dx>0?cShade:cSnag;
    }
   }
  }
 }
 
-// Sculpted basalt & granite cliff wall + multi-stream waterfall anchored exactly to the upper river channel.
-const rockCache=new Uint16Array(1536*264);
-function wallInk(u,d,y,t,top,fog,anchor){
- const rx=anchor!==null?anchor+u:u;
- const rc=river(rx),rw=halfRiver(rx);
- const off=d-rc;
- const drop=max(0,top-y);
- // Static rock away from the waterfall chute can reuse a 1 m world cache
- const nearChute=abs(off)<rw+22&&top<205;
- const at=F(u+768)+1536*F(y);
- const cacheable=!nearChute&&d<-114&&y<top-6&&y>=0&&y<264&&abs(u)<767;
- if(cacheable&&rockCache[at])return paintTable[fog+rockCache[at]];
- if(cacheable){u=F(u);y=F(y)}
-
- const q=u+.28*d;
- const n=tNoise(q,y,13),slab=fbm(q+120,y,34)+.28*tNoise(q+41,y*1.2,7.5);
- const block=fbm(q*.62-30,y*1.15,18);
- const groove=q+6.5*slab+2.4*n+.04*y;
-
- // Multi-stream waterfall aligned cleanly with the upper river channel (rc ± rw)
- if(nearChute){
-  const sway=3.5*sin(d*.11)+2.5*n;
-  const spread=drop*.055;
-  const halfSpan=rw+spread+5*tNoise(groove,3,9);
-  const inSpan=abs(off+sway)<halfSpan;
-  if(inSpan){
-   // Irregular protruding basalt crags split the water into natural varying-width cascades
-   const ribA=abs(off+17+4*sin(y*.055)+3.5*slab)<max(0,6.8-drop*.030+3.5*block);
-   const ribB=abs(off-29-3*cos(y*.052)+3*slab)<max(0,5.0-drop*.028+2.8*block);
-   const spillOver=tNoise(off*.9,y*.22+22*t,3.8)>.36;
-   if((!ribA&&!ribB)||spillOver){
-    const accel=y*.36+drop*.0032*drop;
-    const ribbon=tNoise(off*.42+u*.18,accel*.52+26*t,5.8)+.55*tNoise(off*.85,accel*.75+34*t,3.4);
-    const streamCore=1-sm(halfSpan*.62,halfSpan,abs(off+sway));
-    const aerate=sm(14,158,drop)*.58+sm(145,192,drop)*.32;
-    const foam=ribbon*.44+aerate+streamCore*.22;
-    const isLip=drop<9;
-    const tone=isLip?(foam>.58?23:foam>.18?22:12):(foam>.72?24:foam>.22?23:22);
-    const sh=R(13+min(8,max(-7,ribbon*6+aerate*5)));
-    return paintTable[fog+tone*32+sh];
-   }
-  }
- }
-
- // Organic fractured granite & basalt cliff blocks (ZERO repeating horizontal zebra stripes!)
- const crack=tNoise(groove*.72,y*.18,9.0);
- const joint=tNoise(q*.35+slab*9,y*.55+n*5,14);
- const micro=tNoise(q*.58,y*.92,5.0);
- const wet=abs(off)<rw+18&&top<208;
- const scree=y<24+8*slab;
- const brow=y>top-5-3*max(0,n);
- const shelfTop=joint>.56&&block>.06&&y>24&&!wet;
- // Moss hugs the upper rim brow and rare sheltered ledges only
- const moss=!wet&&!scree&&(brow||(shelfTop&&slab>.08));
- const deepCrack=abs(crack)<.055||joint<-.64;
- let stone=moss?(brow?20:21):wet?16:deepCrack?31:scree?(micro>.10?17:15):
-   slab>.22?19:slab>-.14?18:17;
- const level=R(13+slab*6.5+block*4+n*3+micro*2+(shelfTop?4:0)+(deepCrack?-5:0)+(wet?-2:0));
- const ink=stone*32+min(31,max(0,level));
- if(cacheable)rockCache[at]=ink;
- return paintTable[fog+ink];
+// The camera sees stratified outcrops along a diagonal face. Ledges
+// follow the local fracture planes, with moss on broad shelves.
+// Store only material and sunlight, so weather and haze can change.
+const rockTex=new Uint16Array(1024*224);
+function wallInk(u,d,y,top,fog){
+ const cache=d< -80&&y>0&&y<218&&y<top-14&&u>-975&&u<42;
+ const id=cache?F(u)+976+1024*F(y):-1;
+ if(cache&&rockTex[id])return paintTable[fog+rockTex[id]];
+ if(cache){u=F(u)+.5;y=F(y)+.5;d=-112}
+ const X=u+.19*d;
+ const column=X-.20*y+7*tNoise(X,y,29)+2*tNoise(X,y,7);
+ const seam=tNoise(column+75,y*.24,22);
+ const fissure=tNoise(column+25,y*.34,8);
+ const block=tNoise(X*.58,y,18);
+ const crag=tNoise(X*.36,y,8);
+ const chip=tNoise(X+23,y,3.1);
+ const split=.74*seam+.32*block+.29*fissure+.13*crag+.08*chip;
+ const shelf=crag+.26*chip+.43*block;
+ const damp=sm(-52,-9,u)*sm(100,48,abs(d-21));
+ const edge=top-y;
+ let mat=split>.62?19:split>.18?18:split>-.24?17:16;
+ if(shelf>.66&&split>.0)mat=19;
+ if(damp>.31)mat=split>.39?17:16;
+ if((edge<3+6*max(0,block))||(shelf>.76&&seam<.1&&damp<.32&&y>24&&edge>13))mat=seam>-.2?21:20;
+ const terrace=tNoise(X*.52,y+X*.23,6);
+ if(damp<.38&&edge>8&&y>11&&terrace>.48-.23*block&&fissure>.12)mat=terrace>.69?21:20;
+ const bias=R(2.0*split+1.28*block+1.45*chip-2*damp-sm(120,0,y))-(fissure<-.68&&split<-.1?3:0);
+ const code=mat*32+15+bias;
+ if(cache)rockTex[id]=code;
+ return paintTable[fog+code];
 }
 
-function atmosphere(cam,s,t){
- const {focus,mid,eye,offset,along,baseCliffX:anchor}=cam;
- const wet=s.cover||0;
- g.save();
- if(anchor!==null&&eye<540){
-  // Rising pixel-art mist plumes and concentric plunge-pool foam arcs anchored to the waterfall impact zone
-  const rc=river(anchor+lip(21));
-  const D=offset+rc,scale=focus/D;
-  const px=W*.5+(anchor+lip(rc)-along-4)*scale,py=mid+eye*scale;
-  if(py<H+55&&px>-140&&px<W+140){
-   // Crisp, rising pixel-clustered mist billows partially veiling the lower wet basalt
-   for(let i=0;i<92;i++){
-    const age=mod(rand(i+17)*2.6+t*.85,2.6)/2.6;
-    const spread=(rand(751+i)-.5)*132*scale+age*26*scale;
-    const x=R(px+spread);
-    const y=R(py-(3+age*(14+rand(i+400)*38))*scale);
-    const rw=max(2,R((5+11*age)*scale*(.7+.5*rand(i+93))));
-    const rh=max(1,R(rw*.45));
-    if(y<0||y>=H||x+rw<0||x-rw>=W)continue;
-    g.fillStyle=age<.45?'#eefafa':'#cceef0';
-    g.globalAlpha=.34*(1-age)*(1-age*.35);
-    g.fillRect(x-rw,y-rh,rw*2,rh*2);
-   }
-   // Concentric expanding whitewater foam arcs on the turquoise plunge pool surface
-   g.fillStyle='#e2fafb';
-   for(let ring=0;ring<4;ring++){
-    const phase=mod(t*.48+ring*.25,1);
-    const rad=(26+phase*104)*scale;
-    g.globalAlpha=(1-phase)*.52;
-    for(let a=-10;a<=10;a++){
-     const ang=a*.13;
-     const rx=R(px+rad*cos(ang)*1.25),ry=R(py+rad*sin(ang)*.22+4*scale);
-     if(ry>=0&&ry<H&&rx>=0&&rx<W&&zbuf[ry*W+rx]>-90){
-      g.fillRect(rx,ry,max(2,R(scale*(4+phase*6))),1);
-     }
-    }
-   }
-   // Subtle sunlit rainbow mist arc
-   const alpha=.10*(1-wet)*(1-(s.night||0));
-   if(alpha>.01){
-    for(const [i,col] of ['#ff8866','#ffe68c','#a4ffc2','#8ec2ff'].entries()){
-     g.fillStyle=col;g.globalAlpha=alpha;
-     for(let j=0;j<95;j++){
-      const rad=(56-2*i)*scale;
-      g.fillRect(R(px+scale*36+rad*cos(j*.026)),R(py-rad*sin(j*.026)),2,2);
-     }
-    }
+function mixInk(a,b,f){
+ const m=1-f;
+ return packRGB((a&255)*m+(b&255)*f,((a>>>8)&255)*m+((b>>>8)&255)*f,((a>>>16)&255)*m+((b>>>16)&255)*f);
+}
+// The lip and pool share a world-space trajectory. Water leaves with
+// horizontal momentum, falls under gravity and separates into sheets.
+const gravity=9.81,crestHeight=198,flight=sqrt(2*crestHeight/gravity);
+const jetSpeed=d=>12.5+1.45*sin(.135*d)+1.2*tNoise(d,17,13);
+const jetX=(d,sec)=>lip(d)+jetSpeed(d)*sec;
+const impactX=jetX(21,flight);
+const cascadePalette=[
+ [41,106,134],[60,143,165],[88,176,194],[128,204,218],[165,224,231],[203,239,242],[236,251,247]
+].map(v=>packRGB(...v));
+function cascade(cam,t){
+ const {baseCliffX:anchor,eye,focus,along,mid,offset}=cam;
+ if(anchor===null||offset<52||eye>1350)return;
+ const fallCentre=anchor-along;
+ if(abs(fallCentre)>W*.56*(offset+140)/focus+155)return;
+ const reach=river(anchor),radius=halfRiver(anchor);
+ const xMid=W*.5;
+ // Rasterise front to back using the same depth test as trees and rail cars.
+ const stride=min(1.15,.96*(offset+reach)/focus);
+ for(let d=reach-radius-4;d<=reach+radius+4;d+=stride){
+  const D=d+offset;
+  if(D<4)continue;
+  const k=focus/D,rim=lip(d),at=anchor+rim;
+  const inside=halfRiver(at)+2.6*tNoise(at,d,13)-abs(d-river(at));
+  if(inside<.25)continue;
+  const lipY=mid+(eye-crestHeight)*k;
+  if(lipY>=H+5)continue;
+  const origin=xMid+(fallCentre+rim)*k;
+  if(origin>W+20||origin+110*k<0)continue;
+  const velocity=jetSpeed(d),seam=tNoise(d,330,8),eddy=sin(d*.68);
+  const shading=seam*.9+eddy*.55+(inside<3?.48:0);
+  const nx=1/max(1,k);
+  const limit=min(flight,sqrt(2*max(0,(H+6-lipY)/k)/gravity));
+  for(let sec=-2/velocity;sec<=limit;){
+   const vy=gravity*max(0,sec);
+   const step=.91*nx/(max(vy,velocity)+1);
+   const drop=.5*vy*sec;
+   const scatter=sec/flight;
+   const run=sec-t;
+   const q=tNoise(run*9,d,4.8)+.28*tNoise(run*26,d,3.2);
+   const yy=R(lipY+drop*k);
+   const xx=R(origin+(sec*velocity+scatter*(.83*q+.46*eddy))*k);
+   const thick=max(1,C(k*(1.35+scatter*(2.6+q))));
+   sec+=step;
+   if(yy<0||yy>=H||xx< -thick||xx>=W+2)continue;
+   const b=yy*W;
+   const band=R(1.84+shading+q*1.66+scatter*1.94);
+   for(let c=max(0,xx-1);c<=min(W-1,xx+thick);c++){
+    const p=b+c;if(zbuf[p]<d-.25)continue;
+    const colour=max(0,min(6,band+(c===xx+thick?1:0)-(c===xx-1?1:0)));
+    rgba[p]=cascadePalette[colour];zbuf[p]=d;lake[p]=0;
    }
   }
  }
- g.restore();
+ // Small free droplets peel off the forward edge.
+ for(let i=0;i<145;i++){
+  const d=reach+(rand(i+200)-.5)*radius*1.86;
+  const k=focus/(offset+d);
+  const sec=mod(t+rand(i+60)*flight,flight);
+  const x=R(xMid+(fallCentre+jetX(d,sec)+sec*(rand(i+33)*5-1))*k);
+  const y=R(mid+(eye-crestHeight+.5*gravity*sec*sec)*k);
+  if(x<0||x>=W||y<0||y>=H)continue;
+  const a=y*W+x;
+  if(zbuf[a]<d)continue;
+  rgba[a]=cascadePalette[5];zbuf[a]=d;lake[a]=0;
+ }
+}
+
+// A broken reflection is projected from the height and depth of the
+// visible terrain. The water mask prevents shore pixels from being tinted.
+let lake,mirror,lakeVisible;
+const waterRamp=[
+ [22,67,93],[23,81,108],[25,94,123],[29,110,134],[33,126,145],
+ [44,144,151],[69,166,164],[100,186,175],[143,207,194],[193,229,216]
+].map(a=>packRGB(...a));
+function lakeSurface(cam,t){
+ const {eye,focus,offset,mid,baseCliffX:anchor,along}=cam;
+ if(anchor===null||eye>2300||!lakeVisible)return;
+ mirror.fill(0);
+ const half=W*.5,reflect=1-sm(480,1300,eye);
+ if(mid+eye*focus/2600>H)return;
+ if(reflect>0){
+  for(let x=0;x<W;x++){
+   const curve=(1+((x-half)/focus)**2)*focus/R2;
+   let last=-1,prev=0;
+   let bottom=H-1;
+   while(bottom>=0&&!lake[bottom*W+x])bottom--;
+   if(bottom<0)continue;
+   for(let y=bottom-1;y>=0;y--){
+    const p=y*W+x;
+    if(lake[p]||!rgba[p])continue;
+    const D=zbuf[p]+offset;
+    if(D<1||D>30000)continue;
+    const ry=R(2*(mid+eye*focus/D+curve*D)-y);
+    if(ry<=y||ry>=H)continue;
+    const start=last>=0&&ry>last&&ry-last<32&&abs(D-prev)<max(75,D*.25)?last+1:ry;
+    for(let j=start;j<=ry;j++){
+     const dst=j*W+x;
+     if(lake[dst]&&!mirror[dst])mirror[dst]=rgba[p];
+    }
+    last=ry;prev=D;
+   }
+  }
+ }
+ for(let y=max(0,C(mid+eye*focus/2680));y<H;y++){
+  const D=eye*focus/(y-mid),d=D-offset;
+  const width=D/focus;
+  const row=y*W;
+  const z=F(d*.27),slow=t*.91;
+  const flicker=waveLUT[F(z*421+slow*842)&4095];
+  const zone=sm(1200,2250,D);
+  const turbulence=sat(wind/46);
+  for(let x=0;x<W;x++){
+   const p=row+x;
+   if(!lake[p])continue;
+   const u=along-anchor+(x-half)*width;
+   const cell=F((u+flicker*3)/12);
+   const rip=LATTICE[(z*391+cell)&65535];
+   const wave=tNoise(u-2*t,d*5,31);
+   const field=tNoise(u+71,d*.9,183);
+   const edge=(lake[p]-1)*.77;
+   let col=2.1+1.32*field+.69*wave+.44*rip+edge*.84;
+   const du=u-impactX,dd=d-21;
+   const inPool=abs(du)<220&&abs(dd)<180;
+   let foam=0;
+   if(inPool){
+    const r=sqrt(du*du*.81+max(0,abs(dd)-41)**2)+7*wave+10*field;
+    col+=4.1*(1-sm(11,140,r));
+    if(r<132){
+     const rings=mod(r*.048-t*.54,1);
+     foam=sm(51,7,r+9*rip)*.87+(rings<.105&&wave>-.2?.45*(1-sm(22,135,r)):0);
+    }
+   }
+   const base=waterRamp[max(0,min(9,R(col)))];
+   const rx=min(W-1,max(0,x+R((wave*2.7+rip*(2+2*turbulence)+flicker)*reflect)));
+   const ry=max(0,min(H-1,y+R((rip+wave)*1.52)));
+   const reflection=mirror[ry*W+rx];
+   const strength=reflect*sat(.34+wave*.12+.09*rip)*(1-foam);
+   let ink=reflection?mixInk(base,reflection,strength):base;
+   if(rip>.67&&wave>.02&&flicker>.1)ink=mixInk(ink,0xfffff9d4,.24+.42*wave);
+   if(rip<-.87&&flicker<-.83&&wave>.2)ink=mixInk(ink,0xfffcffef,.45);
+   if(foam>.02)ink=mixInk(ink,0xfff3fbea,min(1,foam));
+   rgba[p]=zone>0?mixInk(ink,rgba[p],zone):ink;
+  }
+ }
+}
+
+// Billows follow the impact footprint with soft, irregular, pixel-stepped edges.
+function spray(cam,t){
+ const {baseCliffX:anchor,eye,focus,along,mid,offset}=cam;
+ if(anchor===null||eye>900||offset<200)return;
+ for(let i=0;i<138;i++){
+  const age=mod(t*(.49+.23*rand(i+73))+rand(i+94),1);
+  const d=21+(rand(i+119)-.58)*149;
+  const scale=focus/(d+offset);
+  const u=impactX+(rand(i+55)-.48)*(49+51*age)+age*9;
+  const x=R(.5*W+(anchor+u-along)*scale);
+  const y=R(mid+(eye-3-age*(15+rand(i+331)*32))*scale);
+  const r=R(scale*(3+age*12+5*rand(i+41)));
+  if(y-r>=H||x+r<0||x-r>=W||r<=0)continue;
+  const alpha=.37*(1-age)**1.5;
+  for(let j=max(-r,-y);j<=min(H-y-1,r);j++){
+   const span=R(.94*sqrt(r*r-j*j)+rand(i+F(j/3))*2);
+   for(let xx=max(0,x-span);xx<=min(W-1,x+span);xx++){
+    const p=(y+j)*W+xx;
+    if(zbuf[p]<d-41)continue;
+    rgba[p]=mixInk(rgba[p],0xfff0fbea,alpha);
+   }
+  }
+ }
 }
 
 // Lake railway. Parameterise by distance so the couplings stay together and
@@ -1260,8 +1411,8 @@ function track(s){
  return first+lo+(s-arc[lo])/(arc[hi]-arc[lo]);
 }
 const wagons=Array.from({length:57},(_,i)=>{
- const kind=i<3?0:[1,1,3,2,4,2,1,3,4,1][F(i/4)%10];
- const length=[39,34,30,32,27][kind];
+ const kind=i<2?0:[1,1,3,3,2,2,4,1,3,4,1,1][(i-2)%12];
+ const length=[53,42,39,36,36][kind];
  return {kind,length,colour:F(rand(630+i)*6)};
 });
 function railway(cam,t,s){
@@ -1273,7 +1424,7 @@ function railway(cam,t,s){
  const point=(u,y,l=0)=>world(u,route(u)+l,y);
  const pixel=(x,y,d,c)=>{
   const p=y*W+x;
-  if(x>=0&&x<W&&y>=0&&y<H&&d<=zbuf[p]+.35){rgba[p]=c;zbuf[p]=d}
+  if(x>=0&&x<W&&y>=0&&y<H&&d<=zbuf[p]+.35){rgba[p]=c;zbuf[p]=d;lake[p]=0}
  };
  function line(a,b,c){
   const steps=max(1,C(max(abs(a[0]-b[0]),abs(a[1]-b[1]))));
@@ -1308,38 +1459,45 @@ function railway(cam,t,s){
   for(let side of [-4,4])line(point(u,railLevel+1,side),point(u+8,railLevel+1,side),steel);
   line(point(u,railLevel+1.2,-6),point(u,railLevel+1.2,6),dark);
  }
- // Through truss and masonry piers over the open channel
- for(let side of [10,-10])for(let j=0;j<12;j++){
-  const a=bridgeA+j*(bridgeB-bridgeA)/12,b=a+(bridgeB-bridgeA)/12;
+ // Warren deck truss below the tracks keeps the passing train readable.
+ const edge=packRGB(102,134,134),steelShade=packRGB(32,59,71);
+ const count=14,part=(bridgeB-bridgeA)/count;
+ for(const side of [9,-11])for(let j=0;j<count;j++){
+  const a=bridgeA+j*part,b=a+part;
   const p=(u,y)=>point(u,y,side);
-  if(j%3===0){
-   face(p(a-5,0),p(a+5,0),p(a+3,18),p(a-3,18),steel);
-   line(p(a-4,0),p(a-3,18),rim);
+  if(j===0||j===4||j===10||j===13){
+   const c=j===13?b:a;
+   face(p(c-5,0),p(c+5,0),p(c+3,17),p(c-3,17),steelShade);
+   line(p(c-4,0),p(c-3,17),rim);
+   line(p(c-6,16),p(c+6,16),steel);
   }
-  line(p(a,18),p(b,18),steel);
-  line(p(a,24),p(a,38),dark);
-  line(p(a,j%2?24:38),p(b,j%2?38:24),rust);
-  line(p(a,38),p(b,38),steel);
-  line(p(a,39),p(b,39),rim);
+  line(p(a,16),p(b,16),steelShade);
+  line(p(a,17),p(b,17),edge);
+  line(p(a,17),p(a,31),steelShade);
+  line(p(a,j%2?17:30),p(b,j%2?30:17),side>0?steelShade:edge);
+  line(p(a,30),p(b,30),steelShade);
+  line(p(a,33),p(b,33),rim);
  }
- // Stone tunnel portal embedded in the forested hillside
- const gate=(l,h)=>point(portal-5,h,l);
- for(let j=-15;j<=15;j++){
-  const roof=railLevel+12+sqrt(225-j*j);
-  line(gate(j,railLevel),gate(j,roof),abs(j)>11?rim:coal);
-  line(gate(j,roof-2),gate(j,roof+2),rim);
+ // The tunnel meets the track on a diagonal cut into the hill.
+ const gate=(l,h)=>point(portal-11+.41*l,h,l);
+ for(let j=-20;j<=20;j++){
+  const roof=railLevel+14+sqrt(400-j*j);
+  line(gate(j,railLevel-3),gate(j,roof),abs(j)>14?steel:coal);
+  line(gate(j,roof-4),gate(j,roof),j<0?ballast:rim);
+  if(j===-16||j===15)line(gate(j,railLevel),gate(j,railLevel+22),rim);
  }
  const body=[packRGB(186,63,39),packRGB(40,88,119),packRGB(227,152,53),packRGB(192,198,178),packRGB(36,122,121),packRGB(138,53,38)];
- let nose=arc[520-first]+age*speed;
- if(nose>arc[portal-first]+2040)return;
+ let nose=arc[302-first]+age*speed;
+ if(nose>arc[portal-first]+2350)return;
  for(let i=0;i<wagons.length;i++){
   const {kind,length,colour}=wagons[i];
   const a=track(nose-length+1),b=track(nose-.8);
   nose-=length;
-  if(a>portal||b<-470)continue;
+  if(a>portal-7||b<-470)continue;
   const da=route(a),db=route(b),dx=b-a,dd=db-da;
   const len=Math.hypot(dx,dd);
   const local=(alongCar,lateral,y)=>{
+   y*=1.29;
    const u=min(portal-7,a+(alongCar*dx-lateral*dd)/len);
    return world(u,da+(alongCar*dd+lateral*dx)/len,railLevel+y);
   };
@@ -1361,12 +1519,22 @@ function railway(cam,t,s){
    pixel(R(h[0]),R(h[1]),h[2],rim);
   }
   if(kind===0){
-   box(1,len-10,4,12,3.9,i===1?red:orange,steel);
-   box(len-11,len-4,4,14,4.1,orange,rim);
-   box(len-5,len-.3,4,9,4,red,orange);
-   line(local(1,-4.1,6),local(len-5,-4.3,6),lit);
-   line(local(len-10,-4.3,11),local(len-6,-4.3,11),coal);
-   for(let x=5;x<17;x+=3)line(local(x,-4.1,8),local(x,-4.1,11),dark);
+   const stripe=packRGB(255,197,62),glass=packRGB(18,51,65),hood=packRGB(250,126,36);
+   box(1,len-14,4,14,4.5,orange,coal);
+   box(3,16,14,15,4,steel,coal);
+   box(len-16,len-5,4,16,4.8,hood,steel);
+   box(len-5,len-.3,4,10,4.2,red,orange);
+   face(local(len-14,-5,10),local(len-6,-5,10),local(len-6,-5,15),local(len-14,-5,15),glass);
+   line(local(len-14,-5,14),local(len-9,-5,14),rim);
+   line(local(len-11,-5.3,10),local(len-11,-5.3,15),orange);
+   line(local(len-17,-5.2,16),local(len-4,-5.2,16),coal);
+   for(const pos of [5,9,13,23,26,29])line(local(pos,-4.9,9),local(pos,-4.9,13),dark);
+   line(local(1,-5.1,7),local(len-1,-5.1,7),stripe);
+   line(local(1,-5.1,5),local(len-2,-5.1,5),red);
+   line(local(len-4,-4.6,10),local(len-1,-4.6,10),white);
+   line(local(4,-5.2,2),local(12,-5.2,2),steel);
+   line(local(len-13,-5.2,2),local(len-4,-5.2,2),steel);
+   box(12,16,15,17,2,coal,steel);
    if(!i){
     const light=local(len,-3,9);
     line(light,local(len+1,-4,10),white);
@@ -1383,10 +1551,12 @@ function railway(cam,t,s){
    line(local(2,-4.2,10),local(len-2,-4.2,10),dark);
    for(let j=4;j<len-1;j+=5)line(local(j,-4.3,12),local(j,-4.3,15),dark);
   }else if(kind===2){
-   for(let j=0;j<3;j++)line(local(1,-3,5+j*2.2),local(len-1,-3,5+j*2.2),j===2?lit:rust);
+   box(1,len-1,4,10,3.8,rust,dark);
+   for(let j=0;j<3;j++)line(local(1,-4.2,5+j*2.2),local(len-1,-4.2,5+j*2.2),j===2?lit:packRGB(210,136,75));
    for(let j=3;j<len;j+=7)line(local(j,-4,3),local(j,-4,12),steel);
   }else if(kind===3){
-   box(2,len-2,4,11,3.7,coal,steel);
+   box(3,len-3,4,11,3.7,coal,steel);
+   line(local(3,-4.1,10),local(len-3,-4.1,10),edge);
    box(4,len-4,11,12,2.7,steel,rim);
    box(len*.48,len*.6,12,14,1.6,coal,steel);
    for(const j of [5,len-5])line(local(j,-4,5),local(j,-4,10),lit);
@@ -1400,15 +1570,16 @@ function railway(cam,t,s){
 
 function drawTerrain(cam,s,time,snowAmt,wetDark,alt){
  if(!rows)rows=makeRows();
- invalidateNearCliff(cam.baseCliffX);
+ invalidateNearCliff(cam.baseCliffX,cam.age);
  if(!frameImg||frameImg.width!==W||frameImg.height!==H){
   frameImg=g.createImageData(W,H);
   rgba=new Uint32Array(frameImg.data.buffer);
   occ=new Int32Array(W);zbuf=new Float32Array(W*H);crowns=new Int32Array(W);
+  lake=new Uint8Array(W*H);mirror=new Uint32Array(W*H);
   riverMask=new Uint8Array(W*H);bankLine=new Int16Array(W);smoothBank=new Int16Array(W);
  }
  rgba.fill(0);zbuf.fill(Infinity);crowns.fill(H);occ.fill(H);glows.length=0;
- riverMask.fill(0);bankLine.fill(H);
+ riverMask.fill(0);lake.fill(0);lakeVisible=false;bankLine.fill(H);
 
  const {focus,mid,eye,along,offset,horizon,baseCliffX}=cam;
  const night=sat(s.night||0),warm=max(s.dusk||0,s.dawn||0),cover=sat(s.cover||0);
@@ -1427,66 +1598,74 @@ function drawTerrain(cam,s,time,snowAmt,wetDark,alt){
   if(D<3||D>maxD||(d<0&&baseCliffX===null))continue;
   while(band<silhouettes.length&&D>=silhouettes[band].range)saveEdge(band++);
   const k=focus/D,base=mid+eye*k+focus*D/R2;
-  const frontX=baseCliffX!==null&&d<490&&d>-118?
-    (rows[j-1].d<=-118?-Infinity:rows[j-1].rim+baseCliffX):Infinity;
-  const ceilMax=d<-118?155:d<880?395:d<4000?1350:6500;
+  const frontX=baseCliffX!==null&&d<490&&j>0?
+    (rows[j-1].d<=-148?-Infinity:rows[j-1].rim+baseCliffX):Infinity;
+  const ceilMax=d<-148?235:d<880?440:d<1900?363:d<3100?686:d<4400?1210:d<10400?2270:3960;
   if(j%12===0){
    bottom=0;
    for(let x=0;x<W;x++)bottom=max(bottom,occ[x]);
   }
   if(base-k*ceilMax>bottom+2)continue;
   const step=1/(k*r.dx),start=along/r.dx-half*step;
-  const iMin=F(start)-3,iMax=C(start+step*W)+3;
-  cacheStrip(r,iMin,iMax,baseCliffX);
+  const pad=d<2850?3+C(10/r.dx):3;
+  const iMin=F(start)-pad,iMax=C(start+step*W)+pad;
+  const pending=baseCliffX!==null&&cam.age<r.prepareAt;
+  if(pending!==r.pending){
+   r.first=1;r.last=0;r.high=-1e9;r.pending=pending;
+  }
+  cacheStrip(r,iMin,iMax,pending?null:baseCliffX);
   if(base-k*(r.high+40)>bottom+2)continue;
   const lat=D/(R2*focus),fade=air(D);
-  // Crisp Provence-style aerial depth curve — clear foreground, natural blue-tinted far chains
-  const fog=R(63*sat(fade+.10*sm(2800,24000,D)*(1-fade)*(1-sm(3500,11000,eye))))*1024;
+  // Local haze dissipates at altitude.
+  const mist=(.15*sm(480,5000,D)+.08*sm(6800,23000,D))*(1-sm(1800,9300,eye));
+  const fog=R(63*sat(fade+mist*(1-fade)))*1024;
   const rh=r.h,cols=r.col,detail=r.detail,shade=r.shade;
 
-  // World-cell prop pass: visits EVERY integer world cell deterministically -> ZERO tree popping!
-  if(d<1650&&d>-90&&r.high>1){
-   const ci0=F(start)-1,ci1=C(start+step*W)+1;
+  // Sample props by world cell, including trees that straddle the viewport.
+  if(d<2850&&r.high>1){
+   const margin=1+C(10/r.dx),ci0=F(start)-margin,ci1=C(start+step*W)+margin;
    for(let ci=ci0;ci<=ci1;ci++){
     const cp=ci&MASK;
     const det=detail[cp]&127;
     if(!det)continue;
     const px=R((ci-start)/step);
-    if(px<-18||px>=W+18)continue;
+    if(px<-52||px>=W+52)continue;
     const cx=min(W-1,max(0,px));
     const centre=base+lat*(px-half)*(px-half);
-    const py=max(0,R(centre-rh[cp]*k));
+    const py=R(centre-rh[cp]*k);
     if(py<=occ[cx]+38*k){
      stampProp(px,py,det,k,ci*53+31*j,time,night,snowAmt,d);
     }
    }
   }
 
+  const rowCeiling=base-k*r.high;
   for(let x=0;x<W;x++){
-   const end=occ[x];if(!end)continue;
+   const end=occ[x];if(!end||rowCeiling>end+.5)continue;
    const q=start+x*step,i=F(q),v=q-i,p=i&MASK,idx=R(q)&MASK;
    const boundary=(detail[p]^detail[(i+1)&MASK])&128;
    const elev=boundary?rh[idx]:rh[p]+(rh[(i+1)&MASK]-rh[p])*v;
    const centre=base+lat*(x-half)*(x-half);
    const top=max(0,R(centre-elev*k));
    if(top>=end)continue;
-   // Strong Provence-grade directional sunlight on mountain ridges & forested valleys
+   // Quantised directional light across slopes.
    const slope=(rh[(idx+1)&MASK]-rh[(idx-1)&MASK])/(2*r.dx);
-   const light=R(8*slope/(.28+abs(slope)));
+   const rawLight=slope/(.32+abs(slope));
+   const light=d<850?R(4*rawLight):rawLight>.52?4:rawLight>.18?2:rawLight>-.17?0:rawLight>-.50?-3:-5;
    let tone=cols[idx];
-   // Shadow-facing alpine snow shifts cleanly to cool blue-slate rock (just like Provence!)
-   if(tone===25&&light<1)tone=light<-3?26:27;
+   // Cool shadow tones on the snowfields.
+   if(tone===25&&light<0)tone=light<-3?26:27;
    const water=tone>=10&&tone<=13;
    const worldX=q*r.dx;
    const level=min(31,max(0,15+shade[idx]+(water?0:light)));
    const ink=paintTable[fog+tone*32+level];
-   const face=(detail[idx]&128)&&end-top>3&&baseCliffX!==null&&
-     (end-top>8*k||frontX<worldX+r.dx*.56);
+   const face=(detail[idx]&128)&&baseCliffX!==null&&end-top>max(2,1.4*k)&&
+     (d< -36||end-top>6*k||frontX<worldX+r.dx*.56);
 
    if(face){
     for(let y=top,off=y*W+x;y<end;y++,off+=W){
      if(rgba[off])continue;
-     rgba[off]=y>top?wallInk(worldX-baseCliffX,d,(centre-y)/k,time,elev,fog,baseCliffX):ink;
+     rgba[off]=y>top?wallInk(worldX-baseCliffX,d,(centre-y)/k,elev,fog):ink;
      zbuf[off]=d;
     }
    }else if(water&&D<2600){
@@ -1500,15 +1679,10 @@ function drawTerrain(cam,s,time,snowAmt,wetDark,alt){
       riverMask[off]=1;
      }
     }else{
-     // Lower lake / outlet river: clean 1px horizontal wavelets (zero blocky noise slabs)
      for(let y=top,off=y*W+x;y<end;y++,off+=W){
       if(rgba[off])continue;
-      const rz=(eye-elev)*focus/max(.12,y-mid);
-      const rx=along+(x-half)*rz/focus;
-      const wv=sin(rx*.38-time*2.6+rz*.55)*.6+sin(rx*.82-time*3.9-rz*.9)*.4;
-      const sh=wv>.78?2:wv>.32?1:wv<-.68?-1:0;
-      rgba[off]=paintTable[fog+tone*32+min(31,max(0,level+sh))];
-      zbuf[off]=d;
+      lakeVisible=true;lake[off]=1+(tone-10)*2;
+      rgba[off]=ink;zbuf[off]=d;
      }
     }
    }else if(end-top<=2||d<480){
@@ -1516,21 +1690,9 @@ function drawTerrain(cam,s,time,snowAmt,wetDark,alt){
      if(!rgba[off]){rgba[off]=ink;zbuf[off]=d;}
     }
    }else{
-    // Quantised, world-anchored pixel-art facets & canopy clusters (zero screen-space jitter!)
-    const gx=F(q*.44)*433+j*193;
-    const span=end-top;
-    const yStep=d<3600?.55:.72;
     for(let y=top,off=y*W+x;y<end;y++,off+=W){
      if(rgba[off])continue;
-     const l=rand(gx+F((y-top)*yStep));
-     const facet=y===top?1:l>.74?1:l<.27?-2:0;
-     let ftone=tone;
-     // Prevent snow or sunlit rock caps from stretching down steep faces like vertical clay skirts
-     if(ftone===25&&y>top+max(1,span*(.30+.24*l)))ftone=light<0?26:27;
-     else if((ftone===18||ftone===19)&&y>top+max(1,span*(.44+.22*l)))ftone=17;
-     else if(ftone===27&&y>top+max(1,span*(.55+.20*l)))ftone=26;
-     rgba[off]=paintTable[fog+ftone*32+min(31,max(0,level+facet))];
-     zbuf[off]=d;
+     rgba[off]=ink;zbuf[off]=d;
     }
    }
    occ[x]=top;
@@ -1547,6 +1709,9 @@ function drawTerrain(cam,s,time,snowAmt,wetDark,alt){
  if(baseCliffX!==null&&eye<1900)railway(cam,time,s);
  if(eye<1650)drawCabins(cam,s,time,air,fogR,fogG,fogB,snowAmt);
  drawRiver2D(cam,s,time,air,fogR,fogG,fogB);
+ cascade(cam,time);
+ lakeSurface(cam,time);
+ spray(cam,time);
  g.putImageData(frameImg,0,0);
 }
 
@@ -1579,7 +1744,7 @@ function drawRiver2D(cam,s,t,air,fogR,fogG,fogB){
  const spark=1/(1+altAbove*.0042);
  const reflStrength=cam.near*sm(.04,.45,cam.near);
  const spanY=max(1,H-minBank);
- const reflMaxDy=max(8,R(42*(.34+.66*cam.near)));
+ const reflMaxDy=max(8,R(98*(.34+.66*cam.near)));
 
  // 1) Cold alpine river base + IRL braided in-water current ribbons & directional 3D wave swells
  //    Every phase uses world-depth rz (NEVER wobbling minBank) and scrolls smoothly rightward (+X)
@@ -1608,7 +1773,8 @@ function drawRiver2D(cam,s,t,air,fogR,fogG,fogB){
   // Screen-space rightward flow velocity in metres/sec per depth row (smooth, zero jitter/teleport)
   const vRibbon=(1.6+6.8*flowVel);
   const vSwell=(2.4+9.2*flowVel);
-  const x0=-half/scale;
+  const x0=along-half/scale;
+  const rimAt=anchor===null?0:anchor+lip(rz-offset)-along;
 
   // Meandering braided current lanes (Strömungszöpfe) directly in the water mass
   const dRib=.22*wavePeriod/scale;
@@ -1637,9 +1803,8 @@ function drawRiver2D(cam,s,t,air,fogR,fogG,fogB){
    // Subtle asymmetric relief: brighter crest, deeper cool trough
    const relief=(swell>0?swell*6.2:swell*5.0)*(.42+.58*flowVel)*spark;
 
-   let r=br+braid*7.5+relief*.78;
-   let gr=bg+braid*12.5+relief*1.12;
-   let b=bb+braid*13.0+relief*1.18;
+   const q=R((braid*.85+relief*.058)*2);
+   let r=br+3*q,gr=bg+39+q*7,b=bb+50+q*8;
 
    // Choppy bank & conifer reflection (clearer in slow bank eddy, broken up in fast channel)
    if(reflStrength>.01&&dy>=0&&dy<reflMaxDy){
@@ -1648,7 +1813,7 @@ function drawRiver2D(cam,s,t,air,fogR,fogG,fogB){
     const sx=min(W-1,max(0,x+R(swell*(1.6+v*3.4))));
     const ref=rgba[sy*W+sx];
     if(ref){
-     const rw=.30*(1-v)*(1-v)*reflStrength;
+     const rw=.72*(1-v)*reflStrength;
      const inv=1-rw;
      const rr=(ref&255)*.78,rg=((ref>>>8)&255)*.88,rb=((ref>>>16)&255)*.94;
      r=inv*r+rw*rr;gr=inv*gr+rw*rg;b=inv*b+rw*rb;
@@ -1664,6 +1829,11 @@ function drawRiver2D(cam,s,t,air,fogR,fogG,fogB){
     r=r*(1-lap)+202*lap;gr=gr*(1-lap)+222*lap;b=b*(1-lap)+228*lap;
    }
 
+   if(anchor!==null){
+    const dx=rimAt-(x-half)/scale;
+    const crest=sm(54,0,dx)*sat(.72+.23*q+.14*w1);
+    r+=(173-r)*crest;gr+=(224-gr)*crest;b+=(222-b)*crest;
+   }
    rgba[off]=packRGB(r*invFm+fogR*fm,gr*invFm+fogG*fm,b*invFm+fogB*fm);
   }
  }
@@ -2093,7 +2263,7 @@ function scene(out,w,h,alt,time,s={},weather={},viewer=false){
  drawTerrain(cam,s,time,snowAmt,wetDark,z);
  const midBank=smoothBank?smoothBank[min(W-1,max(0,R(W*.48)))]:H;
  lastBankY=(midBank<H?midBank:R(H*.56))*(h/H);
- atmosphere(cam,s,time);
+
  g.save();g.globalCompositeOperation='source-atop';
  const night=sat(s.night||0),warm=max(s.dusk||0,s.dawn||0),cover=sat(s.cover||0);
  const tint=(col,a)=>{if(a>.004){g.globalAlpha=min(1,a);g.fillStyle=col;g.fillRect(0,0,W,H);}};
@@ -2274,17 +2444,37 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
   const left=max(0,F(x-k*46)),right=min(w,C(x+k*42));
   const opacity=(.36-.18*chop)*f*(1-night*.55)*(1-sm(0,10,z));
   if(opacity>.01){
-   for(let row=max(0,C(seaY),F(centre-14*k));row<min(h,centre+21*k);row++){
-    const d=row-centre,u=d/max(k,1);
-    const phase=time*6.2+u*1.75,drift=sin(phase)+.65*sin(3.2*u-time*8.4);
-    const sy=R(y-d/squeeze+k*(.34+.52*chop)*drift);
-    if(sy<0||sy>=h)continue;
-    const dx=R(k*(.85+1.1*chop)*drift*(1+abs(u)*.08));
-    const shimmer=.78+.22*cos(u*3.6-time*6.4);
-    const wave=.5+.5*sin(row*1.85+time*6.8+drift);
-    if(wave<.10+.12*chop)continue;
-    out.globalAlpha=opacity*shimmer*(.58+.42*wave)*(1-.64*sm(0,11,u));
-    out.drawImage(planeBuf,left,sy,right-left,1,left+dx,row,right-left,1);
+   const lo=max(0,C(seaY),F(centre-14*k)),hi=min(h,C(centre+21*k));
+   const srcTop=max(0,F(y-22*k)),srcBottom=min(h,C(y+18*k));
+   if(hi>lo&&right>left&&srcBottom>srcTop){
+    // Read the aircraft once and copy ripple-displaced rows into a single
+    // tightly cropped tile. No per-row canvas copies or transparent overlays.
+    const srcW=right-left;
+    const src=new Uint32Array(planeCtx.getImageData(left,srcTop,srcW,srcBottom-srcTop).data.buffer);
+    const pad=C(k*12);
+    const rowW=srcW+2*pad;
+    if(reflectionBuf.width<rowW)reflectionBuf.width=rowW;
+    if(reflectionBuf.height<hi-lo)reflectionBuf.height=hi-lo;
+    const surface=reflectionCtx.createImageData(rowW,hi-lo);
+    const dest=new Uint32Array(surface.data.buffer);
+    for(let row=lo;row<hi;row++){
+     const d=row-centre,u=d/max(k,1);
+     const phase=time*6.2+u*1.75,drift=sin(phase)+.65*sin(3.2*u-time*8.4);
+     const sy=R(y-d/squeeze+k*(.34+.52*chop)*drift);
+     if(sy<srcTop||sy>=srcBottom)continue;
+     const dx=R(k*(.85+1.1*chop)*drift*(1+abs(u)*.08));
+     const shimmer=.78+.22*cos(u*3.6-time*6.4);
+     const wave=.5+.5*sin(row*1.85+time*6.8+drift);
+     if(wave<.10+.12*chop)continue;
+     const a=opacity*shimmer*(.58+.42*wave)*(1-.64*sm(0,11,u));
+     const dst=(row-lo)*rowW+pad+dx,base=(sy-srcTop)*srcW;
+     for(let i=0;i<srcW;i++){
+      const pix=src[base+i];
+      if(pix)dest[dst+i]=(pix&0xffffff)|(R((pix>>>24)*a)<<24);
+     }
+    }
+    reflectionCtx.putImageData(surface,0,0);out.globalAlpha=1;
+    out.drawImage(reflectionBuf,0,0,rowW,hi-lo,left-pad,lo,rowW,hi-lo);
    }
   }
 

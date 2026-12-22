@@ -69,9 +69,10 @@ console.log('OK · offline multiplayer host, cap and recalculation');
 assert(!/Map Tester/i.test(load('solo.html')));
 assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
- for(const name of ['steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03']){
+ for(const name of ['steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  assert(load(html).includes(name+'.js?v='+JSON.parse(load('package.json')).version));
+  const version=['enf','viewer03'].includes(name)?JSON.parse(load('package.json')).version:'0.4.39';
+  assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }
 }
 const forestContext={
@@ -83,6 +84,10 @@ const root={document:{createElement:()=>({getContext:()=>forestContext})},WindWo
 root.window=root;
 vm.runInNewContext(load('enf.js'),root);
 const forest=root.EvergreenForest;
+assert.equal(forest.revision,JSON.parse(load('package.json')).version);
+for(const file of ['index.html','solo.html','viewer03.js']){
+ assert(load(file).replaceAll("'",'"').includes('EvergreenForest?.revision==="'+forest.revision+'"'));
+}
 function renderForest(z){
  forest.scene(forestContext,384,216,z,forest.time,{kind:'clear'},{wind:9});
  return forestContext.last;
@@ -102,6 +107,24 @@ for(let i=0;i<24;i++){
  eye=next;
 }
 const lake=renderForest(240);
+// Read private values only in this test copy. Exercise the same geometry
+// functions used to project the rim, free jets, pool and rail traffic.
+const testForest={...root};
+testForest.window=testForest;
+vm.runInNewContext(load('enf.js').replace('revision:REVISION,',
+ 'revision:REVISION,lip,jetX,jetSpeed,flight,gravity,crestHeight,wagons,route,track,arc,first,'),testForest);
+const geom=testForest.EvergreenForest;
+for(const d of [-25,0,21,57,74]){
+ assert.equal(geom.jetX(d,0),geom.lip(d));
+ const advance=geom.jetX(d,geom.flight)-geom.lip(d);
+ assert(advance>50&&advance<105);
+ assert(Math.abs(geom.crestHeight-.5*geom.gravity*geom.flight**2)<1e-8);
+}
+assert.deepEqual(Array.from(geom.wagons.slice(0,2),w=>w.kind),[0,0]);
+assert.equal(geom.wagons.filter(w=>w.kind===0).length,2);
+assert.equal(new Set(geom.wagons.map(w=>w.kind)).size,5);
+for(const u of [-50,0,174,442,900])assert.equal(geom.track(geom.arc[u-geom.first]),u);
+console.log('OK · airborne cascade, impact and mixed freight consist');
 forest.update(true,true,0,true);
 assert.deepEqual(renderForest(240),lake);
 for(let i=0;i<24;i++)forest.update(true,true,.25,false);
@@ -123,7 +146,7 @@ assert.equal(forest.cliffX,null);
 vm.runInNewContext(load('steppe-horses.js'),root);
 vm.runInNewContext(load('steppe.js'),root);
 const steppe=root.Steppe;
-assert.equal(steppe.revision,JSON.parse(load('package.json')).version);
+assert.equal(steppe.revision,'0.4.39');
 for(const page of ['index.html','solo.html']){
  const source=load(page);
  assert(source.includes("id:'grass',label:'Mongolische Steppe'"));

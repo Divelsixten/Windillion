@@ -6,7 +6,7 @@
 
 **Think beyond the obvious. Fly beyond the ordinary.**
 
-![Version](https://img.shields.io/badge/version-0.4.39-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.4.40-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
 
 [**START FLYING**](https://divelsixten.github.io/Windillion/) · [Solo](https://divelsixten.github.io/Windillion/solo.html?mode=solo) · [Local multiplayer](https://divelsixten.github.io/Windillion/solo.html?mode=local)
 
@@ -33,6 +33,12 @@ A door is a natural first thought. But a piano lid, a folding spectacle arm or a
 | 01 · Think | 02 · Answer | 03 · Climb |
 | :--- | :--- | :--- |
 | Read a question with many possible answers. | Submit one answer before the timer expires. | Correct answers gain altitude according to their rarity. |
+
+## Evergreen valley 0.4.40
+
+In the [forest flight](solo.html?viewer=1&object=enf-flight), the glider follows a highland river. Watch the water arc off the rim into the lake while two locomotives cross the steel bridge. The impact, spray and ripples follow the same trajectory. Reflections use the depth of objects on the shore.
+
+To try a flight without a timer, open the [forest viewer](solo.html?viewer=1&object=biome-enf) at zero metres and press **Answer Lift**. One cliff is placed on the first climb. Returning to zero in the viewer starts another flight.
 
 ## Steppe, Kilimanjaro and Tokyo 0.4.39
 
@@ -125,6 +131,7 @@ The deployed backend configuration can differ from the worker source included in
 
 | Build | Changes |
 | :--- | :--- |
+| 0.4.40 | Evergreen forest, free-falling river, lake reflections and freight railway. |
 | 0.4.39 | Steppe herd and water improvements, continuous savanna terrain and Odaiba bridge fix. |
 | 0.4.38 | Mongolian steppe, galloping herds, grass wakes and water reflections. |
 | 0.4.37 | Evergreen valley, freight railway and canyon colours. |
