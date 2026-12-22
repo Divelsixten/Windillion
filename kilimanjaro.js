@@ -1,4 +1,4 @@
-/* Windillion · Kilimandscharo 0.4.39
+/* Windillion · Kilimandscharo 0.4.41
  * All artwork is rasterised locally from paths, palettes and deterministic noise.
  * Distances are in landscape units. The near track travels past a stationary
  * observer in the air, so movement is independent of the frame rate and zoom.
@@ -511,6 +511,17 @@ window.Kilimanjaro = (() => {
      const cover=plainTone(x,d),f=sm(joinD,2550,d);
      if(f<.5+.42*groups){c=cover>>4;t=cover&15}
     }
+    // Seasonal pans along a shallow drainage, with grass and a sheltered rim.
+    if(d>2280&&d<12200&&h<230){
+     const run=x-520*sin(d*.0013)+88*patch;
+     const dist=min(((run+510)/176)**2+((d-3520)/256)**2,
+       ((run-1540)/315)**2+((d-7430)/329)**2,((run+2220)/352)**2+((d-9220)/487)**2)+.24*grain;
+     if(dist<1.62){
+      const pool=dist<1?1:1-sm(1,1.62,dist);
+      const bed=d<4500?29:d<8100?66:92;
+      h+=(bed-h)*pool;c=dist<.69?28:dist<1?29:dist<1.27?24:5;
+     }else if(abs(run-320-98*fold)<7+d*.0016)c=26;
+    }
     if(d>10000&&abs(x-d*.31-1620*fold)<94&&h<250)c=27;
    }
    t+=round(sm(joinD,2400,d)*(1.3*grain+1.7*fold+patch+g-.5))
@@ -553,6 +564,7 @@ window.Kilimanjaro = (() => {
    const rim=mid+F*(Y/joinD+joinD/earth*(1+((x-W*.5)/F)**2));
    occ[x]=min(H,round(rim));
   }
+  const stands=WindWorld.detail.begin(3,W,H,pixels,occ);
   let band=0;
   for(const row of tiles){
    const d=row.d;if(d>end)break;
@@ -565,6 +577,7 @@ window.Kilimanjaro = (() => {
    if(base-k*row.top>=H+.5&&hi-lo<=mask)continue;
    const dust=sm(800,10500,d)*(1-sm(11000,24500,d))*(1-sm(100,2900,z));
    const mist=round(31*min(.96,air(d)+.28*dust))<<10,lat=d/(earth*F);
+   if(hi-lo<=mask)stands(d,k,base,lat,start,step,row.e,row.paint,mask,mist/31744);
    for(let x=0;x<W;x++){
     const q=start+x*step,i=floor(q),mix=q-i;
     if(hi-lo>mask&&(i-1<row.start||i+2>row.end))cache(row,i-1,i+mask-1);
@@ -575,7 +588,7 @@ window.Kilimanjaro = (() => {
     const value=row.paint[idx],slope=(row.e[(idx+1)&mask]-row.e[(idx-1)&mask])/(2*row.pitch);
     const tone=min(15,max(0,(value&15)+round(4.8*slope/(.25+abs(slope)))));
     const color=ramp[mist+(value&~15)+tone];
-    for(let p=y,off=p*W+x;p<occ[x];p++,off+=W)pixels[off]=color;
+    for(let p=y,off=p*W+x;p<occ[x];p++,off+=W)if(!pixels[off])pixels[off]=color;
     occ[x]=y
    }
   }
@@ -735,7 +748,7 @@ window.Kilimanjaro = (() => {
   scene(out,w,h,z,t,s,false,windSpeed);
   plane(out,w*.474,h*(.265+.075*f-.05*rise),t,f,.021*sin(1.36*t)+.11*rise,.029*sin(2.21*t),.02*cos(t),.13+.5*rise,rise*(1-.83*f),rise,1+.66*f);WindClouds.veil(out,w,h,mist)
  }
- return {clipClouds,cloudBand,midAt,cameraEye,revision:'0.4.39',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
+ return {clipClouds,cloudBand,midAt,cameraEye,revision:'0.4.41',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
   get time(){return tick},get airborne(){return flocks.size},
   jeep,acacia,bird,walker}
 })();

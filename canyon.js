@@ -1,4 +1,4 @@
-/* Windillion 0.4.37 · Grand Canyon
+/* Windillion 0.4.41 · Grand Canyon
    Single, periodic sandstone height field. */
 window.GrandCanyon=(()=>{
  'use strict';
@@ -155,8 +155,13 @@ window.GrandCanyon=(()=>{
     // Broad belts of forest and scrub on the rims. Smaller patches
     // follow the local relief, with bare shoulders beside the drainages.
     const moisture=.56*field(i+305,v+110,512)+.24*m+.14*n+.06*q;
-    biome[j*L+i]=water<1.65?1:relief>1110&&moisture>-.04?2:
-     relief>965&&moisture>-.24?3:relief>980?4:0;
+    // Juniper stands and weathered outcrops break up the distant mesas.
+    const shelf=extent*(1-sm(84000,155000,dist));
+    const ribs=q*.61+n*.24+m*.15;
+    const block=sm(.12,.31,ribs)*sm(850,1280,relief);
+    far[j*L+i]+=round(shelf*(42*block+9*sm(-.32,.05,q))*sm(2,12,water));
+    biome[j*L+i]=water<1.65?1:relief>1110&&moisture>.04&&ribs<.17?2:
+     relief>965&&moisture>-.18&&ribs<.27?3:relief>980?4:0;
    }
   }
   return {h,light,scale,palette,far,rows,biome}
@@ -276,6 +281,7 @@ window.GrandCanyon=(()=>{
   const blend=sm(800,2400,z);
   const centre=horizon+blend*(H*.25-horizon);
   const x0=cam*2.1/100;
+  const stands=WindWorld.detail.begin(4,W,H,rgba,limit);
   for(let j=0;j<world.rows;j++){
    const D=3200*Math.exp(j*.0116),k=focal/D;
    if(D>WindWorld.horizon(z+1550))break;
@@ -283,6 +289,7 @@ window.GrandCanyon=(()=>{
    if(at-1600*k>=H+1)continue;
    const step=.01/k,row=j*L;
    const mist=airAt(D),clear=1-mist,regional=sm(4300,16700,D);
+   stands(D,k,at,D/(R2*focal),x0-W*.5*step,step,world.far,world.biome,mask,mist,row);
    for(let x=0;x<W;x++){
     const end=limit[x];if(end<=centre)continue;
     const q=x0+(x-W*.5)*step,i=floor(q),a=q-i;
@@ -298,6 +305,7 @@ window.GrandCanyon=(()=>{
     const cliff=abs(side)>53&&end-y>2;
     const grain=noiseChip((round(q)&mask)>>1,j*7);
     for(let p=y;p<end;p++){
+     if(rgba[p*W+x])continue;
      const tone=min(31,max(0,shade-(cliff&&p>y?5:0)+round(grain*3-1.5)));
      const col=palette[tone*1600+max(0,min(1599,round(elev-(cliff?(p-y)/k:0))))];
      let red=col&255,green=col>>8&255,blue=col>>16&255;
@@ -307,7 +315,9 @@ window.GrandCanyon=(()=>{
       const flat=abs(slope)<52&&(!cliff||p===y);
       const type=land===1?1:flat?land:0;
       const h=elev-(cliff?(p-y)/k:0);
-      const light=(tone-17)*2.7+(grain-.5)*(type===2?17:9);
+      const strata=mod(h+12*sin(h*.021),210);
+      const ledge=cliff?(strata<42?13:strata<101?-8:0):0;
+      const light=(tone-17)*2.7+(grain-.5)*(type===2?17:9)+ledge;
       const swatch=type===1?waterInk:type===2?forestInk:type===3?sageInk:type===4?desertInk:
         h>1160?limestone:h>810?sandstone:h>510?redBed:h>245?shale:gorge;
       const f=regional*(type?.98:.87);
@@ -505,6 +515,6 @@ window.GrandCanyon=(()=>{
   Kilimanjaro.plane(out,w*.48,h*(.26+.068*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.66*f);
   if(typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,mist)
  }
- return {revision:'0.4.37',ready,sky,scene,close,showFlight,update,get time(){return tick},
+ return {revision:'0.4.41',ready,sky,scene,close,showFlight,update,get time(){return tick},
   plane:(...args)=>Kilimanjaro.plane(...args),framing:(...args)=>Kilimanjaro.framing(...args)}
 })();

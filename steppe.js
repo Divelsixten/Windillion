@@ -1,4 +1,4 @@
-/* Windillion 0.4.39 · Mongolian steppe. X follows the flight, D is depth
+/* Windillion 0.4.41 · Mongolian steppe. X follows the flight, D is depth
    from the observer and Y is elevation. All ground positions are in metres.
    Projection, cached strip raster and cloud masks follow the Provence renderer. */
 window.Steppe=(()=>{
@@ -191,6 +191,13 @@ function sample(row,i){
   if(d>1250&&d<6400&&lush<-.3)tone=4;
   if(d>8000&&h>50)tone=lush<-.32?4:30;
  }
+ if(d>2300&&h<510&&tone!==16&&tone!==17&&tone!==14){
+  const belt=sm(2300,6900,d)*(1-sm(81000,150000,d));
+  const swale=.62*m+.23*small+.27*broad;
+  shade+=R(belt*(swale<-.24?2:swale>.26?-3:0));
+  if(d<14800&&flood>1.5&&abs(x-row.trail)<3+.0025*d)tone=12;
+  else if(swale>.38&&tone===30)tone=7;
+ }
  row.h[slot]=h;row.high=max(h,row.high);row.col[slot]=tone;row.shade[slot]=shade;
 }
 function cacheStrip(r,a,b){
@@ -241,6 +248,7 @@ function terrain(s){
  const limit=WindWorld.horizon(eye+4700),air=WindWorld.atmosphere(eye,s);
  const rim=min(H,max(0,R(cam.py(94))));
  stepOcc.fill(rim);
+ const stands=WindWorld.detail.begin(2,W,H,stepRgba,stepOcc,depthAt);
  let band=0,low=rim;
  for(let j=0;j<rows.length;j++){
   const r=rows[j],d=r.d;if(d>limit)break;
@@ -255,6 +263,7 @@ function terrain(s){
   const lat=d/(R2*focus),f=air(d);
   const sky=R(63*(f+.18*sm(1700,16800,d)*(1-f)*(1-sm(2000,9500,eye))))*1024;
   const field=r.h,cols=r.col,shade=r.shade;
+  stands(d,k,base,lat,start,step,field,cols,mask,sky/64512);
   for(let x=0;x<W;x++){
    const end=stepOcc[x];if(!end)continue;
    const q=start+x*step,i=F(q),p=i&mask,idx=R(q)&mask;
@@ -278,6 +287,7 @@ function terrain(s){
    const ink=sky+col*32;
    for(let y=top,o=y*W+x;y<end;y++,o+=W){
     const face=wall&&end-top>3&&((idx*13+(y-top)*7)&7)<2?2:0;
+    if(stepRgba[o])continue;
     stepRgba[o]=paintTable[ink+max(0,tone-face)];depthAt[o]=d;
    }
    stepOcc[x]=top;
@@ -987,5 +997,5 @@ function showFlight(out,time,w,h,s,alt,auto,windSpeed){
  plane(out,w*.5,h*(midAt(alt)-.048*rise),q,f,.012*sin(q)+.09*rise,.019*sin(q*1.65),.012*cos(q),.14+.48*rise,rise*(1-.83*f),rise,framing(f).zoom);
  if(typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,haze);
 }
-return {revision:'0.4.39',sky,scene,plane,cameraOffset,present,showFlight,close,midAt,cameraEye,framing,cloudBand,clipClouds,reset,update,get time(){return clock}};
+return {revision:'0.4.41',sky,scene,plane,cameraOffset,present,showFlight,close,midAt,cameraEye,framing,cloudBand,clipClouds,reset,update,get time(){return clock}};
 })();

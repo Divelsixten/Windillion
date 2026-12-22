@@ -1,4 +1,4 @@
-/* Windillion 0.4.39 – Tokyo (Sumida to Greater Tokyo, Tokyo Bay & Mount Fuji).
+/* Windillion 0.4.41 – Tokyo (Sumida to Greater Tokyo, Tokyo Bay & Mount Fuji).
  * Same camera, pixel art and scene in game and viewer.
  * X follows the Sumida river, y is altitude above water, z measures distance across.
  * Close-up Sumida Z-buffer transitions continuously into curved earth Greater Tokyo,
@@ -6,7 +6,7 @@
  */
 window.Tokio048 = (() => {
   'use strict';
-  const version = '0.4.8', revision = '0.4.39', base = 2.4, R2 = WindWorld.diameter;
+  const version = '0.4.8', revision = '0.4.41', base = 2.4, R2 = WindWorld.diameter;
   const {min,max,sin,cos,abs,round,floor,ceil,exp,sqrt,PI} = Math;
   const mod = (x,n) => ((x%n)+n)%n;
   const sat = x => min(1,max(0,x));
@@ -363,6 +363,9 @@ window.Tokio048 = (() => {
       const pick=random(bx,bz),ward=noise(x/860,z/840);
       const avenue=(!(bx&7)&&a<.70)||(!(bz&7)&&b<.57);
       const suburb=z>10600&&ward<.5;
+      // Broken-up satellite centres beside the suburban rail corridor.
+      const rail=abs(x+3550+.19*z+360*sin(z*.00073));
+      const station=abs(mod(z+810,2680)-1340);
       if(avenue||a<.095||b<.1){
         c=avenue?12:13;t=avenue?10:6;e=avenue&&v>.25;h=.5;
       }else if(suburb&&q>.61||n<.213||q>.83){
@@ -374,6 +377,13 @@ window.Tokio048 = (() => {
         if(a<.25||b<.2){h*=.61;t=4}
         e=v>(ward>.54?.78:.93);
         wall=1;
+      }
+      if(z>5100&&z<23400){
+       if(rail<20+.001*z){c=rail<12?13:12;h=2;t=rail<12?11:4;e=station<180;wall=0}
+       else if(rail<390&&station<276&&wall===1){h+=11+19*pick;c=pick>.42?3:7;e=pick>.52}
+       else if(ward>.62&&q>.31&&wall===1&&z>8200){
+        c=pick>.6?2:8;t=a<.25?5:11;h=7+pick*6;
+       }
       }
     }
     if(z>92400){
@@ -464,6 +474,7 @@ window.Tokio048 = (() => {
     if(altCur<16&&depthMap.indexOf(0,max(0,floor(horizon-.067*F))*width)===-1)return;
     const pt=paints(),far=sqrt(R2*Y)+214000;
     farOcc.fill(height);
+    const stands=WindWorld.detail.begin(5,width,height,px,farOcc,depthMap,null,dark);
     let low=height;
     for(let j=0;j<rows.length;j++){
       const r=rows[j],z=r.z,d=z+D,k=F/d;
@@ -481,6 +492,7 @@ window.Tokio048 = (() => {
       const tone=fog<<11;
       const h=r.h,colors=r.tint,wall=r.wall;
       const mountain=z>14900;
+      if(right-left<=mask)stands(z,k,base,lat,start,dx,h,colors,mask,fog/31,0,inv);
       for(let x=0;x<width;x++){
         const end=farOcc[x];
         if(end===0)continue;

@@ -6,7 +6,7 @@
 
 **Think beyond the obvious. Fly beyond the ordinary.**
 
-![Version](https://img.shields.io/badge/version-0.4.40-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.4.41-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
 
 [**START FLYING**](https://divelsixten.github.io/Windillion/) · [Solo](https://divelsixten.github.io/Windillion/solo.html?mode=solo) · [Local multiplayer](https://divelsixten.github.io/Windillion/solo.html?mode=local)
 
@@ -33,6 +33,14 @@ A door is a natural first thought. But a piano lid, a folding spectacle arm or a
 | 01 · Think | 02 · Answer | 03 · Climb |
 | :--- | :--- | :--- |
 | Read a question with many possible answers. | Submit one answer before the timer expires. | Correct answers gain altitude according to their rarity. |
+
+## Distant scenery 0.4.41
+
+Apply the update over 0.4.40, or use the complete archive. Keep the project folder structure and refresh both entry pages. The worker and relay are unchanged.
+
+WindWorld.detail in world036.js adds terrain-specific groups to six land renderers. Each depth strip caches world-space anchors. The shared pixel atlas scales them to the lens and tests their visibility against nearer pixels. Reefs and palm canopies on the Maldives use the water projection. Groups merge into regional terrain colours at long range.
+
+A moving average of frame intervals adjusts secondary density after sustained load. Pausing the viewer freezes this adjustment. Test the same time, weather, altitude and viewport for comparisons. Run npm test for stationary anchors, recovery, occlusion and version checks.
 
 ## Evergreen valley 0.4.40
 
@@ -131,6 +139,7 @@ The deployed backend configuration can differ from the worker source included in
 
 | Build | Changes |
 | :--- | :--- |
+| 0.4.41 | Adaptive distant scenery for seven maps. |
 | 0.4.40 | Evergreen forest, free-falling river, lake reflections and freight railway. |
 | 0.4.39 | Steppe herd and water improvements, continuous savanna terrain and Odaiba bridge fix. |
 | 0.4.38 | Mongolian steppe, galloping herds, grass wakes and water reflections. |

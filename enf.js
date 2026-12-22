@@ -1,4 +1,4 @@
-/* Windillion 0.4.40 · Evergreen valley
+/* Windillion 0.4.41 · Evergreen valley
    Coordinates in metres. x follows the glider, d is depth and y is up. */
 window.EvergreenForest=(()=>{
 'use strict';
@@ -18,7 +18,7 @@ const packRGB=(r,g,b)=>(0xff000000|(min(255,max(0,b|0))<<16)|(min(255,max(0,g|0)
 const R2=12742000;
 const CRUISE=100/3.6;
 const PLATEAU_Y=200;
-const REVISION='0.4.40';
+const REVISION='0.4.41';
 const BAND_SIZE=2048,MASK=BAND_SIZE-1;
 const CLIFF_DISSOLVE_MAX=3600;
 
@@ -406,6 +406,13 @@ function samplePoint(r,i,anchor){
     }else if(h>860)tone=9;
    }
 
+   if(d>2100&&tone<=9&&h>13&&h<900){
+    const spread=sm(2100,4700,d)*(1-sm(65000,145000,d));
+    const stands=.46*grove+.34*n+.26*fine+.15*forest;
+    if(stands>.34&&h<580&&d<74000)tone=stands>.51?8:7;
+    bias+=R(spread*(stands>.34?1:stands<-.17?-3:grove>.05?2:-1));
+    if(stands<.26)h+=spread*(9+4*grove);
+   }
    if(prop===9){
     prop=0;
     tone=h<3.2?15:h<8?14:h<15?6:h<24?21:grove>.12?6:2;
@@ -1591,6 +1598,7 @@ function drawTerrain(cam,s,time,snowAmt,wetDark,alt){
  rebuildLUT(fogR,fogG,fogB,snowAmt,wetDark);
 
  const air=WindWorld.atmosphere(eye,s);
+ const stands=WindWorld.detail.begin(0,W,H,rgba,occ,zbuf,crowns);
  const half=W*.5,maxD=WindWorld.horizon(eye+4700);
  let band=0,bottom=H;
  for(let j=0;j<rows.length;j++){
@@ -1639,6 +1647,7 @@ function drawTerrain(cam,s,time,snowAmt,wetDark,alt){
    }
   }
 
+  stands(d,k,base,lat,start,step,rh,cols,MASK,fog/64512,0,0,d<CLIFF_DISSOLVE_MAX&&!pending?baseCliffX:null);
   const rowCeiling=base-k*r.high;
   for(let x=0;x<W;x++){
    const end=occ[x];if(!end||rowCeiling>end+.5)continue;

@@ -69,9 +69,9 @@ console.log('OK · offline multiplayer host, cap and recalculation');
 assert(!/Map Tester/i.test(load('solo.html')));
 assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
- for(const name of ['steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf']){
+ for(const name of ['steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const version=['enf','viewer03'].includes(name)?JSON.parse(load('package.json')).version:'0.4.39';
+  const version=name!=='steppe-horses'?JSON.parse(load('package.json')).version:'0.4.39';
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }
 }
@@ -146,7 +146,7 @@ assert.equal(forest.cliffX,null);
 vm.runInNewContext(load('steppe-horses.js'),root);
 vm.runInNewContext(load('steppe.js'),root);
 const steppe=root.Steppe;
-assert.equal(steppe.revision,'0.4.39');
+assert.equal(steppe.revision,forest.revision);
 for(const page of ['index.html','solo.html']){
  const source=load(page);
  assert(source.includes("id:'grass',label:'Mongolische Steppe'"));
@@ -200,3 +200,31 @@ assert(plain400.equals(plainShot(400)),'savanna changed on revisit');
 const bay=load('tokio.js');
 assert(!bay.includes('const brSpan=920') && bay.includes('function bridge()') && bay.includes('const fwX=cx+580'));
 console.log('OK · low flight, reduced motion, grazing, savanna revisit and Odaiba');
+
+// Fixed world anchors, clipped at the front silhouette, including negative X.
+{
+ const d=w.detail;
+ const h=new Float32Array(1024).fill(34),land=new Uint8Array(1024).fill(2);
+ function sample(start,front=50){
+  const buf=new Uint32Array(320*50),edge=new Int32Array(320).fill(front);
+  const draw=d.begin(0,320,50,buf,edge);
+  draw(3300,.2,43,0,start,1,h,land,1023,.12);
+  return buf;
+ }
+ const before=sample(-175);
+ assert(before.some(Boolean));
+ assert(!sample(-175,15).some(Boolean));
+ sample(4200);
+ assert.deepEqual(sample(-175),before);
+ const shift=sample(-171);
+ for(let y=0;y<50;y++)assert.deepEqual(shift.slice(320*y+12,320*y+300),before.slice(320*y+16,320*y+304));
+ for(let i=0;i<6;i++)d.frame(.05);
+ assert.equal(d.quality,1);
+ for(let i=0;i<150;i++)d.frame(.038);
+ assert(d.quality<.55&&d.quality>=.42);
+ for(let i=0;i<650;i++)d.frame(.014);
+ assert.equal(d.quality,1);
+ assert.deepEqual(sample(-175),before);
+ assert(d.coverage(5000,.14)>d.coverage(28000,.02));
+ console.log('OK · far props, occlusion, anchored travel, quality recovery and island detail');
+}

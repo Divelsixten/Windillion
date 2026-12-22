@@ -1,4 +1,4 @@
-/* Windillion 0.4.36 · Provence and Cappadocia. World dimensions in metres,
+/* Windillion 0.4.41 · Provence and Cappadocia. World dimensions in metres,
    fixed pixel buffer. Provence uses continuous earth-curvature projection
    from low sunflower flight to 32,000 m with stationary Luberon, Mont Ventoux
    and Southern Alps relief plus WindClouds depth integration. */
@@ -38,7 +38,7 @@ function put(im,x,y,r,g,b){
  p[i]=r;p[i+1]=g;p[i+2]=b;p[i+3]=255
 }
 
-// --- Shared V0.4.36 Earth-Curvature Projection for Provence ---
+// --- Shared V0.4.41 Earth-Curvature Projection for Provence ---
 const R2=WindWorld.diameter,cruise=100/3.6;
 const close=a=>1-sm(12,790,a);
 function provCamera(w,h,alt,time){
@@ -252,6 +252,7 @@ function sample(row,i){
    tone=19;
   }else if(wooded){
    tone=nearRiver?15:woods>.48?13:12;
+   if(d>2900)bias+=sm(2900,5500,d)*(1-sm(62000,140000,d))*(geom>.24?2:geom<-.18?-3:-1);
    if(f+.24*m>.4)tone=14;
    bias+=grain*3-1.7+2*m;
    if(d<2800&&grain>.89)prop=2;
@@ -360,6 +361,7 @@ function provTerrain(cam,s){
  }
  const {focus,mid,eye,along,offset,horizon}=cam;
  provRgba.fill(0);provOcc.fill(H);
+ const stands=WindWorld.detail.begin(1,W,H,provRgba,provOcc);
  const half=W*.5;
  const maxD=WindWorld.horizon(eye+4650),air=WindWorld.atmosphere(eye,s);
  let lowest=H,band=0;
@@ -383,6 +385,7 @@ function provTerrain(cam,s){
   const fog=R(63*air(d));
   const baseInk=fog*1024;
   const h=r.h,cols=r.col,detail=r.detail,shade=r.shade;
+  stands(d,k,base,lat,start,step,h,cols,mask,fog/63);
   for(let x=0;x<W;x++){
    const end=provOcc[x];if(!end)continue;
    const q=start+x*step,i=F(q),v=q-i,p=i&mask;
@@ -811,7 +814,7 @@ function scene(out,w,h,id,alt,time,s={},weather={},viewer=false){
   out.drawImage(buf,0,0,w,h);out.restore();
   return 0;
  }
- // Provence V0.4.36 continuous earth-curvature world (0..32,000 m)
+ // Provence V0.4.41 continuous earth-curvature world (0..32,000 m)
  const pCam=provCamera(W,H,z,t);
 
  provTerrain(pCam,s);
@@ -843,5 +846,5 @@ function show(out,time,w,h,s,id,alt,auto,windSpeed){
  Kilimanjaro.plane(out,w*.48,h*(.26+.205*f-.05*pulse),time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.66*f);
  if(!isCap&&typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,haze);
 }
-return {cloudBand,clipClouds,pose:a=>attitude=a,revision:'0.4.36',sky,scene,show,close,update,get time(){return clock},plane:(...a)=>Kilimanjaro.plane(...a),framing:(...a)=>Kilimanjaro.framing(...a)}
+return {cloudBand,clipClouds,pose:a=>attitude=a,revision:'0.4.41',sky,scene,show,close,update,get time(){return clock},plane:(...a)=>Kilimanjaro.plane(...a),framing:(...a)=>Kilimanjaro.framing(...a)}
 })();

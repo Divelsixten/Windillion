@@ -1,4 +1,4 @@
-/* Windillion 0.4.36 · Malediven · Lagune und Spiegelung */
+/* Windillion 0.4.41 · Malediven · Lagune und Spiegelung */
 window.Maldives=(()=>{
 'use strict';
 const {sin,cos,min,max,round:R,floor:F,ceil:C,abs,sqrt,pow,PI}=Math;
@@ -403,6 +403,13 @@ const banks=[
  [9,356,17,20],[-34,390,13,17],[27,423,18,21],[-17,471,20,27],
  [38,507,12,15],[11,560,18,26],[-15,612,11,18]
 ].map(([x,d,a,b],i)=>({x:x*1000,d:d*1000,a:a*1000,b:b*1000,i}));
+// Small satellite reefs follow two different shelves in the channels.
+for(const [x,d,a,b] of [[-2.22,8.6,1.42,2.6],[2.86,10.2,1.84,2.05],
+ [-.74,12.5,.94,1.42],[8.6,15,1.29,2.78],[-9.6,21,2.7,3.8],
+ [-3.8,23.7,1.81,2.44],[9.7,29,2.8,5.43],[-17,22,2.1,3.2],
+ [-25,47,5.2,8.6],[27,48,6.4,9.3],[-37,77,7,14],[43,88,7,12]]){
+ banks.push({x:x*1000,d:d*1000,a:a*1000,b:b*1000,i:banks.length});
+}
 const reefMaps=[],size=224;
 const reefColors=pal('0a79a2 0a94b2 14aabd 29c8c6 6ee4d3 b1f0d7 fff0bf 3d905e 226c51');
 function reefMap(id){
@@ -418,11 +425,13 @@ function reefMap(id){
   if(q>.102)continue;
   const s=mod(a*96/(2*PI),96),k=F(s);
   const ridge=cuts[k]*(1-s+k)+cuts[(k+1)%96]*(s-k);
-  const bar=ridge+.16*cos(10*a+seed)+.06*fingers-abs(q+.032)*6;
+  const cay=.5+.5*cos(7*a+seed+.44*sin(4*a));
+  const bar=.85*ridge+.24*cay+.11*cos(10*a+seed)+.06*fingers-abs(q+.038)*5.3;
   let color,alpha=1;
   if(q>.014) {color=q<.04?2:1;alpha=1-sm(.014,.102,q)}
   else if(q>-.24&&bar>.48){
-   color=bar>.86?8:bar>.78?7:bar>.696?6:bar>.62?5:4;
+   color=bar>.87?8:bar>.795?7:bar>.71?6:bar>.62?5:4;
+   if(color===8&&fingers>.33)color=7;
   }else{
    // Broken reef rim, deep channels and small coral heads in the lagoon.
    const shoal=.4+.23*sin(x*11+seed+v*5)+.13*fingers+.05*grain;
@@ -509,7 +518,26 @@ function renderLand(cam,lit){
    foval(cx,cy,A*k,max(1,1.6*k),'#ffeec1');
    foval(cx,cy-1.6*k,.86*A*k,max(1,2.3*k),'#266042')
   }
-  if(D>=3400||cam.py(D+B,25)>H+2)continue;
+  if(D>=3400){
+   const weight=WindWorld.detail.coverage(D,k);
+   if(weight>.025){
+    // Palm canopies stay on the dry centreline used by texture().
+    const count=F(A/23);
+    for(let l=-count;l<=count;l++){
+     const seed=hash(n*871+l*19);
+     if(seed>.62+.36*WindWorld.detail.quality)continue;
+     const u=.71*(l+.3*seed)/count;
+     const dep=D-B*(.38*sin(u*2+n)+.24*u*cos(n*19));
+     const tx=cam.px(X+A*u,dep),ty=cam.py(dep);
+     const span=max(1,R((14+8*seed)*k)),rise=max(1,R((11+14*seed)*k));
+     g.globalAlpha=opacity*weight*.74;
+     fbox(tx-span,ty-rise,span*2,rise,'#185942');
+     fbox(tx-span,ty-rise,span,1,'#58944c');
+    }
+   }
+   continue;
+  }
+  if(cam.py(D+B,25)>H+2)continue;
   const plants=s.plants||(s.plants=grove(n));
   g.globalAlpha=opacity;
   for(const {u,v,b,c} of plants.bushes){
@@ -702,8 +730,8 @@ function show(out,time,w,h,s,alt,auto,windSpeed){
 }
 
 return {
- version:'0.4.36',
- revision:'0.4.36',
+ version:'0.4.41',
+ revision:'0.4.41',
 
  sky,
  overlay,
