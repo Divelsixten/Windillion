@@ -71,7 +71,7 @@ assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
  for(const name of ['horizons043','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const version=name==='steppe-horses'?'0.4.39':['tokio','maldives','valleys'].includes(name)?'0.4.41':['viewer03','scenery','horizons043'].includes(name)?'0.4.43':'0.4.42';
+  const version=name==='steppe-horses'?'0.4.39':['tokio','maldives','valleys'].includes(name)?'0.4.41':['viewer03','scenery','horizons043'].includes(name)?'0.4.46':'0.4.42';
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }
 }
@@ -246,8 +246,16 @@ const maps43=root.Horizons043;
 assert.equal(maps43.sand({kind:'clear'},{wind:4},0),0);
 assert(maps43.sand({kind:'storm'},{wind:4},0)>.8);
 assert.equal(maps43.sand({kind:'storm'},{wind:80},5000),0);
-for(const id of ['sahara','sigiriya']){
+for(const id of ['sahara','pantanal']){
  const map=maps43[id];map.update(true,true,0,false);map.update(true,true,2,false);map.update(true,true,4,true);
  assert.equal(map.time,2);assert.equal(map.close(0),1);assert.equal(map.close(520),0);
  for(const file of ['index.html','solo.html'])assert(load(file).includes("id:'"+id+"'"));
 }
+
+const pantanal46=maps43.pantanal;
+pantanal46.season('dry');assert.equal(pantanal46.flooded,false);
+pantanal46.season('wet');assert.equal(pantanal46.flooded,true);
+for(const file of ['index.html','solo.html','online.js','scenery.js','viewer03.js']){
+ assert(!/sigiriya/i.test(load(file)));assert(/pantanal/i.test(load(file)));
+}
+console.log("OK · Pantanal season and map registration");
