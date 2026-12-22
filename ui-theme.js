@@ -271,14 +271,45 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
 #lang-panel .lang-opt:hover{background:var(--ui-surface-hover)!important;border-color:var(--ui-accent)!important}
 #lang-panel .lang-check{color:var(--ui-accent-bright)!important}
 #env-panel small,#lang-panel small,#history-panel small,#exit-panel small{color:var(--ui-muted)!important}
+#env-panel .env-seg button{
+ background:transparent!important;
+ border:1px solid transparent!important;
+ color:var(--ui-muted)!important;
+}
+#env-panel .env-seg button:hover:not(.selected):not(:disabled){
+ background:rgba(44,69,90,0.45)!important;
+ color:var(--ui-ink)!important;
+}
+#env-panel .env-time-scale button{
+ background:transparent!important;
+ border:0!important;
+ color:var(--ui-muted)!important;
+ backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;
+}
+#env-panel .env-time-scale button:hover:not(:disabled){
+ background:transparent!important;
+ color:var(--ui-ink-strong)!important;
+}
+#env-panel .weather-grid button{
+ background:var(--ui-field)!important;
+ border-color:var(--ui-border)!important;
+}
+#env-panel .weather-grid button:hover:not(:disabled){
+ background:var(--ui-surface-hover)!important;
+ border-color:var(--ui-accent)!important;
+}
 #env-panel button.selected,#lang-panel button.selected{
  background:var(--ui-accent-bg-hover)!important;
  border-color:var(--ui-accent)!important;
  color:var(--ui-cta-ink)!important;
 }
-#env-minute{background:var(--ui-border)!important}
-#env-minute::-webkit-slider-thumb{background:var(--ui-accent)!important;border:1px solid var(--ui-bg-solid)!important;border-radius:0!important}
-#env-minute::-moz-range-thumb{background:var(--ui-accent)!important;border:1px solid var(--ui-bg-solid)!important;border-radius:0!important}
+#env-minute{
+ background:linear-gradient(90deg,rgba(14,28,42,0.95) 0%,rgba(62,98,126,0.9) 25%,rgba(164,204,228,0.92) 50%,rgba(62,98,126,0.9) 75%,rgba(14,28,42,0.95) 100%)!important;
+}
+#env-panel .env-range{background:var(--ui-border)!important}
+#env-minute::-webkit-slider-thumb,#env-panel .env-range::-webkit-slider-thumb{background:var(--ui-accent-bright)!important;border:1px solid var(--ui-bg-solid)!important;border-radius:0!important}
+#env-minute::-moz-range-thumb,#env-panel .env-range::-moz-range-thumb{background:var(--ui-accent-bright)!important;border:1px solid var(--ui-bg-solid)!important;border-radius:0!important}
 #exit-toggle,#exit-yes{color:var(--ui-danger)!important}
 #depth-hud,#live01,#round-results,#flight-profile,#net,#ai-progress{
  background:var(--ui-bg)!important;

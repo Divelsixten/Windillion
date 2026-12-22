@@ -282,27 +282,6 @@
     const footer = el('div', null, p, 'w20-footer');
     btn(tr('Leaderboard ansehen', 'View leaderboard'), leaderboard, footer, 'w20-btn w20-secondary w20-full');
 
-    const adminDetails = el('details', null, footer, 'w20-details');
-    el('summary', tr('Ersteinrichtung Administrator', 'Administrator initial setup'), adminDetails);
-    const adminBody = el('div', null, adminDetails, 'w20-details-body');
-    const keyField = field(adminBody, tr('Ground-Control-Admin-Schlüssel', 'Ground Control admin key'), {
-      type: 'password',
-      placeholder: '••••••••••••'
-    });
-    btn(tr('Admin einmalig einrichten', 'Set up admin once'), async () => {
-      saved(await api('bootstrap', {
-        name: nameField.input.value.trim(),
-        email: emailField.input.value.trim(),
-        password: passField.input.value,
-        adminKey: keyField.input.value
-      }));
-      home();
-    }, adminBody, 'w20-btn w20-secondary w20-full');
-
-    adminDetails.addEventListener('toggle', () => {
-      if (adminDetails.open && mode !== 'register') setMode('register');
-    });
-
     setMode(initialMode);
   }
 
@@ -676,13 +655,6 @@
 #w20Dialog .w20-full{width:100%}
 #w20Dialog .w20-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #w20Dialog .w20-footer{display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid rgba(186,214,232,.22)}
-#w20Dialog .w20-details{border:1px solid rgba(186,214,232,.2);background:rgba(18,32,45,.45)}
-#w20Dialog .w20-details summary{padding:10px 12px;font-size:11px;letter-spacing:.04em;color:#bdd2e0;cursor:pointer;user-select:none;list-style:none;display:flex;align-items:center;justify-content:space-between;transition:background .15s ease,color .15s ease}
-#w20Dialog .w20-details summary:hover{background:rgba(44,69,90,.35);color:#f8fcff}
-#w20Dialog .w20-details summary::-webkit-details-marker{display:none}
-#w20Dialog .w20-details summary::after{content:"+";font-size:14px;opacity:.75}
-#w20Dialog .w20-details[open] summary::after{content:"−"}
-#w20Dialog .w20-details-body{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px;border-top:1px solid rgba(186,214,232,.16);padding-top:12px}
 #w20Dialog .w20-profile-card{display:flex;align-items:center;gap:14px;padding:14px;background:rgba(18,32,45,.64);border:1px solid rgba(186,214,232,.24)}
 #w20Dialog .w20-avatar{width:44px;height:44px;flex:none;display:grid;place-items:center;background:rgba(44,69,90,.65);border:1px solid rgba(186,214,232,.32)}
 #w20Dialog .w20-avatar img,#w20Dialog .w20-avatar canvas{margin:0!important}
