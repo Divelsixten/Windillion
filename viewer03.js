@@ -40,7 +40,7 @@
  </div>
  <p id="ovbuild" role="status"></p>
  <div class="controls">
-  <button id="ovsahara">Sahara</button><button id="ovpantanal">Pantanal</button><button id="ovmaldives">Malediven</button><button id="ovprov">Provence</button><button id="ovcanyon">Grand Canyon</button><button id="ovkili">Kilimandscharo</button><button id="ovtokio">Tokio</button><button id="ovsteppe">Steppe</button><button id="ovenf">Nadelwald</button>
+  <button id="ovsahara">Sahara</button><button id="ovpantanal">Pantanal</button><button id="ovsnow">Eis & Schnee</button><button id="ovmaldives">Malediven</button><button id="ovprov">Provence</button><button id="ovcanyon">Grand Canyon</button><button id="ovkili">Kilimandscharo</button><button id="ovtokio">Tokio</button><button id="ovsteppe">Steppe</button><button id="ovenf">Nadelwald</button>
   <span style="opacity:.35">|</span>
   <button id="ovc130">C-130</button><button id="ovdrop">Absetzereignis</button><button id="ovblue">Blue Angels</button>
  </div>
@@ -86,7 +86,7 @@
  const $v=id=>document.getElementById(id),canvas=$v('ovcanvas'),vc=canvas.getContext('2d');
  const options={dir:1,elev:0,roll:0,humid:85,height:0,wind:15};
  const stamp=$v('ovbuild');
- const current=typeof Objects03!=='undefined'&&Objects03.version==='0.4.2.1'&&Objects03.revision==='0.4.10'&&typeof Aircraft040!=='undefined'&&Aircraft040.version==='0.4.0'&&Objects03.rendererFor('c130')==='Hercules R2'&&typeof Special042!=='undefined'&&Special042.version==='0.4.2.1'&&Special042.revision==='0.4.10'&&window.Tokio048?.version==='0.4.8'&&window.Tokio048?.revision==='0.4.41'&&window.SumidaPixels?.version==='0.4.8'&&typeof sceneryBuild2067!=='undefined'&&sceneryBuild2067==='0.4.46'&&window.Steppe?.revision==='0.4.42'&&window.Maldives?.revision==='0.4.41'&&window.Valleys?.revision==='0.4.41'&&window.EvergreenForest?.revision==='0.4.42'&&window.Kilimanjaro?.revision==='0.4.42'&&window.GrandCanyon?.revision==='0.4.42';
+ const current=typeof Objects03!=='undefined'&&Objects03.version==='0.4.2.1'&&Objects03.revision==='0.4.10'&&typeof Aircraft040!=='undefined'&&Aircraft040.version==='0.4.0'&&Objects03.rendererFor('c130')==='Hercules R2'&&typeof Special042!=='undefined'&&Special042.version==='0.4.2.1'&&Special042.revision==='0.4.10'&&window.Tokio048?.version==='0.4.8'&&window.Tokio048?.revision==='0.4.41'&&window.SumidaPixels?.version==='0.4.8'&&typeof sceneryBuild2067!=='undefined'&&sceneryBuild2067==='0.4.47'&&window.Steppe?.revision==='0.4.42'&&window.Maldives?.revision==='0.4.41'&&window.Valleys?.revision==='0.4.41'&&window.EvergreenForest?.revision==='0.4.42'&&window.Kilimanjaro?.revision==='0.4.42'&&window.GrandCanyon?.revision==='0.4.42';
  stamp.textContent=current?'V0.4.46 · alle Renderer synchron · Live-Katalog aktiv':'Hinweis: Einzelne Renderer-Versionen weichen ab – Anzeige läuft mit vorhandenen Modulen.';
  if(!current)stamp.style.color='#ffbd92';
 
@@ -208,13 +208,13 @@
  function selectObject(id){
   const a=entries.find(x=>x.id===id);if(!a)return;
   cat.value=a.cat;change();obj.value=a.id;time=0;liftAnim=null;
-  for(const key of ['sahara','pantanal'])Horizons043[key].update(false,false,0,false);
+  for(const key of ['sahara','pantanal','snow'])Horizons043[key]?.update(false,false,0,false);
    if(a.id==='biome-grass')window.Steppe?.reset();
   if(a.id==='biome-enf')window.EvergreenForest?.reset?.();
   syncMotion();shareSelection();
  }
  cat.onchange=()=>{change();shareSelection();};
- obj.onchange=()=>{time=0;liftAnim=null;for(const key of ['sahara','pantanal'])Horizons043[key].update(false,false,0,false);if(obj.value==='biome-grass')window.Steppe?.reset();if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();syncMotion();shareSelection();};
+ obj.onchange=()=>{time=0;liftAnim=null;for(const key of ['sahara','pantanal','snow'])Horizons043[key]?.update(false,false,0,false);if(obj.value==='biome-grass')window.Steppe?.reset();if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();syncMotion();shareSelection();};
  $v('ovview').onchange=()=>time=0;
  $v('ovdir').onchange=()=>time=0;
  $v('ovwind').oninput=()=>{$v('ovwindval').textContent=$v('ovwind').value;};
@@ -230,6 +230,7 @@
  $v('ovsteppe').onclick=()=>selectObject('biome-grass');
  $v('ovsahara').onclick=()=>selectObject('biome-sahara');
  $v('ovpantanal').onclick=()=>selectObject('biome-pantanal');
+ $v('ovsnow').onclick=()=>selectObject('biome-snow');
  $v('ovenf').onclick=()=>selectObject('biome-enf');
  $v('ovc130').onclick=()=>selectObject('c130');
  $v('ovdrop').onclick=()=>selectObject('drop');
@@ -257,7 +258,7 @@
  $v('ovpause').onclick=()=>{paused=!paused;$v('ovpause').textContent=paused?'Abspielen':'Pause'};
  $v('ovreset').onclick=()=>{
   time=0;liftAnim=null;
-  for(const key of ['sahara','pantanal'])Horizons043[key].update(false,false,0,false);if(obj.value==='biome-grass')window.Steppe?.reset();if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();
+  for(const key of ['sahara','pantanal','snow'])Horizons043[key]?.update(false,false,0,false);if(obj.value==='biome-grass')window.Steppe?.reset();if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();
   if(isLandscape(obj.value)&&!isAutoFlight(obj.value))setAlt(0);
  };
  $v('ovstep').onclick=()=>{paused=true;time+=1/60;Horizons043[obj.value.slice(6)]?.update(true,true,1/60,false);if(obj.value==='biome-enf')window.EvergreenForest?.update?.(true,true,1/60,false);if(obj.value==='biome-grass')window.Steppe?.update(true,true,1/60,false);$v('ovpause').textContent='Abspielen'};
@@ -281,8 +282,19 @@
   ctx=vc;W=canvas.width;H=canvas.height;depth=+$v('ovheight').value;v16Light=null;
   options.height=depth;
   const wkind=$v('ovweather').value;
-  $v('ovseasonwrap').hidden=obj.value!=='biome-pantanal';
-  if(obj.value==='biome-pantanal')Horizons043.pantanal.season($v('ovseason').value);
+  const isSeasonBiome=obj.value==='biome-pantanal'||obj.value==='biome-snow';
+  $v('ovseasonwrap').hidden=!isSeasonBiome;
+  if(obj.value==='biome-pantanal'){
+   $v('ovseasonwrap').firstChild.textContent='Pantanal ';
+   $v('ovseason').options[1].text='Trockenzeit';
+   $v('ovseason').options[2].text='Regenzeit';
+   Horizons043.pantanal.season($v('ovseason').value);
+  }else if(obj.value==='biome-snow'){
+   $v('ovseasonwrap').firstChild.textContent='Antarktis ';
+   $v('ovseason').options[1].text='Polarsommer';
+   $v('ovseason').options[2].text='Polarwinter';
+   Horizons043.snow?.season($v('ovseason').value);
+  }
   const ciness={clear:0,cloudy:.35,overcast:.9,rain:1,storm:1,fog:.82,snow:.86}[wkind]||0;
   const prof=typeof v17AtmosProfile==='function'?v17AtmosProfile(depth,wkind,'mix'):{cover:1};
   const wcover=ciness*prof.cover*(wkind==='fog'?1-Math.max(0,Math.min(1,depth/2200)):1);
@@ -302,7 +314,7 @@
   vc.save();
   try{
    weather206={wind:+$v('ovwind').value,direction:+$v('ovdir').value>0?270:90,gust:1.4*+$v('ovwind').value,humidity:+$v('ovhumid').value,rain:wkind==='storm'?.9:wkind==='rain'?.5:0,snow:wkind==='snow'?.65:0,screen:'full'};
-   for(const key of ['sahara','pantanal'])Horizons043[key].update(a.id==='biome-'+key,true,dt,paused);
+   for(const key of ['sahara','pantanal','snow'])Horizons043[key]?.update(a.id==='biome-'+key,true,dt,paused);
    if(a.id==='biome-grass')window.Steppe?.update(true,true,dt,paused);
    else if(a.id==='biome-enf')window.EvergreenForest?.update?.(true,true,dt,paused);
    else if(a.id==='biome-crop'||a.id==='biome-mosaic')window.Valleys?.update?.(a.biome.id,true,dt,paused);

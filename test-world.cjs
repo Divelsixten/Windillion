@@ -69,9 +69,9 @@ console.log('OK · offline multiplayer host, cap and recalculation');
 assert(!/Map Tester/i.test(load('solo.html')));
 assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
- for(const name of ['horizons043','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives']){
+ for(const name of ['horizons043','antarctica','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const version=name==='steppe-horses'?'0.4.39':['tokio','maldives','valleys'].includes(name)?'0.4.41':['viewer03','scenery','horizons043'].includes(name)?'0.4.46':'0.4.42';
+  const version=name==='steppe-horses'?'0.4.39':['tokio','maldives','valleys'].includes(name)?'0.4.41':name==='antarctica'?'0.4.51':['viewer03','scenery'].includes(name)?'0.4.47':name==='horizons043'?'0.4.46':'0.4.42';
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }
 }
@@ -259,3 +259,15 @@ for(const file of ['index.html','solo.html','online.js','scenery.js','viewer03.j
  assert(!/sigiriya/i.test(load(file)));assert(/pantanal/i.test(load(file)));
 }
 console.log("OK · Pantanal season and map registration");
+
+vm.runInNewContext(load('antarctica.js'),root);
+const snowMap=maps43.snow;
+assert(snowMap&&snowMap===root.Antarctica,'Antarctica not wired into Horizons043.snow');
+snowMap.update(true,true,0,false);snowMap.update(true,true,2,false);snowMap.update(true,true,4,true);
+assert.equal(snowMap.time,2);assert.equal(snowMap.close(0),1);assert.equal(snowMap.close(520),0);
+snowMap.season('summer');assert.equal(snowMap.winter,false);
+snowMap.season('winter');assert.equal(snowMap.winter,true);
+for(const file of ['index.html','solo.html'])assert(load(file).includes("id:'snow'"));
+assert(load('viewer03.js').includes("selectObject('biome-snow')"));
+console.log("OK · Antarctica season, registration and framing");
+

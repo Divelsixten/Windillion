@@ -26,16 +26,10 @@ function cloud(x,y,w,h,seed,alpha=1){if(alpha<.003||w<1||h<1)return;ctx.save();c
 // is anchored to the same height function as its opaque terrain layer.
 const WORLD_STYLE={
  enf:{sky:[99,162,185],haze:[199,220,194],land:['#779c99','#476d65','#224d41'],relief:1.0,plants:'pine',animal:'elk'},
- ebf:{sky:[89,169,166],haze:[212,231,176],land:['#76a497','#397b58','#17543b'],relief:.22,plants:'jungle',animal:'parrot'},
- dnf:{sky:[133,168,184],haze:[236,222,170],land:['#9daba2','#88905b','#5c6e46'],relief:.5,plants:'larch',animal:'elk'},
- dbf:{sky:[126,171,191],haze:[255,218,170],land:['#b7a18a','#9b7752','#6b593c'],relief:.35,plants:'autumn',animal:'deer'},
  mix:{sky:[106,165,183],haze:[222,231,189],land:['#88a69a','#64815b','#34563c'],relief:.55,plants:'mixed',animal:'fox'},
- csh:{sky:[115,171,190],haze:[231,222,183],land:['#a3ae91','#8a956a','#64724d'],relief:.33,plants:'dense',animal:'boar'},
  osh:{sky:[125,176,199],haze:[246,220,175],land:['#c2b19a','#b49c75','#967d5e'],relief:.14,plants:'scrub',animal:'hare'},
- wsav:{sky:[118,170,189],haze:[245,216,154],land:['#a1a07c','#b0a065','#827a42'],relief:.12,plants:'woodsav',animal:'giraffe'},
  sav:{sky:[130,184,203],haze:[255,220,159],land:['#c7b28b','#c5a15b','#a98b4b'],relief:.035,plants:'sav',animal:'cheetah'},
  grass:{sky:[104,169,206],haze:[226,237,192],land:['#9bb594','#83a963','#5c883f'],relief:.18,plants:'grass',animal:'horse'},
- wet:{sky:[133,174,193],haze:[222,230,202],land:['#99b2a1','#6e9981','#4b715c'],relief:.025,plants:'wet',animal:'heron'},
  crop:{sky:[111,175,205],haze:[246,229,178],land:['#a9b798','#9fa95d','#8a9b4f'],relief:.025,plants:'crop',animal:null},
  urban:{sky:[90,162,216],haze:[244,223,183],land:['#93a4ac','#647784','#465763'],relief:0,plants:'urban',animal:'train'},
  mosaic:{sky:[116,177,198],haze:[236,233,183],land:['#a3b598','#899e60','#65864b'],relief:.05,plants:'mosaic',animal:'cow'},
@@ -90,16 +84,10 @@ function shadeHex(h,f){return rgb(hexRGB(h).map(v=>clamp(Math.round(v*f),0,255))
 function blendHex(a,b,f){return rgb(mix(hexRGB(a),hexRGB(b),f));}
 const ART={
  enf:['#799995','#496e68','#31594f','#21483d','#13382f'],
- ebf:['#7daca1','#4a8473','#326952','#205540','#113b31'],
- dnf:['#a4aa9a','#8a9774','#777b4b','#575c3a','#393d2f'],
- dbf:['#b8a18a','#a88c70','#886a4c','#67503c','#423a30'],
  mix:['#9aaea1','#718f79','#526f56','#38523f','#243d32'],
- csh:['#a4ad93','#929e79','#76835f','#596a4d','#3b5140'],
  osh:['#c5a389','#bb7853','#a95e40','#944d35','#753d2d'],
- wsav:['#c1b99a','#aca578','#9b9259','#827344','#62573b'],
  sav:['#dac09a','#c1a77a','#ad9259','#957842','#796039'],
  grass:['#a7bba1','#8ba584','#72965f','#517745','#375b36'],
- wet:['#a4bdaf','#7caa9f','#638c7a','#456e61','#32594e'],
  crop:['#b1c0a5','#a2ae83','#8f9a60','#727f48','#545f36'],
  urban:['#b7c4ac','#c5b699','#b6a181','#5797ad','#397b96'],
  mosaic:['#b0be9f','#9aaf80','#82945f','#657d48','#445d36'],

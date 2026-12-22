@@ -89,6 +89,8 @@ body:not([data-screen=game]) #finish,
  color:var(--ui-muted)!important;
 }
 .eyebrow,.brand-name span{color:var(--ui-accent)!important}
+.brand:before{display:none!important}
+.brand svg.brand-vario{display:block!important;width:30px!important;height:30px!important;flex:none;image-rendering:pixelated;filter:drop-shadow(0 2px 6px rgba(6,16,26,0.45))}
 
 /* Main menu mode tiles */
 #intro .menu-mode{
@@ -310,7 +312,28 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
 #env-panel .env-range{background:var(--ui-border)!important}
 #env-minute::-webkit-slider-thumb,#env-panel .env-range::-webkit-slider-thumb{background:var(--ui-accent-bright)!important;border:1px solid var(--ui-bg-solid)!important;border-radius:0!important}
 #env-minute::-moz-range-thumb,#env-panel .env-range::-moz-range-thumb{background:var(--ui-accent-bright)!important;border:1px solid var(--ui-bg-solid)!important;border-radius:0!important}
-#exit-toggle,#exit-yes{color:var(--ui-danger)!important}
+#exit-toggle{color:var(--ui-danger)!important}
+#exit-panel .exit-head{color:var(--ui-ink-strong)!important}
+#exit-panel #exit-no{
+ background:var(--ui-field)!important;
+ border-color:var(--ui-border)!important;
+ color:var(--ui-ink)!important;
+}
+#exit-panel #exit-no:hover{
+ background:var(--ui-surface-hover)!important;
+ border-color:var(--ui-accent)!important;
+ color:var(--ui-ink-strong)!important;
+}
+#exit-panel #exit-yes{
+ background:rgba(128,38,54,0.56)!important;
+ border-color:rgba(240,132,146,0.62)!important;
+ color:#ffeef0!important;
+}
+#exit-panel #exit-yes:hover{
+ background:rgba(164,48,68,0.78)!important;
+ border-color:var(--ui-danger)!important;
+ color:#ffffff!important;
+}
 #depth-hud,#live01,#round-results,#flight-profile,#net,#ai-progress{
  background:var(--ui-bg)!important;
  backdrop-filter:blur(var(--ui-blur))!important;
