@@ -1,4 +1,4 @@
-/* Windillion 0.4.41 · distances and altitude in metres. */
+/* Windillion 0.4.42 · distances and altitude in metres. */
 window.WindWorld=(()=>{
  'use strict';
  const maximum=32000, diameter=12742000;
@@ -162,7 +162,7 @@ window.WindWorld=(()=>{
    light(map,dark);
    const near=[1550,2450,620,1200,3200,2650][map];
    const end=[31000,30000,17500,30500,25000,33000][map];
-   return function band(d,k,base,lat,start,step,heights,land,mask,fog,offset=0,inverse=0,key=0){
+   return function band(d,k,base,lat,start,step,heights,land,mask,fog,offset=0,inverse=0,key=0,surface=null){
     if(d<near||d>=end)return;
     const coarse=smooth(4500,18000,d),city=map===5;
     const fade=smooth(near,near*1.45,d)*(1-smooth(.68*end,end,d));
@@ -183,7 +183,11 @@ window.WindWorld=(()=>{
      const i=data[u],x=round((i-start)/step);
      if(x<0||x>=w||occ[x]<1)continue;
      const e=heights[offset+(i&mask)];
-     const y=round(base+lat*(x-half)*(x-half)-e*k);
+     const projected=round(base+lat*(x-half)*(x-half)-e*k);
+     // Canyon strips have a separate near-rim cutoff. Only draw on a
+     // surface that really contributed pixels to this exact column.
+     if(surface&&(surface[x]>=occ[x]||abs(projected-surface[x])>1))continue;
+     const y=surface?surface[x]:projected;
      if(y<1||y>h+10||y>occ[x]+2)continue;
      const height=min(10,round(data[u+1]*k));
      if(height<2||y-height>=min(occ[x],h))continue;

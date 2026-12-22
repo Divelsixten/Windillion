@@ -1,4 +1,4 @@
-const sceneryBuild2067="0.4.41";
+const sceneryBuild2067="0.4.42";
 const rarityColors=['#657080','#C5D2DE','#50F5B0','#57B9FF','#FF4055','#A58AFF','#FFD45C'];
 function rarityHUD(value){
  const el=document.getElementById('total');

@@ -1,4 +1,4 @@
-/* Windillion 0.4.41 · Mongolian steppe. X follows the flight, D is depth
+/* Windillion 0.4.42 · Mongolian steppe. X follows the flight, D is depth
    from the observer and Y is elevation. All ground positions are in metres.
    Projection, cached strip raster and cloud masks follow the Provence renderer. */
 window.Steppe=(()=>{
@@ -184,12 +184,12 @@ function sample(row,i){
   const snow=h+225*ridge+58*small+89*patch;
   tone=snow>1480?27:snow>1390?26:h>1130+80*ridge?25:h>940?24:h>765?23:h>605?21:20;
   shade=0;
- }else if(h>159+59*m){
+ }else if(h>162+52*m+33*small+18*patch+12*windrow){
   tone=small+.4*patch>.43?28:peak>.62?20:29;
  }else{
   tone=lush>.59?8:lush>.27?7:lush>.05?6: lush>-.15?2: lush>-.43?1:5;
-  if(d>1250&&d<6400&&lush<-.3)tone=4;
-  if(d>8000&&h>50)tone=lush<-.32?4:30;
+  if(d>1250+212*m&&d<6400+660*a&&lush<-.3)tone=4;
+  if(d>7950+915*m+415*small&&h>50+17*patch)tone=lush<-.32?4:30;
  }
  if(d>2300&&h<510&&tone!==16&&tone!==17&&tone!==14){
   const belt=sm(2300,6900,d)*(1-sm(81000,150000,d));
@@ -197,6 +197,16 @@ function sample(row,i){
   shade+=R(belt*(swale<-.24?2:swale>.26?-3:0));
   if(d<14800&&flood>1.5&&abs(x-row.trail)<3+.0025*d)tone=12;
   else if(swale>.38&&tone===30)tone=7;
+ }
+ // Interleave dry grass and hill colours through a broad foothill belt.
+ if(d>470&&(tone<8||tone>=28||tone===20&&h<400)){
+  const contour=h-162-52*m-33*small-18*patch-12*windrow;
+  const heath=sm(-86,128,contour);
+  const broken=.52+.32*patch+.25*small+.18*windrow;
+  if(heath>.025&&heath<.98){
+   tone=heath>broken+.28?29:heath>broken-.05?30:heath>broken-.30?7:6;
+   shade+=R(2-3*heath);
+  }
  }
  row.h[slot]=h;row.high=max(h,row.high);row.col[slot]=tone;row.shade[slot]=shade;
 }
@@ -997,5 +1007,5 @@ function showFlight(out,time,w,h,s,alt,auto,windSpeed){
  plane(out,w*.5,h*(midAt(alt)-.048*rise),q,f,.012*sin(q)+.09*rise,.019*sin(q*1.65),.012*cos(q),.14+.48*rise,rise*(1-.83*f),rise,framing(f).zoom);
  if(typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,haze);
 }
-return {revision:'0.4.41',sky,scene,plane,cameraOffset,present,showFlight,close,midAt,cameraEye,framing,cloudBand,clipClouds,reset,update,get time(){return clock}};
+return {revision:'0.4.42',sky,scene,plane,cameraOffset,present,showFlight,close,midAt,cameraEye,framing,cloudBand,clipClouds,reset,update,get time(){return clock}};
 })();

@@ -1,4 +1,4 @@
-/* Windillion 0.4.41 · Grand Canyon
+/* Windillion 0.4.42 · Grand Canyon
    Single, periodic sandstone height field. */
 window.GrandCanyon=(()=>{
  'use strict';
@@ -62,7 +62,7 @@ window.GrandCanyon=(()=>{
   c.restore()
  }
  // Front-to-back voxel projection. Every ray shares the same world coordinates.
- const waterInk=[42,92,98],forestInk=[49,74,57],sageInk=[111,118,87],desertInk=[174,147,108];
+ const waterInk=[42,92,98],forestInk=[106,92,65],sageInk=[158,117,81],desertInk=[191,137,95];
  const limestone=[201,166,130],sandstone=[182,120,91],redBed=[157,87,69],shale=[125,89,84],gorge=[78,62,67];
  const L=4096,N=320,mask=L-1;
  let world,frame,rgba,limit;
@@ -160,8 +160,8 @@ window.GrandCanyon=(()=>{
     const ribs=q*.61+n*.24+m*.15;
     const block=sm(.12,.31,ribs)*sm(850,1280,relief);
     far[j*L+i]+=round(shelf*(42*block+9*sm(-.32,.05,q))*sm(2,12,water));
-    biome[j*L+i]=water<1.65?1:relief>1110&&moisture>.04&&ribs<.17?2:
-     relief>965&&moisture>-.18&&ribs<.27?3:relief>980?4:0;
+    biome[j*L+i]=water<1.65?1:relief>1170&&moisture>.19&&ribs<.12?2:
+     relief>1020&&moisture>.04&&ribs<.18?3:relief>980?4:0;
    }
   }
   return {h,light,scale,palette,far,rows,biome}
@@ -209,14 +209,14 @@ window.GrandCanyon=(()=>{
     const seed=213*d+mod(p,128),r=hash(seed);
     const i=(p*pitch+floor(23*r)),j=row+(i&mask);
     if(r<.44||hash(floor(mod(p,128)/5)+d*791)<.26||h[j]<130||abs(h[j]-h[j-L])>9||abs(h[j]-h[row+((i+3)&mask)])>8)continue;
-    const x=round((i-origin)/step),y=round(at-h[j]*k);
-    if(x<0||x>=W||y>H+20||y<2||y>=old[x]+1)continue;
+    const x=round((i-origin)/step),y=limit[x];
+    if(x<0||x>=W||y>=H||y<2||y>=old[x]||abs(y-round(at-h[j]*k))>1)continue;
     const a=round((12+19*r)*k*ridgeLife);
     if(a<3)continue;
     if(seed%29===0&&a>5){
      const stride=sin(t*6+seed)>0?1:0;
      for(let l=0;l<3;l++){
-      const px=x+l*4,py=round(at-h[row+((i+round(l*4*step))&mask)]*k);
+      const px=x+l*4,py=limit[px];if(px>=W-2||py>=old[px]||abs(py-y)>2)continue;
       for(let dy=1;dy<=5;dy++)for(let dx=0;dx<2;dx++)
        dot(px+dx,py-dy,dy===5?0xff88c9ff:dy<3?0xff463340:[0xff3262ef,0xffd9a33b,0xff43bdfa][l]);
       dot(px+stride,py-6,0xff332537)
@@ -263,7 +263,7 @@ window.GrandCanyon=(()=>{
       let src=palette[(fog*32+tone)*1600+elev];
       if(upland>0){
        const r=src&255,g=(src>>8)&255,b=src>>16&255;
-       const a=upland*.69;
+       const a=.10+.56*upland;
        const exposed=elev>1190&&end-y<=2&&shade>18;
        const tint=exposed?sageInk:elev>1100?limestone:elev>650?sandstone:redBed;
        const light=(tone-17)*2;
@@ -281,7 +281,7 @@ window.GrandCanyon=(()=>{
   const blend=sm(800,2400,z);
   const centre=horizon+blend*(H*.25-horizon);
   const x0=cam*2.1/100;
-  const stands=WindWorld.detail.begin(4,W,H,rgba,limit);
+  const stands=WindWorld.detail.begin(4,W,H,rgba,old);
   for(let j=0;j<world.rows;j++){
    const D=3200*Math.exp(j*.0116),k=focal/D;
    if(D>WindWorld.horizon(z+1550))break;
@@ -289,7 +289,7 @@ window.GrandCanyon=(()=>{
    if(at-1600*k>=H+1)continue;
    const step=.01/k,row=j*L;
    const mist=airAt(D),clear=1-mist,regional=sm(4300,16700,D);
-   stands(D,k,at,D/(R2*focal),x0-W*.5*step,step,world.far,world.biome,mask,mist,row);
+   if(D<25000)old.set(limit);
    for(let x=0;x<W;x++){
     const end=limit[x];if(end<=centre)continue;
     const q=x0+(x-W*.5)*step,i=floor(q),a=q-i;
@@ -320,7 +320,7 @@ window.GrandCanyon=(()=>{
       const light=(tone-17)*2.7+(grain-.5)*(type===2?17:9)+ledge;
       const swatch=type===1?waterInk:type===2?forestInk:type===3?sageInk:type===4?desertInk:
         h>1160?limestone:h>810?sandstone:h>510?redBed:h>245?shale:gorge;
-      const f=regional*(type?.98:.87);
+      const f=regional*(type===1?.98:type?.76:.66);
       red+=(swatch[0]+light-red)*f;
       green+=(swatch[1]+light-green)*f;
       blue+=(swatch[2]+light*.87-blue)*f;
@@ -329,6 +329,7 @@ window.GrandCanyon=(()=>{
     }
     limit[x]=y
    }
+   if(D<25000)stands(D,k,at,D/(R2*focal),x0-W*.5*step,step,world.far,world.biome,mask,mist,row,0,0,limit);
   }
   gfx.putImageData(frame,0,0);c.drawImage(surface,0,0,canvas.width,canvas.height);
   if(deck){
@@ -471,24 +472,30 @@ window.GrandCanyon=(()=>{
   terrain(s);
   river();
   // Small flocks traverse independently of the camera, with staggered flaps.
-  if(z>350&&z<2070&&s.night<.52&&s.wet<.2){
+  if(z>350&&z<2070&&(s.night||0)<.52&&(s.wet||0)<.2){
    const rise=sm(350,560,z)*(1-sm(1770,2070,z));
    for(let j=0;j<9;j++){
     const phase=t*8.2+j*2.31;
-    const x=W*(1.22-mod(t+5,19)*.091+.035*j),y=H*(.29+.08*sin(t*.64)+.12*hash(j+3)-.52*(1-rise))+4*u*sin(phase*.32);
+    const x=W*(1.22-mod(t+5,19)*.091+.035*j),y=H*(.115+.031*sin(t*.64)+.067*hash(j+3))+4*u*sin(phase*.32);
     const k=u*(.63+.47*hash(47*j+13)),tip=k*(1+3*sin(phase));
+    c.globalAlpha=rise*sm(3*k,14*k,min(x,W-x,y,H-y));
+    if(c.globalAlpha<.005)continue;
     line('#39293c',x-5*k,y-tip,x-2*k,y-1.3*k,x,y,x+2*k,y-1.3*k,x+5*k,y-tip);
     box(x-k,y-k,3*k,k,'#35263b')
    }
+   c.globalAlpha=1;
   }
-  if(z>140&&z<1250&&s.night<.5&&!(s.wet>.1)){
+  if(z>140&&z<1250&&(s.night||0)<.5&&!(s.wet>.1)){
    c.globalAlpha=1;
    const a=mod(t+1,16);
    
    for(let i=0;i<2;i++){
     const angle=a*.95+2.2*i;
     const x=W*(1.31-a*.13+.21*sin(angle)+i*.28);
-    const y=H*(.27+.11*cos(angle)+i*.075-.54*(1-sm(140,290,z)+sm(1000,1250,z)));
+    const y=H*(.122+.047*cos(angle)+i*.042);
+    const edge=min(x,W-x,y,H-y);
+    c.globalAlpha=sm(140,290,z)*(1-sm(1000,1250,z))*sm(29*u,48*u,min(x,W-x))*sm(14*u,27*u,edge);
+    if(c.globalAlpha<.005)continue;
     condor(c,x,y,u*(i?.55:.84)*(1+.2*cos(angle)),t+i,angle)
    }
    c.globalAlpha=1
@@ -515,6 +522,6 @@ window.GrandCanyon=(()=>{
   Kilimanjaro.plane(out,w*.48,h*(.26+.068*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.66*f);
   if(typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,mist)
  }
- return {revision:'0.4.41',ready,sky,scene,close,showFlight,update,get time(){return tick},
+ return {revision:'0.4.42',ready,sky,scene,close,showFlight,update,get time(){return tick},
   plane:(...args)=>Kilimanjaro.plane(...args),framing:(...args)=>Kilimanjaro.framing(...args)}
 })();

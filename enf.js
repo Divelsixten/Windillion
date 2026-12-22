@@ -1,4 +1,4 @@
-/* Windillion 0.4.41 · Evergreen valley
+/* Windillion 0.4.42 · Evergreen valley
    Coordinates in metres. x follows the glider, d is depth and y is up. */
 window.EvergreenForest=(()=>{
 'use strict';
@@ -18,7 +18,7 @@ const packRGB=(r,g,b)=>(0xff000000|(min(255,max(0,b|0))<<16)|(min(255,max(0,g|0)
 const R2=12742000;
 const CRUISE=100/3.6;
 const PLATEAU_Y=200;
-const REVISION='0.4.41';
+const REVISION='0.4.42';
 const BAND_SIZE=2048,MASK=BAND_SIZE-1;
 const CLIFF_DISSOLVE_MAX=3600;
 
@@ -148,7 +148,7 @@ function cabinSpec(slot){
 const lip=d=>.17*(d-21)-.60*max(0,-d-25)-.54*max(0,d-94)
     +2.5*tNoise(d,8,17)+sm(86,280,d)*44*tNoise(d,100,140);
 let preview=null,previousZ=null,reduced=false;
-function reveal(age){return sm(.28,4.68,age)}
+function reveal(age){return sm(.55,6.9,age)}
 function close(z){
  const age=preview?preview.age:transitionT;
  return 1-reveal(age)*(.94+.06*sm(70,870,z));
@@ -158,13 +158,13 @@ function cameraEye(alt,time,viewer=false){
  const climb=max(0,alt);
  // Retain the 200 m plateau datum for modest lifts. At altitude the visual
  // datum converges to the score scale without pulling the aircraft back down.
- const hold=PLATEAU_Y+6.8+min(48,climb)*sm(0,1.15,age);
- return hold+(climb-min(48,climb)-PLATEAU_Y*sm(250,1500,climb))*sm(7.95,11,age);
+ const hold=PLATEAU_Y+6.8+min(48,climb)*sm(0,3.65,age);
+ return hold+(climb-min(48,climb)-PLATEAU_Y*sm(250,1500,climb))*sm(5.85,11,age);
 }
 function enfCamera(w,h,z,time,anchor,viewer){
  const age=viewer&&preview?preview.age:transitionT;
  const near=close(z),focus=WindWorld.lens(w,h),mid=h*(.25+.21*near);
- const eye=cameraEye(z,time,viewer),offset=15+692*reveal(age);
+ const eye=cameraEye(z,time,viewer),offset=15+692*sm(.15,5.7,age)**1.42;
  const limit=WindWorld.horizon(eye);
  return {w,h,near,focus,mid,eye,offset,limit,horizon:mid+focus*2*limit/R2,
    along:time*CRUISE,age,baseCliffX:anchor};
@@ -2493,35 +2493,30 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
    const colCrest=warm>.38?'#fff0d4':'#f4fbff';
    const colMid=warm>.38?'#ffd9ac':'#c4e0e7';
    const colMist=warm>.38?'#d4b094':'#84aeb8';
-   const colDent=warm>.38?'#1b242c':'#0b222e';
+   const colDent=warm>.38?'#946e4f':'#327687';
    const colRimHi=warm>.38?'#c8b8a6':'#6c9ea8';
    const waterTop=max(0,lastBankY+px*2);
    const dentY=max(waterTop+px*3,seaY);
    const dentX=x-k*4;
 
-   // 3a) Depressed downwash dent (hollowed water trough directly beneath the wing & fuselage)
-   const dentW=max(px*6,snap(k*26));
-   const dentH=max(px*2,snap(k*3.2));
-   for(let row=-dentH;row<=dentH;row+=px){
-    const py=snap(dentY+row);
-    if(py<waterTop||py>=h)continue;
-    const rn=row/max(px,dentH);
-    const span=snap(dentW*sqrt(max(0,1-rn*rn)));
-    if(span<px)continue;
-    const xStart=snap(dentX-span*.68);
-    const xEnd=snap(dentX+span*.38);
-    // Upper lip darker (water sloping down into dent), lower lip softly lit (water curving back up)
-    if(row<=-dentH+px){
-     out.fillStyle='#061822';
-     out.globalAlpha=wake*.54;
-    }else if(row>=dentH-px){
-     out.fillStyle=colRimHi;
-     out.globalAlpha=wake*.32;
-    }else{
-     out.fillStyle=colDent;
-     out.globalAlpha=wake*(.38-.10*abs(rn));
+   // Broken, moving capillary crests. Keep the underlying river visible.
+   const dentH=max(2*px,snap(1.55*k));
+   for(let lane=0;lane<3;lane++){
+    for(let j=0;j<12;j++){
+     const phase=mod(j/12+time*.47+lane*.31,1);
+     const envelope=sin(PI*phase);
+     const dx=k*(5-phase*17),sx=snap(dentX+dx);
+     const py=snap(dentY+dentH*((lane-1)*(.46+phase)+.27*sin(phase*12+lane*2-time*3)));
+     if(py<waterTop+px||py>=h-px)continue;
+     const len=max(px,snap((.44+.69*rand(514+lane*37+j))*k));
+     out.globalAlpha=wake*envelope*(lane===1?.15:.30);
+     out.fillStyle=lane===1?colMid:colRimHi;
+     out.fillRect(sx,py,len,px);
+     if(lane!==1&&j%3){
+      out.fillStyle=colCrest;out.globalAlpha=wake*.46*envelope;
+      out.fillRect(sx,py-px,max(px,snap(len*.68)),px);
+     }
     }
-    out.fillRect(xStart,py,max(px,xEnd-xStart),px);
    }
 
    // 3b) Raised V-furrow foaming edges pushed outward from the downwash dent behind the glider
@@ -2595,7 +2590,7 @@ function showFlight(out,time,w,h,s,alt,auto,windSpeed){
  const haze=scene(out,w,h,a,t,s,{wind:windSpeed},true);
  preview=null;
  // Low water-skimming opening matching Maldives (py = 0.56 at 0 m -> 0.25 high)
- plane(out,w*.48,h*(.25+.31*f-.045*pulse),t,f,.015*sin(t)+.09*pulse,.03*sin(t*1.9),.014*cos(t),.12+.44*pulse,pulse*(1-.83*f),pulse,1+.80*f);
+ plane(out,w*.5,h*(.25+.31*f),t,f,.015*sin(t)+.09*pulse,.03*sin(t*1.9),.014*cos(t),.12+.44*pulse,pulse*(1-.83*f),pulse,1+.80*f);
  if(typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,haze);
  overlay(out,w,h,a,t,s);
 }

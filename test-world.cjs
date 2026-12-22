@@ -71,7 +71,7 @@ assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
  for(const name of ['steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const version=name!=='steppe-horses'?JSON.parse(load('package.json')).version:'0.4.39';
+  const version=name==='steppe-horses'?'0.4.39':['tokio','maldives','valleys'].includes(name)?'0.4.41':JSON.parse(load('package.json')).version;
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }
 }
@@ -227,4 +227,16 @@ console.log('OK · low flight, reduced motion, grazing, savanna revisit and Odai
  assert.deepEqual(sample(-175),before);
  assert(d.coverage(5000,.14)>d.coverage(28000,.02));
  console.log('OK · far props, occlusion, anchored travel, quality recovery and island detail');
+}
+
+// An invisible rear shelf must never leave a rock floating in the sky.
+{
+ const heights=new Uint16Array(4096).fill(1040),kind=new Uint8Array(4096).fill(4);
+ const edge=new Int32Array(400).fill(84),surface=new Int32Array(400);
+ const pixels=new Uint32Array(400*84),pass=w.detail.begin(4,400,84,pixels,edge);
+ const draw=()=>pass(5500,.08,143.2,0,-200,1,heights,kind,4095,.11,0,0,0,surface);
+ surface.fill(84);draw();assert(!pixels.some(Boolean));
+ surface.fill(60);draw();assert(pixels.some(Boolean));
+ assert(!pixels.subarray(60*400).some(Boolean));
+ console.log('OK · canyon props require a visible supporting surface');
 }
