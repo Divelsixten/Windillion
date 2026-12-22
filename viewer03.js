@@ -35,12 +35,12 @@
   #viewer03 #ovbuild{margin:0 0 8px;font-size:12px;color:#9de8c4}
  </style>
  <div class="ov-top">
-  <div><h1>Object & Map Viewer · V0.4.42</h1><p class="ov-sub">Live-Katalog direkt aus den Spiel-Renderern · aktualisiert sich automatisch mit neuen Maps</p></div>
+  <div><h1>Object & Map Viewer · V0.4.43</h1><p class="ov-sub">Live-Katalog direkt aus den Spiel-Renderern · aktualisiert sich automatisch mit neuen Maps</p></div>
   <div style="display:flex;gap:8px;align-items:center"><button id="ovwide" type="button">Vollbreite</button><a class="ov-back" href="index.html">← Spiel</a></div>
  </div>
  <p id="ovbuild" role="status"></p>
  <div class="controls">
-  <button id="ovmaldives">Malediven</button><button id="ovprov">Provence</button><button id="ovcanyon">Grand Canyon</button><button id="ovkili">Kilimandscharo</button><button id="ovtokio">Tokio</button><button id="ovsteppe">Steppe</button><button id="ovenf">Nadelwald</button>
+  <button id="ovsahara">Sahara</button><button id="ovsigiriya">Sigiriya</button><button id="ovmaldives">Malediven</button><button id="ovprov">Provence</button><button id="ovcanyon">Grand Canyon</button><button id="ovkili">Kilimandscharo</button><button id="ovtokio">Tokio</button><button id="ovsteppe">Steppe</button><button id="ovenf">Nadelwald</button>
   <span style="opacity:.35">|</span>
   <button id="ovc130">C-130</button><button id="ovdrop">Absetzereignis</button><button id="ovblue">Blue Angels</button>
  </div>
@@ -85,8 +85,8 @@
  const $v=id=>document.getElementById(id),canvas=$v('ovcanvas'),vc=canvas.getContext('2d');
  const options={dir:1,elev:0,roll:0,humid:85,height:0,wind:15};
  const stamp=$v('ovbuild');
- const current=typeof Objects03!=='undefined'&&Objects03.version==='0.4.2.1'&&Objects03.revision==='0.4.10'&&typeof Aircraft040!=='undefined'&&Aircraft040.version==='0.4.0'&&Objects03.rendererFor('c130')==='Hercules R2'&&typeof Special042!=='undefined'&&Special042.version==='0.4.2.1'&&Special042.revision==='0.4.10'&&window.Tokio048?.version==='0.4.8'&&window.Tokio048?.revision==='0.4.41'&&window.SumidaPixels?.version==='0.4.8'&&typeof sceneryBuild2067!=='undefined'&&sceneryBuild2067==='0.4.42'&&window.Steppe?.revision==='0.4.42'&&window.Maldives?.revision==='0.4.41'&&window.Valleys?.revision==='0.4.41'&&window.EvergreenForest?.revision==='0.4.42'&&window.Kilimanjaro?.revision==='0.4.42'&&window.GrandCanyon?.revision==='0.4.42';
- stamp.textContent=current?'V0.4.42 · alle Renderer synchron · Live-Katalog aktiv':'Hinweis: Einzelne Renderer-Versionen weichen ab – Anzeige läuft mit vorhandenen Modulen.';
+ const current=typeof Objects03!=='undefined'&&Objects03.version==='0.4.2.1'&&Objects03.revision==='0.4.10'&&typeof Aircraft040!=='undefined'&&Aircraft040.version==='0.4.0'&&Objects03.rendererFor('c130')==='Hercules R2'&&typeof Special042!=='undefined'&&Special042.version==='0.4.2.1'&&Special042.revision==='0.4.10'&&window.Tokio048?.version==='0.4.8'&&window.Tokio048?.revision==='0.4.41'&&window.SumidaPixels?.version==='0.4.8'&&typeof sceneryBuild2067!=='undefined'&&sceneryBuild2067==='0.4.43'&&window.Steppe?.revision==='0.4.42'&&window.Maldives?.revision==='0.4.41'&&window.Valleys?.revision==='0.4.41'&&window.EvergreenForest?.revision==='0.4.42'&&window.Kilimanjaro?.revision==='0.4.42'&&window.GrandCanyon?.revision==='0.4.42';
+ stamp.textContent=current?'V0.4.43 · alle Renderer synchron · Live-Katalog aktiv':'Hinweis: Einzelne Renderer-Versionen weichen ab – Anzeige läuft mit vorhandenen Modulen.';
  if(!current)stamp.style.color='#ffbd92';
 
  // Non-linear altitude slider mapping: plenty of precision from 0–500 m, smoothly reaching 32,000 m.
@@ -123,6 +123,10 @@
       const oldB=activeBiome,oldFD=flightDistance,oldSc=document.body.dataset.screen,oldAtm=window.v16Atmosphere,oldEnvState=window.V16env&&V16env.state;
       try{
        activeBiome=b;
+       const skyFade=1-Math.max(0,Math.min(1,(depth-(v16Scene.kind==='storm'?9300:3600))/4000));
+       weather206.rain*=skyFade;weather206.snow*=skyFade;
+       if(b.id==='sigiriya'&&depth<4000&&weather206.snow){weather206.rain=weather206.snow;weather206.snow=0;v16Scene.kind='rain'}
+       if(!paused)weather206Clock+=dt;
        flightDistance=t*W*.108;
        const s=v16Scene;
        const minMap={day:720,dusk:1095,night:120};
@@ -138,14 +142,16 @@
        const canyon=b.id==='barren'&&window.GrandCanyon?.ready()&&window.GrandCanyon;
        const mald=b.id==='water'&&window.Maldives;
        const steppe=b.id==='grass'&&window.Steppe;
-       const lf=tokyo||sav||canyon||valley||mald||enf||steppe;
+       const extra=window.Horizons043[b.id];
+       const lf=extra||tokyo||sav||canyon||valley||mald||enf||steppe;
        const near=lf?lf.close(depth):0;
-       const closeView=tokyo||((sav||canyon||valley||mald||enf||steppe)&&near>0);
+       const closeView=tokyo||((sav||canyon||valley||mald||enf||steppe||extra)&&near>0);
        const fr=closeView?lf.framing(near,true,dt):null;
        const zoom=fr?.zoom??1;
        const py=H*(.25*(1-near)+near*((fr?.centre??0)+(valley?.125:enf?.11:0)));
        if(closeView)lf.plane(c,W*.5,py,t,near,.012,0,0,.14,0,0,zoom);
        else if(typeof glider==='function')glider(W*.5,py,t,.012,0,0,.14,0);
+       v164CloudFront();v16Weather(t,dt);screenWeather206(dt);
        if(mald)mald.overlay(c,W,H,depth,t,s);
       }finally{
        activeBiome=oldB;flightDistance=oldFD;
@@ -181,7 +187,7 @@
   $v('ovzoom').disabled=land;
   const ok=!!Objects03.ambientMotion[obj.value]&&obj.value!=='c130';
   $v('ovview').disabled=!ok;
-  $v('ovdir').disabled=!['satellite','c130','drop'].includes(obj.value);
+  $v('ovdir').disabled=!obj.value.startsWith('biome-')&&!['satellite','c130','drop'].includes(obj.value);
   $v('ovroll').disabled=cat.value!=='Spielerflugzeug'&&obj.value!=='blue-hornet';
   if(!ok)$v('ovview').value='detail';
   document.querySelectorAll('.alt-jumps button[data-alt],#ovlift').forEach(b=>b.disabled=auto||!land);
@@ -201,12 +207,13 @@
  function selectObject(id){
   const a=entries.find(x=>x.id===id);if(!a)return;
   cat.value=a.cat;change();obj.value=a.id;time=0;liftAnim=null;
-  if(a.id==='biome-grass')window.Steppe?.reset();
+  for(const key of ['sahara','sigiriya'])Horizons043[key].update(false,false,0,false);
+   if(a.id==='biome-grass')window.Steppe?.reset();
   if(a.id==='biome-enf')window.EvergreenForest?.reset?.();
   syncMotion();shareSelection();
  }
  cat.onchange=()=>{change();shareSelection();};
- obj.onchange=()=>{time=0;liftAnim=null;if(obj.value==='biome-grass')window.Steppe?.reset();if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();syncMotion();shareSelection();};
+ obj.onchange=()=>{time=0;liftAnim=null;for(const key of ['sahara','sigiriya'])Horizons043[key].update(false,false,0,false);if(obj.value==='biome-grass')window.Steppe?.reset();if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();syncMotion();shareSelection();};
  $v('ovview').onchange=()=>time=0;
  $v('ovdir').onchange=()=>time=0;
  $v('ovwind').oninput=()=>{$v('ovwindval').textContent=$v('ovwind').value;};
@@ -220,6 +227,8 @@
  $v('ovkili').onclick=()=>selectObject('kilimanjaro');
  $v('ovtokio').onclick=()=>selectObject('tokio');
  $v('ovsteppe').onclick=()=>selectObject('biome-grass');
+ $v('ovsahara').onclick=()=>selectObject('biome-sahara');
+ $v('ovsigiriya').onclick=()=>selectObject('biome-sigiriya');
  $v('ovenf').onclick=()=>selectObject('biome-enf');
  $v('ovc130').onclick=()=>selectObject('c130');
  $v('ovdrop').onclick=()=>selectObject('drop');
@@ -247,10 +256,10 @@
  $v('ovpause').onclick=()=>{paused=!paused;$v('ovpause').textContent=paused?'Abspielen':'Pause'};
  $v('ovreset').onclick=()=>{
   time=0;liftAnim=null;
-  if(obj.value==='biome-grass')window.Steppe?.reset();if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();
+  for(const key of ['sahara','sigiriya'])Horizons043[key].update(false,false,0,false);if(obj.value==='biome-grass')window.Steppe?.reset();if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();
   if(isLandscape(obj.value)&&!isAutoFlight(obj.value))setAlt(0);
  };
- $v('ovstep').onclick=()=>{paused=true;time+=1/60;if(obj.value==='biome-enf')window.EvergreenForest?.update?.(true,true,1/60,false);if(obj.value==='biome-grass')window.Steppe?.update(true,true,1/60,false);$v('ovpause').textContent='Abspielen'};
+ $v('ovstep').onclick=()=>{paused=true;time+=1/60;Horizons043[obj.value.slice(6)]?.update(true,true,1/60,false);if(obj.value==='biome-enf')window.EvergreenForest?.update?.(true,true,1/60,false);if(obj.value==='biome-grass')window.Steppe?.update(true,true,1/60,false);$v('ovpause').textContent='Abspielen'};
 
  function frame(now){
   for(const key of Object.keys(options)){const el=$v('ov'+key);if(el)options[key]=Number(el.value);}
@@ -289,7 +298,8 @@
   vc.fillStyle=night?'#101c30':dusk?'#9b817b':'#759db5';vc.fillRect(0,0,W,H);
   vc.save();
   try{
-   weather206={wind:+$v('ovwind').value,direction:270,humidity:+$v('ovhumid').value,rain:wkind==='storm'?.9:wkind==='rain'?.5:0,snow:wkind==='snow'?.65:0,screen:'full'};
+   weather206={wind:+$v('ovwind').value,direction:+$v('ovdir').value>0?270:90,gust:1.4*+$v('ovwind').value,humidity:+$v('ovhumid').value,rain:wkind==='storm'?.9:wkind==='rain'?.5:0,snow:wkind==='snow'?.65:0,screen:'full'};
+   for(const key of ['sahara','sigiriya'])Horizons043[key].update(a.id==='biome-'+key,true,dt,paused);
    if(a.id==='biome-grass')window.Steppe?.update(true,true,dt,paused);
    else if(a.id==='biome-enf')window.EvergreenForest?.update?.(true,true,dt,paused);
    else if(a.id==='biome-crop'||a.id==='biome-mosaic')window.Valleys?.update?.(a.biome.id,true,dt,paused);

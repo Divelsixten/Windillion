@@ -6,7 +6,7 @@
 
 **Think beyond the obvious. Fly beyond the ordinary.**
 
-![Version](https://img.shields.io/badge/version-0.4.42-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.4.43-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
 
 [**START FLYING**](https://divelsixten.github.io/Windillion/) · [Solo](https://divelsixten.github.io/Windillion/solo.html?mode=solo) · [Local multiplayer](https://divelsixten.github.io/Windillion/solo.html?mode=local)
 
@@ -33,6 +33,10 @@ A door is a natural first thought. But a piano lid, a folding spectacle arm or a
 | 01 · Think | 02 · Answer | 03 · Climb |
 | :--- | :--- | :--- |
 | Read a question with many possible answers. | Submit one answer before the timer expires. | Correct answers gain altitude according to their rarity. |
+
+## Sahara and Sigiriya 0.4.43
+
+New dune and canopy flights, shaded pixel clouds, wind-driven rain and desert dust. See ANLEITUNG.txt for viewer links.
 
 ## Low flight and terrain 0.4.42
 

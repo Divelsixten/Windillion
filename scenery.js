@@ -1,4 +1,4 @@
-const sceneryBuild2067="0.4.42";
+const sceneryBuild2067="0.4.43";
 const rarityColors=['#657080','#C5D2DE','#50F5B0','#57B9FF','#FF4055','#A58AFF','#FFD45C'];
 function rarityHUD(value){
  const el=document.getElementById('total');
@@ -23,7 +23,7 @@ const V16land={
 };
 let v16Light=null,v16ColorCache=new Map(),v16LastLight='',v16Scene={night:0,wet:0,kind:'clear',cloud:0},v16Sky=null,v16CloudBoxes=[],v16Milk=0,v16Puffs=[],v16PuffClock=0;
 function v16Shade(c){if(!v16Light||typeof c!=='string'||!/^#[0-9a-f]{6}$|^rgb\(\d+,\d+,\d+\)$/i.test(c))return c;if(c==='#ffdf8b'||c==='#ffb85f'||c==='#ffd998')return c;const old=v16ColorCache.get(c);if(old)return old;const r=c.startsWith('#')?hexRGB(c):c.match(/\d+/g).map(Number),out=rgb(r.map((v,i)=>clamp(Math.round(v*v16Light[i]+v16Light[i+3]),0,255)));v16ColorCache.set(c,out);return out;}
-function v16Climate(kind,id){const tropical=['ebf','sav','wsav','osh','water'].includes(id);if(kind==='snow'&&(tropical||id==='csh'))return 'rain';if((kind==='rain'||kind==='storm')&&id==='snow')return 'snow';return kind;}
+function v16Climate(kind,id){const tropical=['sigiriya','ebf','sav','wsav','osh','water'].includes(id);if(kind==='snow'&&(tropical||id==='csh'))return 'rain';if((kind==='rain'||kind==='storm')&&id==='snow')return 'snow';return kind;}
 function v16Atmosphere(dt){const e=V16env.state(),kind=e.settings.weatherMode==='manual'?V16env.policy2068(e,depth,activeBiome.id).kind: (['rain','snow'].includes(e.kind)?V16env.climate2068(depth,activeBiome.id,e.live).phase:e.kind),minute=e.minute,rise=e.rise,set=e.set;const day=ease((minute-(rise-65))/105)*(1-ease((minute-(set-40))/105)),dawn=Math.max(0,1-Math.abs(minute-rise)/95),dusk=Math.max(0,1-Math.abs(minute-set)/100),cloudiness=({clear:0,cloudy:.35,overcast:.9,rain:1,storm:1,fog:.82,snow:.86})[kind]??0;const profile=v17AtmosProfile(depth,kind,activeBiome.id),cover=cloudiness*profile.cover*(kind==='fog'?1-ease(depth/2200):1),warm=(1-cover*.94),night=1-day;
  const top=mix(mix(mix([9,18,43],[69,147,202],day),[107,81,135],dawn*warm*.65),[117,65,108],dusk*warm*.64),low=mix(mix([32,46,72],[193,220,224],day),[255,129,42],dusk*warm*.98);const sunrise=mix(low,[226,166,204],dawn*warm*.88),gray=mix([25,32,48],[118,134,144],day*(kind==='storm'?.5:1));const style=biomeStyle(),bioBlend=day*(1-cover)*(.22*(1-ease(depth/4500)))*(1-dusk*warm*.85);let a=mix(mix(top,style.sky,bioBlend),gray,cover*.82),b=mix(mix(sunrise,style.haze,bioBlend),mix(gray,[166,178,182],day*.45),cover*.91);const levels=[[0,0,0],[3000,.14,.09],[8000,.48,.33],[12000,.68,.53],[18000,.86,.76],[24000,.95,.90],[32000,.97,.94],[50000,.99,.98],[100000,1,1]],j=Math.max(1,levels.findIndex(l=>l[0]>=depth)===-1?levels.length-1:levels.findIndex(l=>l[0]>=depth)),l=levels[j-1],r=levels[j],f=clamp((depth-l[0])/(r[0]-l[0])),h=l[1]+(r[1]-l[1])*f,hl=l[2]+(r[2]-l[2])*f;a=mix(a,[3,7,20],h);b=mix(b,[15,28,64],hl);const space=ease((depth-32000)/68000);a=mix(a,[0,0,3],space);b=mix(b,[1,3,9],space);
  const goal={top:a,low:b,night,cover,day,warm,dawn,dusk,wet:['rain','storm'].includes(kind)?1:0,kind,cloud:cloudiness};if(!v16Sky)v16Sky=goal;else{const f=Math.min(1,dt*2.3);for(const k of ['top','low'])v16Sky[k]=mix(v16Sky[k],goal[k],f);for(const k of ['night','cover','day','warm','dawn','dusk','wet','cloud'])v16Sky[k]+=(goal[k]-v16Sky[k])*f;v16Sky.kind=kind;}v16Scene=v16Sky;return v16Sky;}
@@ -174,9 +174,9 @@ function v164Pose(now,still){if(still)return {roll:0,pitch:0,yaw:0,heave:0};cons
  if(!p.bank||now>p.bank+p.span){p.bank=now+8000+Math.random()*22000;p.span=3400+Math.random()*2400;p.angle=(Math.random()<.5?-1:1)*(.16+Math.random()*.09)}
  return {...p,roll:p.roll+.09*Math.sin(now*.00064)+(now<p.bank?0:p.angle*Math.sin(Math.PI*(now-p.bank)/p.span)**2)};}
 // Altitude bands are continuous; altitude measured from game ground, not real sea level.
-function v17AtmosProfile(h,kind,id){const tropical=['ebf','sav','wsav','water'].includes(id),shift=tropical?1200:id==='snow'?-700:0,storm=kind==='storm',top=(storm?14500:10500)+shift,cloudEnd=(storm?17000:13900)+shift,rainEnd=(storm?5700:3700)+shift*.45,snowEnd=7200+shift*.45;return {top,cloudEnd,rainEnd,snowEnd,cover:1-ease((h-(top-2200))/3000),rain:1-ease((h-(rainEnd-1800))/1800),snow:1-ease((h-(snowEnd-2300))/2300),high:ease((h-7500)/2300)*(1-ease((h-(cloudEnd-2000))/2000))};}
+function v17AtmosProfile(h,kind,id){const tropical=['sigiriya','ebf','sav','wsav','water'].includes(id),shift=tropical?1200:id==='snow'?-700:0,storm=kind==='storm',top=(storm?14500:10500)+shift,cloudEnd=(storm?17000:13900)+shift,rainEnd=(storm?5700:3700)+shift*.45,snowEnd=7200+shift*.45;return {top,cloudEnd,rainEnd,snowEnd,cover:1-ease((h-(top-2200))/3000),rain:1-ease((h-(rainEnd-1800))/1800),snow:1-ease((h-(snowEnd-2300))/2300),high:ease((h-7500)/2300)*(1-ease((h-(cloudEnd-2000))/2000))};}
 // Game-world cloud base (metres AGL): stylised climate profiles, modified by weather.
-function v18611CloudBase(id,kind){const bases={enf:950,ebf:650,dnf:1100,dbf:1100,mix:1000,csh:1800,osh:2000,wsav:1500,sav:1700,grass:1300,wet:550,crop:1100,urban:1100,mosaic:1100,snow:400,barren:2200,water:450};const base=bases[id]??1100;return Math.max(180,Math.round(base*({cloudy:1,overcast:.65,rain:.60,storm:.75,snow:.65,fog:.65,clear:1}[kind]??1)));}
+function v18611CloudBase(id,kind){const bases={sahara:3100,sigiriya:710,enf:950,ebf:650,dnf:1100,dbf:1100,mix:1000,csh:1800,osh:2000,wsav:1500,sav:1700,grass:1300,wet:550,crop:1100,urban:1100,mosaic:1100,snow:400,barren:2200,water:450};const base=bases[id]??1100;return Math.max(180,Math.round(base*({cloudy:1,overcast:.65,rain:.60,storm:.75,snow:.65,fog:.65,clear:1}[kind]??1)));}
 
 // Fixed clusters in metres. Project individual lobes, far to near.
 // All 10 WMO cloud genera (Ci, Cc, Cs, Ac, As, Ns, Sc, St, Cu, Cb) matched to real-world weather & altitude.
@@ -199,6 +199,41 @@ const WindClouds=(()=>{
   const g=c.getContext('2d'),p=g.createImageData(64,48);
   const [type,day,warm,wet,view]=spec;
   const facing=view/3,dusk=warm/7,dayF=day/10,wetF=wet/7;
+  // Rasterise a small union of ellipsoids once per lighting/view bucket.
+  // The exposed normal and neighbouring skylight drive stepped highlights.
+  if(type==='cu'||type==='sc'||type==='cbt'||type==='ac'){
+   const count=type==='sc'?15:11,vol=[];
+   for(let j=0;j<count;j++){
+    const seed=n*157+j*31;
+    const u=j===0?0:(noise(seed+1)-.5)*1.45;
+    const radius=j===0?.55:(.17+.32*noise(seed+4))*(1-.28*abs(u));
+    const ry=min(.81,radius*(type==='sc'?1.05:1.46));
+    vol.push([u,.46-ry+.18*(noise(seed+7)-.5)+.12*facing,
+      .28*(noise(seed+2)-.5),radius,ry]);
+   }
+   for(let j=0;j<48;j++)for(let i=0;i<64;i++){
+    const x=(i-31.5)/32,y=(j-23.5)/24;
+    const grain=vnoise(14*x,12*y,17+n)-.5;
+    const rumple=.11*(vnoise(5*x,5*y,n+29)-.5)+.045*grain;
+    let front=-1,lum=0;
+    for(const [cx,cy,cz,r,b] of vol){
+     const u=(x-cx+rumple)/r,v=(y-cy+rumple)/b,q=1-u*u-v*v;
+     if(q<=0)continue;
+     const normal=sqrt(q),surface=cz+normal*r;
+     if(surface<=front)continue;
+     front=surface;
+     lum=.42+.25*normal-.24*u-.31*v-.28*y+.18*facing+.13*grain;
+    }
+    if(front<-.2)continue;
+    const shade=round(sat(lum-.22*wetF)*7)/7,light=(.25+.75*dayF)*(1-.36*wetF);
+    const p0=(j*64+i)*4;
+    p.data[p0]=(101+166*shade+30*dusk)*light;
+    p.data[p0+1]=(131+132*shade-12*dusk)*light;
+    p.data[p0+2]=(164+92*shade-33*dusk)*light+16*(1-dayF);
+    p.data[p0+3]=front<.02?193:248;
+   }
+   g.putImageData(p,0,0);tiles.set(key,c);return c
+  }
   // Precompute tuft centers for Altocumulus ('ac') flock
   const tufts=type==='ac'?Array.from({length:7},(_,t)=>({
    x:-.64+t*.21+(noise(n*41+t*7)-.5)*.14,
@@ -376,7 +411,7 @@ const WindClouds=(()=>{
   g.putImageData(p,0,0);tiles.set(key,c);return c
  }
  function cloudSpecs(kind,id,base,pathFloor){
-  const tropical=['ebf','sav','wsav','water'].includes(id),polar=id==='snow',dry=['barren','osh','csh'].includes(id),damp=id==='water'||id==='wet'||id==='enf'||polar;
+  const tropical=['sigiriya','ebf','sav','wsav','water'].includes(id),polar=id==='snow',dry=['sahara','barren','osh','csh'].includes(id),damp=id==='water'||id==='wet'||id==='enf'||polar;
   const shift=tropical?1200:polar?-700:0;
   const midBase=max(base+1750,min(5200,base+2250+shift*.35));
   const highBase=8900+shift*.75,tropopause=11300+shift*1.05;
@@ -425,18 +460,18 @@ const WindClouds=(()=>{
   ];
  }
  let elapsed=0,drift=0,front=0;
- function tick(dt,wind,still){if(!still){elapsed+=dt;drift+=dt*min(90,max(0,Number(wind)||0))/3.6}}
+ function tick(dt,wind,still){if(!still){elapsed+=dt;drift+=dt*min(90,max(0,Number(wind)||0))*(-Math.sin((weather206?.direction??270)*Math.PI/180))/3.6}}
  function draw(g,w,h,z,s,id,time,wind,viewer=false){
-  const plains=id==='grass'&&window.Steppe,sav=id==='sav'&&window.Kilimanjaro,sea=id==='water',prov=id==='crop',city=id==='urban',canyon=id==='barren',enf=id==='enf'&&window.EvergreenForest?.ready();
+  const extra=window.Horizons043?.[id],plains=id==='grass'&&window.Steppe,sav=id==='sav'&&window.Kilimanjaro,sea=id==='water',prov=id==='crop',city=id==='urban',canyon=id==='barren',enf=id==='enf'&&window.EvergreenForest?.ready();
   const near=sea?Maldives.close(z):prov&&window.Valleys?Valleys.close(z):city&&window.Tokio048?Tokio048.close(z):enf?EvergreenForest.close(z):0;
   const focus=WindWorld.lens(w,h);
   const canyonMid=.534-.26*smooth(z/1750),canyonBlend=smooth((z-800)/1600);
-  const mid=plains?h*plains.midAt(z):sav?h*sav.midAt(z):canyon?h*(canyonMid+canyonBlend*(.25-canyonMid)):h*(.25+(sea?.30:prov?.22:city?.17:enf?.21:0)*near);
-  const eye=plains?plains.cameraEye(z):sav?sav.cameraEye(z):enf&&EvergreenForest.cameraEye?EvergreenForest.cameraEye(z,time,viewer):max(1.5,z+1.5),horizon=mid+focus*sqrt(eye/3185500);
+  const mid=extra?h*extra.midAt(z):plains?h*plains.midAt(z):sav?h*sav.midAt(z):canyon?h*(canyonMid+canyonBlend*(.25-canyonMid)):h*(.25+(sea?.30:prov?.22:city?.17:enf?.21:0)*near);
+  const eye=extra?extra.cameraEye(z):plains?plains.cameraEye(z):sav?sav.cameraEye(z):enf&&EvergreenForest.cameraEye?EvergreenForest.cameraEye(z,time,viewer):max(1.5,z+1.5),horizon=mid+focus*sqrt(eye/3185500);
   const kind=['clear','cloudy','overcast','rain','storm','fog','snow'].includes(s.kind)?s.kind:'clear';
   const wet=s.cloud??s.cover??0,night=s.night||0,warm=max(s.dawn||0,s.dusk||0);
   const base=v18611CloudBase(id,kind),dayBucket=round((1-night)*10),warmBucket=round(warm*7);
-  const travel=(sea||prov||city||canyon||sav||enf||plains?time:elapsed)*100/3.6-(viewer?time*min(90,max(0,Number(wind)||0))/3.6:drift);
+  const travel=(sea||prov||city||canyon||sav||enf||extra||plains?time:elapsed)*100/3.6-(viewer?time*min(90,max(0,Number(wind)||0))*(-Math.sin((weather206?.direction??270)*Math.PI/180))/3.6:drift);
   let fog=0;
   g.save();g.imageSmoothingEnabled=false;
   const high=smooth((z-4200)/15000);
@@ -456,13 +491,22 @@ const WindClouds=(()=>{
     const earth=g.createLinearGradient(0,y,0,h);
     earth.addColorStop(0,tone(147,193,214));earth.addColorStop(.15,tone(123,174,202));
     earth.addColorStop(1,sea?tone(59,116,158):tone(68,102,134));
-    g.fillStyle=earth;if(prov||city||sea||canyon||id==='sav'||enf||plains)g.globalAlpha=high*.14;g.fillRect(x,y,end-x,h-y);g.globalAlpha=high
+    g.fillStyle=earth;if(prov||city||sea||canyon||id==='sav'||enf||extra||plains)g.globalAlpha=high*.14;g.fillRect(x,y,end-x,h-y);g.globalAlpha=high
    }
   }
   const pathFloor=canyon?max(1620,base*.8):enf?max(660,base*.8):max(130,base*.8),wisps=[];
   const marine=sea?smooth((110-z)/80):0;
   const visibility=marine*(.46+.54*wet);
-  const layers=cloudSpecs(kind,id,base,pathFloor);
+  const arid=id==='sahara',moist=id==='sigiriya';
+  const layers=cloudSpecs(arid&&['snow','storm','rain','fog'].includes(kind)?'cloudy':kind,id,base,pathFloor);
+  for(const L of layers){
+   if(arid)L.prob*=L.type==='cu'?.21:.50;
+   if(moist&&L.type==='cu')L.prob=min(1,L.prob*1.35);
+   if(L.type==='cu'||L.type==='sc'){
+    const gain=L.type==='sc'?1.26:moist?1.88:1.58;
+    L.hBase*=gain;L.hVar*=gain;
+   }
+  }
   const items=[];
   const pushLobe=(type,X,Z,r,b,A,lobeWet,alpha,seedLobe,nVar,thinIce)=>{
    if(Z>sqrt(12742000*eye)+sqrt(12742000*(A+b)))return;
@@ -503,7 +547,7 @@ const WindClouds=(()=>{
      const radius=step*(L.rScale+N(4)*L.rVar),height=L.hBase+L.hVar*N(5);
      const a=L.alt+(N(6)-.5)*L.spreadY;
      const fade=(1-visibility*smooth((D-4200)/18500))*(1-smooth((D-11500)/165000))*L.alpha;
-     if((sea||prov||city||enf||plains)&&L.shadow>0&&z<7000&&D>1000&&night<.8){
+     if((sea||prov||city||enf||extra||plains)&&L.shadow>0&&z<7000&&D>1000&&night<.8){
       const u=focus/D,y=mid+focus*(eye/D+D/12742000),rx=radius*u,ry=rx*eye/D*.48;
       if(ry>1&&y+ry<h+ry*2&&y-ry>horizon){
        g.fillStyle=sea?'#074761':city?'#172c4d':enf?'#163128':'#263b22';
@@ -552,7 +596,7 @@ const WindClouds=(()=>{
    }
   }
   items.sort((a,b)=>b.Z-a.Z);
-  const terrain=plains||sav|| (prov?window.Valleys:city?window.Tokio048:enf?window.EvergreenForest:null);
+  const terrain=extra||plains||sav|| (prov?window.Valleys:city?window.Tokio048:enf?window.EvergreenForest:null);
   const relief=terrain?.cloudBand;
   let activeBand=-1;
   for(const c of items){
@@ -614,6 +658,8 @@ function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v1
  const ground=H*.59+depth/1500*H*.68+(activeBiome.id==='ebf'?H*.10:activeBiome.id==='dbf'?H*.015:shift);
  if(activeBiome.id==='sav'&&window.Kilimanjaro){const k=window.Kilimanjaro;k.backdrop(ctx,W,H,depth,k.time,s);}
  WindClouds.tick(dt,weather206?.wind,reduce);
+ const extra=window.Horizons043?.[activeBiome.id];
+ if(extra){extra.scene(ctx,W,H,depth,extra.time,s,weather206||{});return}
  const canyonView=activeBiome.id==='barren'&&window.GrandCanyon?.ready();
  if(canyonView)GrandCanyon.scene(ctx,W,H,depth,GrandCanyon.time,s,weather206||{});
  else if(maldives)maldives.scene(ctx,W,H,depth,maldives.time,s,weather206||{});
@@ -664,7 +710,10 @@ function v164AirEffects(t,x,y,dt,power,down,phase){if(reduce||power<.02)return;c
   if(!goldLift)return;
  }
  ctx.save();const count=down?24:Math.round(10+flightScore/5),strength=down?Math.sin(Math.PI*phase):power*(flightScore/100);for(let i=0;i<count;i++){const r=rand(i+41),f=(t*(.55+r*.5)+rand(i+73))%1;let xx,yy,len;if(down){xx=x+k*45+W*.10-f*W*.32;yy=y+(rand(i+17)-.5)*H*.16+Math.sin(f*8+i)*H*.018;len=4+r*13;}else{xx=x+(rand(i+17)-.5)*W*.24-f*W*.065;yy=y+H*.20*(1-f)+k*3;len=3+r*9;}ctx.globalAlpha=strength*Math.sin(Math.PI*f)*(.35+r*.4);const c=toneMeta(flightScore)[1];if(down){line([[xx,yy],[xx-len*.55,yy+2],[xx-len,yy+1]],c,1);if(i%5===0){rect(xx,yy-2,3,2,c);rect(xx-4,yy-3,2,1,c);}}else{line([[xx,yy],[xx-2,yy+len*.5],[xx-4,yy+len]],c,gold?2:1);}}ctx.restore();}
-let precipTravel206=[0,0,0];function v16Weather(t,dt){const w=weather206;if(!w)return;const side=Math.sin(w.direction*Math.PI/180)*w.wind;precipTravel206[0]+=dt*(45+side*1.2);precipTravel206[1]+=dt*230;precipTravel206[2]+=dt*25;ctx.save();for(const snow of [false,true]){const fade=snow?w.snow:w.rain;if(fade<.001)continue;const count=snow?75:105;for(let i=0;i<count;i++){const strength=w206clamp(fade*count-i);if(strength<=0)continue;const xx=((rand(i+3)*W-precipTravel206[0]*(snow?.35:1))%W+W)%W,yy=(rand(i+102)*H+precipTravel206[snow?2:1]*(.7+rand(i)*.6))%H;ctx.globalAlpha=strength*fade*(snow?.82:.48);if(snow)rect(xx+Math.sin(t+i)*3,yy,i%7===0?2:1,2,'#edf3f4');else line([[xx,yy],[xx-2-side*.055,yy+9]],'#d2e5eb',1);}}ctx.restore();if(v16Scene.kind==='storm'&&!reduce&&w.rain>.08){const cycle=Math.floor(t/12),f=t%12;if(f<.11||f>.27&&f<.35){ctx.fillStyle=`rgba(215,231,255,${.20*w.rain})`;ctx.fillRect(0,0,W,H);if(f<.11)v16Thunder(cycle);}}}
+let precipTravel206=[0,0,0];function v16Weather(t,dt){const w=weather206;if(!w)return;
+ if(activeBiome.id==='sahara'){dust043(t,dt,w);return}
+ const storm=v16Scene.kind==='storm',side=Math.sin(w.direction*Math.PI/180)*(w.wind+Math.max(0,(w.gust||0)-w.wind)*(.5+.5*Math.sin(t*2.4)));
+ const vx=45+side*1.7,vy=storm?412:221+w.rain*80;precipTravel206[0]+=dt*vx;precipTravel206[1]+=dt*vy;precipTravel206[2]+=dt*25;ctx.save();for(const snow of [false,true]){const fade=snow?w.snow:w.rain;if(fade<.001)continue;const count=snow?75:storm?285:117;for(let i=0;i<count;i++){const strength=w206clamp(fade*count-i);if(strength<=0)continue;const xx=((rand(i+3)*W-precipTravel206[0]*(snow?.35:1))%W+W)%W,yy=(rand(i+102)*H+precipTravel206[snow?2:1]*(.7+rand(i)*.6))%H;ctx.globalAlpha=strength*fade*(snow?.82:.48);if(snow)rect(xx+Math.sin(t+i)*3,yy,i%7===0?2:1,2,'#edf3f4');else line([[xx,yy],[xx-vx/vy*(storm?16:9),yy+(storm?16:9)]],'#d2e5eb',1);}}ctx.restore();if(v16Scene.kind==='storm'&&!reduce&&w.rain>.08){const cycle=Math.floor(t/12),f=t%12;if(f<.11||f>.27&&f<.35){ctx.fillStyle=`rgba(215,231,255,${.20*w.rain})`;ctx.fillRect(0,0,W,H);if(f<.11)v16Thunder(cycle);}}}
 let v16Audio=null,v16LastThunder=-1;addEventListener('pointerdown',()=>{try{if(!v16Audio)v16Audio=new (window.AudioContext||window.webkitAudioContext)();if(v16Audio.state==='suspended')v16Audio.resume().catch(()=>{});}catch{}},{once:true});
 function v16Thunder(c){if(!v16Audio||v16Audio.state!=='running'||c===v16LastThunder)return;v16LastThunder=c;try{const a=v16Audio,b=a.createBuffer(1,a.sampleRate*2,a.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<d.length;i++){v=(v+(Math.random()-.5)*.1)*.98;d[i]=v*Math.sin(Math.PI*i/d.length)*.5;}const src=a.createBufferSource(),g=a.createGain();src.buffer=b;g.gain.value=.18;src.connect(g).connect(a.destination);src.start(a.currentTime+.55);}catch{}}
 /* Region-specific ground features, placed on the same world surface as vegetation. */
@@ -736,20 +785,79 @@ function glider(x,y,t,pitch,roll,yaw,force,profile,zoom=1,city=false){
 
 /* V20.6 – continuously interpolated reference weather, independent of scoring. */
 const w206clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),w206mix=(a,b,t)=>a+(b-a)*t;
-function weatherTarget206(e,h,id){const v=e.settings,l=e.live||{},manual=v.weatherMode==='manual',tropical=['ebf','sav','wsav','osh','water'].includes(id),cold=id==='snow';if(manual){const q=V16env.policy2068(e,h,id);return {wind:v.wind,gust:Math.max(v.wind,v.gust),direction:v.direction,humidity:v.humidity,rain:q.rain/100*q.coverage,snow:q.snow/100*q.coverage,screen:v.screen};}
+function weatherTarget206(e,h,id){const v=e.settings,l=e.live||{},manual=v.weatherMode==='manual',tropical=['sigiriya','ebf','sav','wsav','osh','water'].includes(id),cold=id==='snow';if(manual){const q=V16env.policy2068(e,h,id);return {wind:v.wind,gust:Math.max(v.wind,v.gust),direction:v.direction,humidity:v.humidity,rain:q.rain/100*q.coverage,snow:q.snow/100*q.coverage,screen:v.screen};}
  const base={h:0,temp:l.temp??12,wind:l.wind??12,direction:l.direction??270,humidity:l.humidity??65,cloud:l.cloud??0},levels=[base,...(l.profile||[])],i=levels.findIndex(x=>x.h>=h),a=levels[Math.max(0,(i<0?levels.length:i)-1)],b=levels[i<0?levels.length-1:i],f=a===b?0:w206clamp((h-a.h)/(b.h-a.h));const dir=(a.direction+((((b.direction-a.direction)+540)%360)-180)*f+360)%360;
  const wind=levels.length>1?w206mix(a.wind,b.wind,f):Math.min(105,base.wind+h/1000*2),humidity=levels.length>1?w206mix(a.humidity,b.humidity,f):Math.max(10,base.humidity-h/500),shear=Math.abs(b.wind-a.wind)*.18,gust=wind+Math.max(0,(l.gust??base.wind+6)-base.wind)*Math.exp(-h/3500)+shear;
  const temp=V16env.climate2068(h,id,l).temp,ice=w206clamp((2-temp)/4),wet=['rain','storm','snow'].includes(e.kind),top=(e.kind==='storm'?13500:8500)+(tropical?1500:cold?-1400:0),cloud=levels.length>1?w206mix(a.cloud,b.cloud,f):base.cloud;
  const amount=wet?w206clamp(Math.sqrt(Math.max(0,l.precip??.5)*3600/(l.interval||900)/12))*(1-ease((h-(top-2500))/2500))*(h>1800?w206mix(.40,1,w206clamp(Math.max(cloud,humidity*.6)/100)):1):0;
  return {wind,gust,direction:dir,humidity,rain:amount*(1-ice),snow:amount*ice,screen:v.screen};}
 let weather206=null,weather206Clock=0;
-function updateWeather206(dt){const e=V16env.state(),q=weatherTarget206(e,depth,activeBiome.id);if(e.settings.weatherMode!=='manual'){const f=1-ease((depth-30000)/55000);q.wind*=f;q.gust*=f;q.humidity*=f;}if(!weather206)weather206={...q};const f=1-Math.exp(-dt*2);for(const k of ['wind','gust','humidity','rain','snow'])weather206[k]=w206mix(weather206[k],q[k],f);weather206.direction=(weather206.direction+((((q.direction-weather206.direction)+540)%360)-180)*f+360)%360;weather206.screen=q.screen;weather206Clock+=dt;return weather206;}
+function updateWeather206(dt){const e=V16env.state(),q=weatherTarget206(e,depth,activeBiome.id);if(e.settings.weatherMode!=='manual'){const f=1-ease((depth-30000)/55000);q.wind*=f;q.gust*=f;q.humidity*=f;}if(activeBiome.id==='sahara'){q.rain=q.snow=0;}if(!weather206)weather206={...q};const f=1-Math.exp(-dt*2);for(const k of ['wind','gust','humidity','rain','snow'])weather206[k]=w206mix(weather206[k],q[k],f);weather206.direction=(weather206.direction+((((q.direction-weather206.direction)+540)%360)-180)*f+360)%360;weather206.screen=q.screen;weather206Clock+=dt;return weather206;}
 function gust206(t){const w=weather206||{wind:0,gust:0},amp=w206clamp((w.gust-w.wind)/65+w.wind/260);return amp*(.65*Math.sin(t*1.7)+.25*Math.sin(t*3.3+.7)+.10*Math.sin(t*5.7));}
 let trails206=[[],[]],trailTime206=-1,trailW206=0,trailH206=0,trailGold206=0,trailAlpha206=0,trailScreen206='';
 function drawTrails206(tips,t,roll,force){if(reduce)return;const screen=document.body.dataset.screen;if(screen!==trailScreen206||W!==trailW206||H!==trailH206||t-trailTime206>.3){trails206=[[],[]];trailTime206=t;trailW206=W;trailH206=H;trailScreen206=screen;}const dt=Math.max(0,Math.min(.05,t-trailTime206));if(dt===0&&trails206[0].length)return;trailTime206=t;const w=weather206||{humidity:60},gold=screen==='game'&&coat195.gold;trailGold206=w206mix(trailGold206,gold?1:0,1-Math.exp(-dt*5));const target=gold?.9:w206clamp((w.humidity-55)/35)*w206clamp(.22+Math.abs(roll)*2.5+force*.65);trailAlpha206=w206mix(trailAlpha206,target,1-Math.exp(-dt*3));
  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';const rgbc=[255,Math.round(w206mix(255,201,trailGold206)),Math.round(w206mix(255,66,trailGold206))];for(let i=0;i<2;i++){const a=trails206[i];for(const p of a){p.x-=W*.29*dt;p.age+=dt;}while(a.length&&(a[0].age>1.15||a.length>90))a.shift();a.push({x:tips[i][0],y:tips[i][1],age:0});for(let j=1;j<a.length;j++){const p=a[j-1],q=a[j],alpha=trailAlpha206*Math.pow(1-p.age/1.16,1.7);if(alpha<.005)continue;ctx.strokeStyle=`rgba(${rgbc.join(',')},${alpha})`;ctx.lineWidth=.85;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();}}ctx.restore();}
 let drops206=[],dropCredit206=0,dropSize206='';
-function screenWeather206(dt){const w=weather206;if(!w||reduce)return;const dim=W+'x'+H;if(dim!==dropSize206){drops206=[];dropSize206=dim;}const strength=w.screen==='off'?0:w.screen==='low'?.35:1;if(!strength){drops206=[];dropCredit206=0;return;}dropCredit206+=dt*(w.rain*20+w.snow*10)*strength;while(dropCredit206>=1&&drops206.length<70){dropCredit206--;drops206.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*1.8,age:0,life:1.7+Math.random()*2.5,snow:Math.random()<w.snow/Math.max(.001,w.rain+w.snow)});}dropCredit206=Math.min(1,dropCredit206);ctx.save();for(const d of drops206){d.age+=dt;const fade=Math.max(0,Math.min(1,d.age*4,(d.life-d.age)*1.2));if(!fade)continue;const moving=Math.max(0,d.age-.4),drift=Math.sin(w.direction*Math.PI/180)*w.wind*.015;d.y+=dt*(d.snow?1.4:Math.min(15,moving*6));d.x+=dt*drift;ctx.globalAlpha=fade*(d.snow?.32:.46)*strength;ctx.fillStyle=d.snow?'#e8f4ff':'#16394f';ctx.fillRect(Math.round(d.x),Math.round(d.y),Math.ceil(d.r),Math.ceil(d.r+1));ctx.fillStyle='#f2fbff';ctx.fillRect(Math.round(d.x),Math.round(d.y),1,1);if(moving>.5&&!d.snow){ctx.globalAlpha*=.55;ctx.fillRect(Math.round(d.x),Math.round(d.y-Math.min(9,moving*4)),1,Math.min(9,moving*4));}}ctx.restore();drops206=drops206.filter(d=>d.age<d.life&&d.y<H+5);}
+function screenWeather206(dt){
+ const w=weather206;if(!w||reduce)return;
+ const id=activeBiome.id,dim=W+'x'+H+id;
+ if(dim!==dropSize206){drops206=[];dropCredit206=0;dropSize206=dim}
+ const strength=w.screen==='off'?0:w.screen==='low'?.35:1;
+ if(!strength||id==='sahara'){drops206=[];dropCredit206=0;return}
+ const storm=v16Scene.kind==='storm',rain=w206clamp(w.rain*(storm?1.34:1)),snow=w206clamp(w.snow);
+ const speed=(w.wind||0)+Math.max(0,(w.gust||0)-(w.wind||0))*(.5+.5*Math.sin(weather206Clock*2.4));
+ const side=-Math.sin((w.direction??270)*Math.PI/180)*speed;
+ const unit=Math.max(.7,H/460),cap=storm?175:94;
+ dropCredit206=Math.min(12,dropCredit206+dt*(rain*(storm?148:49)+snow*15)*strength);
+ while(dropCredit206>=1&&drops206.length<cap){
+  dropCredit206--;
+  const r=1+Math.random()*(storm?3:2);
+  drops206.push({x:Math.random()*W,y:Math.random()*H,r,age:0,life:1.3+Math.random()*2.5,
+    delay:(.16+Math.random()*.68)/(1+rain+speed*.024),snow:Math.random()<snow/Math.max(.01,rain+snow)})
+ }
+ ctx.save();
+ for(const d of drops206){
+  d.age+=dt;
+  const moving=Math.max(0,d.age-d.delay),fall=d.snow?2:Math.min(1,moving*2.9)*(7+rain*23+d.r*4+(storm?24:0));
+  const dx=(side*.65-10)*Math.min(1,moving*5);
+  d.x+=unit*dx*dt;d.y+=unit*fall*dt;
+  const a=strength*Math.max(0,Math.min(1,d.age*9,(d.life-d.age)*2))*(d.snow?.55:.55);
+  const size=Math.ceil(d.r*unit),x=Math.round(d.x),y=Math.round(d.y);
+  if(!d.snow&&moving>0){
+   ctx.fillStyle='#bad9e4';const length=Math.min(14,Math.floor(fall*.21));
+   for(let j=1;j<=length;j++){ctx.globalAlpha=a*.44*(1-j/length);ctx.fillRect(Math.round(x-j*unit*dx/fall),Math.round(y-j*unit),Math.max(1,size-1),Math.ceil(unit))}
+  }
+  ctx.globalAlpha=a;ctx.fillStyle=d.snow?'#e8f4ff':'#16394f';ctx.fillRect(x,y,size,size+1);
+  ctx.fillStyle='#9fc9d8';ctx.fillRect(x,y,size,Math.max(1,size-1));
+  ctx.fillStyle='#f2fbff';ctx.fillRect(x,y,Math.ceil(size*.48),1);
+ }
+ ctx.restore();drops206=drops206.filter(d=>d.age<d.life&&d.y<H+6&&d.x>-6&&d.x<W+6)
+}
+function dust043(t,dt,w){
+ const a=Horizons043.sand(v16Scene,w,depth);if(a<.005)return;
+ const speed=(w.wind||0)+Math.max(0,(w.gust||0)-(w.wind||0))*(.5+.5*Math.sin(t*1.9));
+ const flow=-Math.sin((w.direction??270)*Math.PI/180)*speed-24;
+ precipTravel206[0]+=dt*flow*3.2;
+ ctx.save();
+ const night=v16Scene.night||0;
+ ctx.fillStyle=night>.55?'#543233':'#d89955';ctx.globalAlpha=a*.35;ctx.fillRect(0,0,W,H);
+ const pixel=Math.max(1,Math.round(H/255));
+ for(let x=0;x<W;x+=pixel*3){
+  const u=(x-precipTravel206[0]*.09)/H,top=H*(.62-.4*a+.074*Math.sin(4*u)+.033*Math.sin(12*u)+.02*Math.cos(26*u));
+  for(let j=0;j<5;j++){
+   ctx.globalAlpha=.095*a;ctx.fillStyle=night>.55?'#62413b':j<2?'#ffcc87':'#b76c37';
+   ctx.fillRect(x,Math.round(top+j*H*.053),3*pixel,H)
+  }
+ }
+ if(!reduce)for(let i=0;i<700*a;i++){
+  const x=((rand(i+21)*W+precipTravel206[0]*(.48+rand(i+814)))%W+W)%W;
+  const y=H*rand(i+36)+Math.sin(i+t*3)*H*.021;
+  ctx.globalAlpha=a*(.18+.53*rand(i+88));ctx.fillStyle=night>.55?'#b08362':i%3?'#ffe0a3':'#9f5329';
+  ctx.fillRect(Math.round(x),Math.round(y),pixel*(1+i%4),pixel)
+ }
+ ctx.restore()
+}
+
 
 /* Shared object inventory: live catalogs are enumerated on demand; register new standalone scenery renderers here. */
 function windillionObjectCatalog(options){

@@ -69,9 +69,9 @@ console.log('OK · offline multiplayer host, cap and recalculation');
 assert(!/Map Tester/i.test(load('solo.html')));
 assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
- for(const name of ['steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives']){
+ for(const name of ['horizons043','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const version=name==='steppe-horses'?'0.4.39':['tokio','maldives','valleys'].includes(name)?'0.4.41':JSON.parse(load('package.json')).version;
+  const version=name==='steppe-horses'?'0.4.39':['tokio','maldives','valleys'].includes(name)?'0.4.41':['viewer03','scenery','horizons043'].includes(name)?'0.4.43':'0.4.42';
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }
 }
@@ -84,7 +84,7 @@ const root={document:{createElement:()=>({getContext:()=>forestContext})},WindWo
 root.window=root;
 vm.runInNewContext(load('enf.js'),root);
 const forest=root.EvergreenForest;
-assert.equal(forest.revision,JSON.parse(load('package.json')).version);
+assert.equal(forest.revision,'0.4.42');
 for(const file of ['index.html','solo.html','viewer03.js']){
  assert(load(file).replaceAll("'",'"').includes('EvergreenForest?.revision==="'+forest.revision+'"'));
 }
@@ -239,4 +239,15 @@ console.log('OK · low flight, reduced motion, grazing, savanna revisit and Odai
  surface.fill(60);draw();assert(pixels.some(Boolean));
  assert(!pixels.subarray(60*400).some(Boolean));
  console.log('OK · canyon props require a visible supporting surface');
+}
+
+vm.runInNewContext(load('horizons043.js'),root);
+const maps43=root.Horizons043;
+assert.equal(maps43.sand({kind:'clear'},{wind:4},0),0);
+assert(maps43.sand({kind:'storm'},{wind:4},0)>.8);
+assert.equal(maps43.sand({kind:'storm'},{wind:80},5000),0);
+for(const id of ['sahara','sigiriya']){
+ const map=maps43[id];map.update(true,true,0,false);map.update(true,true,2,false);map.update(true,true,4,true);
+ assert.equal(map.time,2);assert.equal(map.close(0),1);assert.equal(map.close(520),0);
+ for(const file of ['index.html','solo.html'])assert(load(file).includes("id:'"+id+"'"));
 }
