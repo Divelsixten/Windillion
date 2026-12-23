@@ -71,7 +71,7 @@ assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
  for(const name of ['horizons043','antarctica','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives','graphics035']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const versions={steppe:'0.4.60.3','steppe-horses':'0.4.39',graphics035:'0.4.60.9',valleys:'0.4.60.3',tokio:'0.4.60.4',kilimanjaro:'0.4.60.12',maldives:'0.4.60.8',enf:'0.4.60.3',world036:'0.4.61',canyon:'0.4.60.4',horizons043:'0.4.60.3',viewer03:'0.4.60.1',scenery:'0.4.60.5',antarctica:'0.4.60.7'};
+  const versions={steppe:'0.4.60.3','steppe-horses':'0.4.39',graphics035:'0.4.61',valleys:'0.4.60.3',tokio:'0.4.60.4',kilimanjaro:'0.4.60.12',maldives:'0.4.60.8',enf:'0.4.60.3',world036:'0.4.61',canyon:'0.4.60.4',horizons043:'0.4.60.3',viewer03:'0.4.60.1',scenery:'0.4.60.5',antarctica:'0.4.60.7'};
   const version=versions[name]||'0.4.43';
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }

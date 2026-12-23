@@ -961,6 +961,26 @@ body[data-screen=finish] #game #opt-a-shell #depth-hud{display:none!important}
 #game #opt-a-shell #result #comment:empty,
 #game #opt-a-shell #result #round-wait:empty{display:none!important}
 #game #opt-a-shell #vote{margin-top:4px!important}
+/* Match STEIGEN / #next button to the unified Option A glass block (67% opacity, 1px blur, rarity accent) */
+#game #next{
+ background:rgba(18,34,48,0.67)!important;
+ backdrop-filter:blur(1px)!important;
+ -webkit-backdrop-filter:blur(1px)!important;
+ border:1px solid rgba(186,214,232,0.42)!important;
+ border-top:2px solid var(--rarity,#b8d6e6)!important;
+ box-shadow:0 10px 26px rgba(4,12,20,0.36),inset 0 1px 0 rgba(220,238,248,0.14),0 0 16px color-mix(in srgb,var(--rarity,#b8d6e6) 14%,transparent)!important;
+ color:#f8fcff!important;
+ text-shadow:1px 1px 0 rgba(5,12,20,0.88)!important;
+ letter-spacing:.12em!important;
+ transition:background .15s ease,border-color .15s ease,box-shadow .15s ease!important;
+}
+#game #next:hover:not(:disabled){
+ background:rgba(34,58,78,0.78)!important;
+ border-color:rgba(220,238,248,0.68)!important;
+ border-top-color:var(--rarity,#dceef8)!important;
+ box-shadow:0 10px 28px rgba(4,12,20,0.44),inset 0 1px 0 rgba(220,238,248,0.22),0 0 22px color-mix(in srgb,var(--rarity,#b8d6e6) 24%,transparent)!important;
+ color:#ffffff!important;
+}
 /* Keep legacy empty wrapper from adding layout/chrome */
 #game .round-panel{
  background:none!important;

@@ -338,7 +338,7 @@ function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false,sh
  for(const [style,[a,b,base,gain,role]] of Object.entries(styleTable)){
   shadeTable[style]=Array.from({length:17},(_,i)=>mixColor(a,b,base+gain*i/16,role));
  }
- const glassBase=rgb(mix([28,50,74],[16,28,50],night).map((v,i)=>Math.round(v*(1-cover*.15)+skyTop[i]*.12)));
+ const glassBase=rgb(mix([60,92,120],[40,60,92],night).map((v,i)=>Math.round(v*(1-cover*.08)+skyTop[i]*.16)));
  const glassTris=[];
  const faces=Airframe2067.forwardMesh(cachedMesh,roll).filter(f=>camera(...f.n)>-1e-8).map(f=>{
   if(f.style==='glass'){
@@ -385,9 +385,10 @@ function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false,sh
     const ax=pB[0]-pA[0],ay=pB[1]-pA[1],aLen2=ax*ax+ay*ay||1;
     const midX=(pA[0]+pB[0])*.5,midY=(pA[1]+pB[1])*.5;
     const bx=pTop[0]-midX,by=pTop[1]-midY,bLen2=bx*bx+by*by||1;
-    const gInt=mix([28,48,72],[16,26,48],night);
+    const gInt=mix([60,92,120],[40,60,92],night);
+    const ambientSky=mix([118,154,186],[58,84,122],night);
     const sunShift=isNightLight?.14:((.5-solar)*.34);
-    const specCol=isNightLight?[220,236,255]:twilight>.04?[255,214,162]:[244,252,255];
+    const specCol=isNightLight?[226,240,255]:twilight>.04?[255,216,166]:[244,252,255];
     ctx.save();
     for(let py=0;py<bh;py++){
      const wy=y0+py;
@@ -402,19 +403,21 @@ function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false,sh
       const vn=Math.min(1,v/Math.max(.35,arch));
       // Smooth curved dome normal pointing upward and outward toward camera.
       const ny=u*.58,nz=.14+.82*vn,nx=Math.sqrt(Math.max(.04,1-ny*ny*.55-nz*nz*.52));
-      const fresnel=Math.pow(1-Math.max(0,nx),1.6);
+      const fresnel=Math.pow(1-Math.max(0,nx),1.5);
       const upT=Math.max(0,Math.min(1,vn*.92+.08));
-      const skyRefl=mix(skyLow,skyTop,upT*.88);
-      const reflAmt=Math.max(.14,Math.min(.72,(.16+.46*fresnel+.20*upT)*(1-cover*.34)));
+      const rawSky=mix(skyLow,skyTop,upT*.86);
+      // Keep a diffused sky bounce floor so storm/night canopies stay glossy blue-slate instead of pitch black.
+      const skyRefl=mix(rawSky,ambientSky,.28+.24*cover);
+      const reflAmt=Math.max(.30,Math.min(.78,(.28+.38*fresnel+.22*upT)*(1-cover*.16)));
       let gc=mix(gInt,skyRefl,reflAmt);
       // Clean curved handcrafted pixel-art specular highlight band tracking live sun/moon angle.
       const dArc=Math.hypot((u-sunShift)*.92,(vn-.66)*2.1);
-      const spec=(1-Math.min(1,dArc/.54))*(1-cover*.80)*(isNightLight?.68:.94);
-      if(spec>.44)gc=mix(gc,specCol,.78);
-      else if(spec>.18)gc=mix(gc,specCol,.34);
+      const spec=(1-Math.min(1,dArc/.56))*(1-cover*.42)*(isNightLight?.72:.94);
+      if(spec>.42)gc=mix(gc,specCol,.76);
+      else if(spec>.16)gc=mix(gc,specCol,.34);
       // Subtle horizon bounce ribbon along the lower canopy sill.
-      else if(vn<.16&&Math.abs(u)<.84)gc=mix(gc,skyLow,.18*(1-cover*.4));
-      ctx.fillStyle=rgb(gc.map(c=>Math.max(0,Math.min(255,Math.round(c/12)*12))));
+      else if(vn<.18&&Math.abs(u)<.86)gc=mix(gc,mix(skyLow,ambientSky,.35),.24);
+      ctx.fillStyle=rgb(gc.map(c=>Math.max(0,Math.min(255,Math.round(c/6)*6))));
       ctx.fillRect(wx,wy,1,1);
      }
     }
