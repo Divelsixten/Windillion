@@ -271,7 +271,7 @@ function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false,sh
   stripe([[-39.30,9.25],[-32.39,9.56],[-31.80,8.70],[-39.20,8.36]],'#f39748');
   stripe([[-39.15,8.20],[-31.76,8.44],[-31.35,7.69],[-39.09,7.40]],'#234769');
  }
- if(!shadow)window.W20?.decal(ctx,project);
+ if(!shadow&&!gold)window.W20?.decal(ctx,project);
  tailHalf(1);
  // Closed smooth fuselage & canopy shell (razor-thin boomTrim & static baked reflection cuts
  // are replaced by a clean pixel-stable trim stripe and live environment canopy reflection).

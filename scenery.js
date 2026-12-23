@@ -171,6 +171,111 @@ function v17AtmosProfile(h,kind,id){const tropical=['pantanal','sav','water'].in
 function v18611CloudBase(id,kind){const bases={sahara:3100,pantanal:710,enf:950,mix:1000,osh:2000,sav:1700,grass:1300,crop:1100,urban:1100,mosaic:1100,snow:400,barren:2200,water:450};const base=bases[id]??1100;return Math.max(180,Math.round(base*({cloudy:1,overcast:.65,rain:.60,storm:.75,snow:.65,fog:.65,clear:1}[kind]??1)));}
 
 // Shared volume pass: intersect the cloud layer, then composite forward mist after the aircraft.
+// The same private WebGL context serves the stars, curved atmospheric
+// limb, clouds and distant mesas. Units 0..8 belong to clouds and terrain.
+function celestialPass(gl,canvas){
+ const program=gl.createProgram();
+ function attach(kind,code){
+  const s=gl.createShader(kind);gl.shaderSource(s,code);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+  gl.attachShader(program,s);gl.deleteShader(s);
+ }
+ attach(gl.VERTEX_SHADER,`#version 300 es
+ void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}`);
+ attach(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ precision highp int;
+ uniform int mode;
+ uniform vec2 size;
+ uniform vec4 param,light;
+ uniform sampler2D atlas;
+ out vec4 result;
+ float hash(vec2 p){
+  vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+  q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
+ }
+ float noise(vec2 p){
+  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+ }
+ float cloud(vec2 p){
+  float v=0.,a=.52;
+  for(int i=0;i<5;i++){v+=a*noise(p);p=mat2(1.7,1.27,-1.27,1.7)*p+13.;a*=.49;}
+  return v;
+ }
+ void main(){
+  vec2 p=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y),uv=p/size;
+  if(mode==2){
+   float x=(p.x-size.x*.5)/param.z;
+   float y=floor(param.x+param.y*sqrt(1.+x*x)+.5);
+   float f=p.y/max(1.,y);
+   vec3 col=mix(vec3(2,6,23),vec3(13,47,117),smoothstep(.0,.69,f));
+   col=mix(col,vec3(36,142,211),smoothstep(.63,.94,f));
+   col=mix(col,vec3(177,226,246),smoothstep(.91,1.,f));
+   float alpha=param.w*(1.-light.x*.72*(1.-smoothstep(.55,1.,f)));
+   if(f>=1.){
+    col=mix(vec3(147,193,214),vec3(123,174,202),min(1.,(p.y-y)/(.15*size.y)));
+    col=mix(col,light.y>.5?vec3(59,116,158):vec3(68,102,134),smoothstep(.15,1.,(p.y-y)/size.y));
+    alpha=param.w*light.z;
+   }
+   result=vec4(col*(1.-.82*light.x)/255.,alpha);return;
+  }
+  if(mode==0){
+   // Cache the dust rifts and spectral star distribution once per size.
+   float x=uv.x,d=uv.y-(.48-.45*x+.054*sin(5.4*x));
+   vec2 q=vec2(p.x/size.y,d)*6.;
+   float a=cloud(q),b=cloud(q*3.+a*2.),c=cloud(q*7.+b);
+   float ridge=d+.13*(a-.5)+.048*(b-.5);
+   float core=exp(-19.*(x-.6)*(x-.6));
+   float veil=exp(-ridge*ridge*54.)*(.24+.6*core);
+   float rift=smoothstep(.002,.037,abs(ridge+.016*sin(19.*x)+.022*(c-.5)));
+   float glow=veil*(.1+.9*rift)*pow(max(.0,b*.9+c*.53-.2),2.)*1.9;
+   vec3 col=mix(vec3(.27,.51,1.),vec3(.77,.51,.94),smoothstep(.31,.71,a));
+   col=mix(col,vec3(1.,.84,.65),core*smoothstep(.38,.75,c));
+   float r=hash(p);
+   vec3 stars=mix(vec3(.52,.76,1.),vec3(1.,.84,.63),hash(p+17.));
+   float lum=smoothstep(.9996-.041*glow,1.,r);
+   result=vec4(col*glow+stars*lum*.72,lum);return;
+  }
+  ivec2 pos=ivec2(floor(gl_FragCoord.xy));
+  pos.x+=int(param.z);
+  if(pos.x<0||pos.x>=int(size.x)){result=vec4(0);return;}
+  vec4 tex=texelFetch(atlas,pos,0);
+  float flicker=1.+.16*tex.a*sin(param.w+float(pos.x)*.38);
+  result=vec4(tex.rgb*param.x*flicker*(1.-smoothstep(.32,.68,uv.y)),1.);
+ }`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ const [mode,size,param,light,atlas]=['mode','size','param','light','atlas'].map(n=>gl.getUniformLocation(program,n));
+ gl.uniform1i(atlas,9);
+ const texture=gl.createTexture();
+ gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,texture);
+ for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.NEAREST);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+ let width=0,height=0;
+ function run(n){
+  gl.uniform1i(mode,n);gl.drawArrays(gl.TRIANGLES,0,3);
+  if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('Sky pass unavailable');
+ }
+ return (w,h,target,n,a,b,c,d,night=0,sea=0,ground=0)=>{
+  gl.useProgram(program);gl.uniform2f(size,w,h);
+  gl.uniform4f(param,a,b,c,d);gl.uniform4f(light,night,sea,ground,0);
+  if(n===1&&(w!==width||h!==height)){
+   run(0);gl.activeTexture(gl.TEXTURE9);
+   gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGBA,0,0,w,h,0);
+   width=w;height=h;
+  }
+  run(n);
+  target.save();
+  try{
+   target.globalAlpha=1;
+   if(n===1)target.globalCompositeOperation='screen';
+   target.drawImage(canvas,0,canvas.height-h,w,h,0,0,w,h);
+  }finally{target.restore()}
+ };
+}
+
 const WindClouds=(()=>{
  const {min,max,round,floor,sqrt,abs,sin,cos}=Math;
  const sat=x=>max(0,min(1,x)),smooth=x=>sat(x)**2*(3-2*sat(x));
@@ -475,9 +580,10 @@ const WindClouds=(()=>{
    const r=79-51*darkness+(203+4*darkness)*q;
    const g=105-68*darkness+(178+21*darkness)*q;
    const b=139-76*darkness+(141+40*darkness)*q;
-   palette[i]=min(255,round((r+warm*58*q)*(1-.855*night)))|
-    (min(255,round((g-warm*19)*(1-.802*night)))<<8)|
-    (min(255,round((b-warm*55*q)*(1-.7*night)))<<16)
+   const ember=warm*(1-darkness*.78)*(1-night)*Math.sin(q*Math.PI);
+   palette[i]=min(255,round((r+warm*58*q+ember*94)*(1-.855*night)))|
+    (min(255,round((g-warm*19+ember*17)*(1-.802*night)))<<8)|
+    (min(255,round((b-warm*55*q-ember*22)*(1-.7*night)))<<16)
   }
  }
  // History stores original ray hits. Reproject from the last sample,
@@ -489,6 +595,12 @@ const WindClouds=(()=>{
   if(backend==='cpu')return;
   backend='cpu';gpu=null;skyCache=null;
   console.warn('WindClouds: CPU fallback',reason)
+ }
+ function ensureGPU(){
+    if(backend==='untried'){
+     if(new URLSearchParams(location.search).get('clouds')==='cpu')backend='cpu';
+     else{if(!body)bake();gpu=newGPU();backend='webgl2'}
+    }
  }
  function newGPU(){
   const canvas=document.createElement('canvas');
@@ -786,14 +898,16 @@ const WindClouds=(()=>{
    const dip=horizon-mid;
    const limb=x=>round(mid+dip*sqrt(1+((x-w/2)/focus)**2));
    const tone=(r,b,c)=>'rgb('+[r,b,c].map(v=>round(v*(1-.82*night))).join(',')+')';
+   const groundOpacity=prov||city||sea||canyon||id==='sav'||enf||extra||plains?.14:1;
+   const hardwareSky=skyPass(w,h,g,2,mid,dip,focus,high,night,+sea,groundOpacity);
    g.globalAlpha=high;
-   for(let x=0,end;x<w;x=end){
+   if(!hardwareSky)for(let x=0,end;x<w;x=end){
     const y=limb(x);
     for(end=x+1;end<w&&limb(end)===y;end++){}
     const sky=g.createLinearGradient(0,y-horizon,0,y);
     sky.addColorStop(0,tone(3,12,37));sky.addColorStop(.66,tone(16,52,113));
     sky.addColorStop(.91,tone(50,136,190));sky.addColorStop(1,tone(162,207,225));
-    g.fillStyle=sky;g.fillRect(x,0,end-x,y);
+    g.globalAlpha=high*(1-night*.65);g.fillStyle=sky;g.fillRect(x,0,end-x,y);g.globalAlpha=high;
     const earth=g.createLinearGradient(0,y,0,h);
     earth.addColorStop(0,tone(147,193,214));earth.addColorStop(.15,tone(123,174,202));
     earth.addColorStop(1,sea?tone(59,116,158):tone(68,102,134));
@@ -817,10 +931,7 @@ const WindClouds=(()=>{
   g.globalAlpha=1;
   if(backend!=='cpu'&&typeof WebGL2RenderingContext!=='undefined'){
    try{
-    if(backend==='untried'){
-     if(new URLSearchParams(location.search).get('clouds')==='cpu')backend='cpu';
-     else{gpu=newGPU();backend='webgl2'}
-    }
+    ensureGPU();
     if(gpu){
      lightRamp(night,warm);
      const a=(eye-baseY)/span,here=a<-.04||a>1.05?-1:density(travel,0,a);
@@ -891,7 +1002,14 @@ const WindClouds=(()=>{
    return false
   }
  }
- return {draw,tick,veil,terrain,density:()=>front,get backend(){return backend}}
+ let skyFailed=false;
+ function skyPass(...args){
+  if(skyFailed||backend==='cpu'||typeof WebGL2RenderingContext==='undefined')return false;
+  try{ensureGPU()}catch(err){disableGPU(err);return false}
+  try{return gpu?gpu.terrain(celestialPass,...args):false}
+  catch(err){skyFailed=true;console.warn('Sky: Canvas fallback',err);return false}
+ }
+ return {draw,tick,veil,terrain,skyPass,density:()=>front,get backend(){return backend}}
 })();
 function v164CloudFront(){WindClouds.veil(ctx,W,H)}
 function v164Density(){return WindClouds.density()}
@@ -930,15 +1048,14 @@ function getMilkyWay206(w,h){
   for(let x=0;x<mw;x++){
    const u=x/mw;
    // Graceful high galactic arc sweeping across the upper sky vault (never plunges awkwardly out of the horizon).
-   const arch=Math.sin(u*Math.PI*.96-.08)*.10;
-   const axis=.46-u*.28-arch;
+   const axis=.56-u*.53+.054*Math.sin(5.4*u);
    const sx=u*aspect*.62;
    const sy=v*.62;
    // Gentle domain warp so nebula clouds feel organic and filamentous instead of straight stripes.
    const wx=fbm206(sx*2.8,sy*2.8,5)-.5;
    const wy=fbm206(sx*2.8+4.3,sy*2.8-2.1,17)-.5;
    const dist=(v-axis)+wy*.085;
-   const widthEnv=.14+.055*Math.sin(u*5.1+.7);
+   const widthEnv=.094+.026*Math.sin(u*5.1+.7);
    const band=Math.exp(-(dist*dist)/(2*widthEnv*widthEnv));
    // Subtle secondary outer star-veil halo.
    const haloEnv=Math.exp(-(dist*dist)/(2*(widthEnv*1.9)*(widthEnv*1.9)))*.45;
@@ -954,12 +1071,12 @@ function getMilkyWay206(w,h){
    const riftBreak=smoothstep206(.34,.74,fbm206(sx*6.8+1.3,sy*6.8-0.9,73));
    const rift2Wave=dist-.032+.014*Math.cos(u*14.0+wy*4.4);
    const rift2Mask=Math.exp(-(rift2Wave*rift2Wave)/(2*.015*.015))*smoothstep206(.45,.82,fbm206(sx*8.1-2.2,sy*8.1+3.1,89));
-   const dust=clamp(riftMask*riftBreak*.58+rift2Mask*.38,0,.72);
+   const dust=clamp(riftMask*riftBreak*.94+rift2Mask*.52,0,.94);
    // Edge taper near top/bottom/sides so the sky vault never shows hard bounds.
    const edgeFade=smoothstep206(0,.12,v)*smoothstep206(1,.62,v);
-   const raw=(band*(.28+.92*clouds*.72+.34*wisps)+haloEnv*.36+coreBoost*.52*(.45+.55*clouds))*(1-dust)*edgeFade;
+   const raw=(band*(.28+.92*clouds*.72+.34*wisps)+haloEnv*.21+coreBoost*.42*(.45+.55*clouds))*(1-dust)*edgeFade;
    const bayer=(bayer4x4_206[(y&3)*4+(x&3)]/16-.5)*.045;
-   const val=clamp(raw+bayer,0,1);
+   const val=clamp(raw*.79+bayer,0,1);
    if(val<.075)continue;
    // Cool luminous celestial ramp (deep sapphire -> cerulean -> periwinkle -> lavender -> soft pearl).
    // NO opaque muddy beige!
@@ -970,10 +1087,10 @@ function getMilkyWay206(w,h){
    else{const f=smoothstep206(.70,1,val);c=mix([158,172,222],[214,206,226],f);}
    // Whisper of dusty rose-champagne strictly in the subtle core pocket.
    if(coreBoost>.18){
-    c=mix(c,[204,182,198],clamp(coreBoost*.34*val,0,.28));
+    c=mix(c,[204,182,198],clamp(coreBoost*.59*val,0,.46));
    }
    // Keep alpha delicate & airy so screen-blending illuminates the deep night instead of painting over it.
-   const alpha=clamp((val-.07)*.54,0,.44);
+   const alpha=clamp((val-.13)*.86,0,.74);
    const idx=(y*mw+x)*4;
    d[idx]=Math.round(c[0]);d[idx+1]=Math.round(c[1]);d[idx+2]=Math.round(c[2]);d[idx+3]=Math.round(alpha*255);
   }
@@ -982,8 +1099,7 @@ function getMilkyWay206(w,h){
  const dustCount=Math.min(580,Math.max(220,Math.round(mw*mh*.012)));
  for(let i=0;i<dustCount;i++){
   const u=hash2d206(i,11,103);
-  const arch=Math.sin(u*Math.PI*.96-.08)*.10;
-  const axis=.46-u*.28-arch;
+  const axis=.56-u*.53+.054*Math.sin(5.4*u);
   // Bell-shaped scatter centered cleanly on the galactic spine.
   const scatter=(hash2d206(i,23,119)+hash2d206(i,37,131)-1)*.18;
   const v=axis+scatter;
@@ -1116,6 +1232,33 @@ function drawMoon206(x,y,r,phase,alpha,halo){
  }
  ctx.restore();
 }
+function paintTwilight(s,x,y){
+ const warm=Math.max(s.dusk,s.dawn),id=activeBiome.id;
+ const clear=(1-.91*s.cover)*(1-ease((depth-4800)/16000));
+ const blue=ease((s.night-.46)/.5),a=warm*clear;
+ if(clear<.005)return;
+ ctx.save();
+ if(a>.008){
+  const dusk=ctx.createLinearGradient(0,0,0,H*.53);
+  const shade=(p,c,d)=>dusk.addColorStop(p,rgb(mix(c,d,blue)));
+  shade(0,[38,56,124],[9,15,54]);
+  shade(.32,[115,100,179],[39,49,119]);
+  shade(.58,[225,110,149],[112,65,144]);
+  shade(.77,id==='sahara'?[255,102,47]:[255,139,99],[208,85,127]);
+  shade(.92,[255,202,117],[249,126,89]);
+  shade(1,[255,228,160],[251,167,111]);
+  ctx.globalAlpha=Math.min(.96,a*1.15);
+  ctx.fillStyle=dusk;ctx.fillRect(0,0,W,H);
+ }
+ if(s.day>.01){
+  const glow=ctx.createRadialGradient(x,y,0,x,y,H*.64);
+  glow.addColorStop(0,'#fff4cd');glow.addColorStop(.12,'rgba(255,218,137,.58)');
+  glow.addColorStop(.44,'rgba(255,136,82,.23)');glow.addColorStop(1,'rgba(255,106,96,0)');
+  ctx.globalCompositeOperation='screen';ctx.globalAlpha=clear*warm*ease(s.day*2);
+  ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+ }
+ ctx.restore();
+}
 function drawNightSky206(s,t,e){
  const high=ease((depth-12000)/16000);
  const airglowVis=s.night*(1-s.cover*.82)*(1-high*.85);
@@ -1124,7 +1267,7 @@ function drawNightSky206(s,t,e){
  const lpBase=lightPoll206[id]??.10;
  const lp=lpBase*(1-ease((depth-1800)/13500));
  const clearNight=s.night*(1-s.cover);
- const starBase=Math.max(clearNight,ease((depth-13000)/11500));
+ const starBase=Math.max(clearNight,s.night*high);
  // Subtle night horizon airglow rim (biome-aware: warm city glow over Tokyo, polar cyan-teal over Antarctica, crisp sapphire elsewhere).
  if(airglowVis>.02){
   const glowY=H*(.56-.24*ease(depth/1200));
@@ -1153,8 +1296,9 @@ function drawNightSky206(s,t,e){
   ctx.save();ctx.fillStyle=lg;ctx.fillRect(0,Math.max(0,ly-H*.18),W,H*.24);ctx.restore();
  }
  // Square-pixel luminous cool Milky Way arc (screen-blended so deep-navy sky shines cleanly through!).
- const mwAlpha=clamp(starBase*(1-lp*.92)*(1-s.cover*.95)*(.72+.28*high),0,.88);
- if(mwAlpha>.015){
+ const mwAlpha=clamp(starBase*(1-lp*.92)*(1-s.cover*.95)*(.83+.38*high));
+ const accelerated=mwAlpha>.015&&WindClouds.skyPass(W,H,ctx,1,mwAlpha,0,Math.round(.025*W*Math.sin((e.minute||0)*Math.PI/720)),reduce?0:t*1.4);
+ if(mwAlpha>.015&&!accelerated){
   const mw=getMilkyWay206(W,H);
   ctx.save();
   ctx.imageSmoothingEnabled=false;
@@ -1174,6 +1318,7 @@ function drawNightSky206(s,t,e){
   ctx.save();
   for(let i=0;i<stars.length;i++){
    const st=stars[i];
+   if(accelerated&&st.tier!==0)continue;
    const hFade=1-smoothstep206(.48,.76,st.v)*.62;
    let a=starBase*st.lum*hFade;
    if(st.tier===1)a*=clamp(1-lp*.52+high*.52,0,1);
@@ -1229,7 +1374,7 @@ function drawNightSky206(s,t,e){
   }
  }
 }
-function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v16Light=null;v18611Sky(s,t);const grassView=activeBiome.id==='grass'&&window.Steppe,valley=['crop','mosaic'].includes(activeBiome.id)&&window.Valleys,provView=activeBiome.id==='crop'&&window.Valleys,tokyoView=activeBiome.id==='urban'&&window.Tokio048?.ready(),maldives=activeBiome.id==='water'&&window.Maldives,enfView=activeBiome.id==='enf'&&window.EvergreenForest?.ready();if(activeBiome.id==='barren'||(valley&&activeBiome.id==='mosaic'))window.GrandCanyon?.sky(ctx,W,H,s,depth);if(provView)provView.sky(ctx,W,H,s,depth);if(grassView)grassView.sky(ctx,W,H,s,depth);if(enfView)EvergreenForest.sky(ctx,W,H,s,depth);if(maldives)maldives.sky(ctx,W,H,s,depth);if(activeBiome.id==='sav')window.Kilimanjaro?.sky(ctx,W,H,s,depth);if(tokyoView)window.Tokio048?.sky(ctx,W,H,s,depth);const e=V16env.state(),solar=clamp((e.minute-e.rise)/Math.max(1,e.set-e.rise)),sunY=H*(.48-.92*Math.sin(solar*Math.PI)),sunX=W*(.43+.14*solar),sunWarm=Math.pow(1-Math.sin(solar*Math.PI),1.5),sunColor=rgb(mix([255,250,224],[255,139,43],sunWarm));if(e.minute>=e.rise-8&&e.minute<=e.set+8&&s.day>.04&&s.cover<.82&&sunY+H*.04>0){ctx.save();ctx.globalAlpha=(1-s.cover)*ease((e.minute-e.rise+8)/12)*ease((e.set+8-e.minute)/12);pixelOval(sunX,sunY,H*.035,H*.035,sunColor);ctx.restore();}drawNightSky206(s,t,e);ctx.globalAlpha=1;
+function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v16Light=null;v18611Sky(s,t);const grassView=activeBiome.id==='grass'&&window.Steppe,valley=['crop','mosaic'].includes(activeBiome.id)&&window.Valleys,provView=activeBiome.id==='crop'&&window.Valleys,tokyoView=activeBiome.id==='urban'&&window.Tokio048?.ready(),maldives=activeBiome.id==='water'&&window.Maldives,enfView=activeBiome.id==='enf'&&window.EvergreenForest?.ready();if(activeBiome.id==='barren'||(valley&&activeBiome.id==='mosaic'))window.GrandCanyon?.sky(ctx,W,H,s,depth);if(provView)provView.sky(ctx,W,H,s,depth);if(grassView)grassView.sky(ctx,W,H,s,depth);if(enfView)EvergreenForest.sky(ctx,W,H,s,depth);if(maldives)maldives.sky(ctx,W,H,s,depth);if(activeBiome.id==='sav')window.Kilimanjaro?.sky(ctx,W,H,s,depth);if(tokyoView)window.Tokio048?.sky(ctx,W,H,s,depth);const e=V16env.state(),solar=clamp((e.minute-e.rise)/Math.max(1,e.set-e.rise)),sunY=H*(.48-.92*Math.sin(solar*Math.PI)),sunX=W*(.43+.14*solar),sunWarm=Math.pow(1-Math.sin(solar*Math.PI),1.5),sunColor=rgb(mix([255,250,224],[255,139,43],sunWarm));paintTwilight(s,sunX,sunY);if(e.minute>=e.rise-8&&e.minute<=e.set+8&&s.day>.04&&s.cover<.82&&sunY+H*.04>0){ctx.save();ctx.globalAlpha=(1-s.cover)*ease((e.minute-e.rise+8)/12)*ease((e.set+8-e.minute)/12);pixelOval(sunX,sunY,H*.035,H*.035,sunColor);ctx.restore();}drawNightSky206(s,t,e);ctx.globalAlpha=1;
  const ground=H*.59+depth/1500*H*.68+shift;
  if(activeBiome.id==='sav'&&window.Kilimanjaro){const k=window.Kilimanjaro;k.backdrop(ctx,W,H,depth,k.time,s);}
  WindClouds.tick(dt,weather206?.wind,reduce);
@@ -1739,7 +1884,11 @@ function radarNumber(n){
 }
 
 let coat195={};
-const palette195={'#d3dfe4':'#ffc942','#91a7b8':'#c47d19','#fafdf5':'#fff3af','#6e899d':'#895018','#d38257':'#ef9320','#dbe5e9':'#ffda58','#9bafbe':'#b77416','#f1f4ed':'#ffeb84','#ffffff':'#fffcd8','#e8edea':'#ffd343','#a4b8c4':'#cf891a','#fffdf6':'#fff5b4','#566f85':'#87541c'};
+const palette195={
+ '#8ea5b6':'#955414','#a7bac6':'#d58e21','#4e677d':'#64370e','#6c889f':'#b06a12',
+ '#e6ecea':'#ffe377','#ccd8de':'#e6a123','#e8edf0':'#ffdc61',
+ '#5c768e':'#865016','#b6ccdc':'#ffef9a',
+ '#d3dfe4':'#ffc942','#91a7b8':'#c47d19','#fafdf5':'#fff3af','#6e899d':'#895018','#d38257':'#ef9320','#dbe5e9':'#ffda58','#9bafbe':'#b77416','#f1f4ed':'#ffeb84','#ffffff':'#fffcd8','#e8edea':'#ffd343','#a4b8c4':'#cf891a','#fffdf6':'#fff5b4','#566f85':'#87541c'};
 function award195(score){
  if(score===100){coat195.gold=true;coat195.start=performance.now()}
  else if(coat195.gold){coat195.gold=false;coat195.peel=performance.now()}

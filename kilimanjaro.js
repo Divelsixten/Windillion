@@ -667,16 +667,8 @@ window.Kilimanjaro = (() => {
   // Half-frames keep the gallery's 32-frame convention.
   const fi=mod(round(frame*2),CHEETAH_FRAMES*2),key='cheetah'+fi;
   if(atlas.has(key))return atlas.get(key);
-  const canvas=art(216,104,({box,buf,w})=>{
+  const canvas=art(216,104,({box})=>{
    paintCheetah({box:(x,y,a,b,col)=>box(x,y,a,b,col.slice(1))},108,95,1,fi/(CHEETAH_FRAMES*2));
-   // Thin warm silhouette, lighter on the sun-facing contour.
-   const edge=ink('673d25'),rim=ink('995529');
-   for(let i=w;i<buf.length-w;i++){
-    if(buf[i])continue;
-    if((buf[i-w]|buf[i-1]|buf[i+1])>>>24)buf[i]=1;
-    else if(buf[i+w])buf[i]=2;
-   }
-   for(let i=w;i<buf.length;i++)if(buf[i]===1||buf[i]===2)buf[i]=buf[i]===1?edge:rim;
   });
   atlas.set(key,canvas);return canvas;
  }
@@ -813,15 +805,15 @@ window.Kilimanjaro = (() => {
      // Smoothly feathered dusty sprint corridor (no harsh stairstepped brown/yellow horizontal glitch bars!)
      const trailBlend=sm(2.6,0.75,trailDist);
      const soilCol=earthSoil[max(0,min(5,round(3.1+1.0*grain+.7*micro)))];
-     color=mix(baseGrass,soilCol,trailBlend*.82);
+     color=mix(baseGrass,soilCol,trailBlend*.48);
     }else{
      color=baseGrass;
     }
     // Crisp scattered basalt pebbles & dry shadow flecks on the ultra-near savanna floor
     if(ultra>.22){
      const cell=hash(floor(x*3.4)*379+floor(d*5.2)*911);
-     if(cell>.986)color=pebbleInk;
-     else if(cell<.022)color=straw[7];
+     if(cell>.986)color=mix(color,pebbleInk,.28);
+     else if(cell<.022)color=mix(color,straw[7],.42);
     }
     if(far)color=mix(color,ramp[mist+plainTone(x,d)],far);
     if(abs(trackOffset)<18){
@@ -1233,6 +1225,47 @@ window.Kilimanjaro = (() => {
   });
   atlas.set(key,img);return img;
  }
+ // Small, world-anchored clumps. All poses share the same roots and seed heads.
+ function dryStraw(id,bend){
+  return sprite('straw:'+id+':'+bend,64,32,({line,pt,oval})=>{
+   const r=rng(14009+id*271),pal=palette(id%3===0?
+    '846032 a47638 c29345 d9b05b e8c372 f5d98d ffe7a6':
+    '876037 a67940 bb904c cda458 dfba6a efcf83 f9e3a0');
+   for(let j=0;j<4;j++){
+    const bx=17+r()*29,by=26+r()*4,h=9+r()*14,lean=r()*9-5;
+    oval(bx+2,by,5+r()*3,1,pal[0]);
+    for(let i=0;i<14;i++){
+     const x=bx+r()*7-3,y=by-r()*2,len=h*(.32+r()*.74),s=r()*2-1;
+     const dx=lean+s*len*.55,drift=bend*.068*len,tip=x+dx+drift;
+     const top=y-len+abs(drift)*.28+abs(s)*2,k=floor(r()*3);
+     const mx=x+dx*.48+drift*.22,my=y-(y-top)*.63;
+     line(pal[k],x,y,mx,my);
+     line(pal[k+2],mx,my,tip,top);
+     if(i%4===1){
+      line(pal[k+3],tip,top,tip+drift*.18+1,top-2);
+      pt(tip+1,top-1,pal[k+4]);
+     }
+    }
+   }
+  })
+ }
+ function dryMeadow(k,id,size,density,still){
+  const row=project(k),scale=row.s*size/4;
+  if(row.base-36*scale>hh||scale<.13)return;
+  const speed=sat(abs(wind)/42),time=still||typeof reduce!=='undefined'&&reduce?0:clock;
+  const direction=typeof weather206==='undefined'?270:(weather206?.direction??270);
+  const cross=-sin(direction*PI/180);
+  stream(row,6+size*2,id*39,32,(wx,x,i)=>{
+   const j=i*37+id*113,cover=sin(wx*.027+id)+.54*cos(wx*.072-id);
+   if(hash(j+3)>density+.21*cover)return;
+   const sz=scale*(.62+.49*hash(j+5)+.16*cover);
+   const y=row.base+(hash(j+2)-.5)*row.s*2.1;
+   const phase=wx*.105-cross*time*3.1+id*.53;
+   const sway=sin(phase)+.39*sin(phase*1.63+hash(j)*.8);
+   const bend=round(cross*(.8+speed*3)+sway*(.45+min(1,speed*5)+speed*1.6));
+   draw(dryStraw(floor(hash(j+9)*10),bend),x-32*sz,y-28*sz,64*sz,32*sz)
+  })
+ }
  function racingCheetah(){
   const f=WindWorld.lens(ww,hh),eye=cameraEye(alt);
   const along=clock*cruise,pos=cheetahPos(clock),k=f/pos.d,sc=k/units;
@@ -1300,21 +1333,24 @@ window.Kilimanjaro = (() => {
   herd(.73,950,-405,434,[0,2,3,1]);
   if(road.base-100*sc<hh)jeepTraffic(road);
   const verge=project(1.13);
-  strip(grassBand(1),verge.x(-90),verge.base-49*verge.s,verge.s,verge.s);
+  strip(grassBand(1),verge.x(-90),verge.base-15*verge.s,verge.s,verge.s*.30);
   treeLine(1.13,637,-173,134,2802,10);
   const birdsRow=project(1.12);
   birds(birdsRow,still);
   const front=project(1.53);
-  strip(grassBand(2),front.x(-450),front.base-47*front.s,front.s,front.s);
+  strip(grassBand(2),front.x(-450),front.base-10*front.s,front.s,front.s*.21);
   // Rich savanna floor detail: termite mounds, thorn-scrub, volcanic rocks, deadwood & grass clusters
   groundProps(1.72,190,45,310,[1,2,0,1],.95);
+  for(let j=0;j<5;j++)dryMeadow(1.8+j*.29,31+j,.93,.76,still);
   savannaTufts(2.28,62,19,410,.96,.24);
   groundProps(2.75,165,-30,520,[0,3,1,0],.92);
   gliderShadow();
   savannaTufts(3.75,88,52,610,.92,.30);
   groundProps(5.35,235,70,830,[0,3],.72);
   savannaTufts(5.85,145,63,720,.76,.46);
+  for(let i=0;i<14;i++)dryMeadow(3.32+i*.27,i,.76+.16*sin(i*4),.82,still);
   racingCheetah();
+  for(let i=0;i<9;i++)dryMeadow(8+i*.4,20+i,i<2?.36:.72,.68,still);
   // Sparse tiny low foreground grass wisps strictly along bottom edge — never slicing through cheetah's legs!
   savannaTufts(9.2,240,17,950,.48,.66);
   finish(out,false)
