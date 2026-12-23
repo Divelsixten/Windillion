@@ -281,6 +281,13 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
    x,surfaceY:seaY,alt:z,scale:k,time:t,env:surfEnv,palette:'lagoon',...surfCam
   });
  }
+ // The pod is between the camera and the aircraft's wake.
+ if(z<4){
+  g.clearRect(0,0,W,H);
+  dolphins(camera(W,H,z,t));
+  tintScene(light);
+  out.globalAlpha=1;out.drawImage(buf,0,0,w,h);
+ }
  out.globalAlpha=1;out.drawImage(air,0,0);out.restore();
 }
 
@@ -535,6 +542,145 @@ function renderLand(cam,lit){
  g.globalAlpha=1
 }
 
+// Four staggered porpoising cycles. A small pose atlas is shared between
+// the swimmers. Rotate the control points before rasterising so the
+// rostrum, dorsal fin and flukes stay on the game's pixel grid.
+function porpoise(frame){
+ const air=frame<48,u=air?frame/47:(frame-48)/16;
+ const transition=frame>=64;
+ const angle=air?(2*u-1)*.65:transition?(frame<76?1:-1)*.65*(1-(frame-64)%12/12):.055*sin(u*2*PI);
+ const bend=air?sin(u*PI)*9:1.2;
+ const kick=air?5*sin(2*PI*u+.4):transition?2:10*sin(2*PI*u);
+ const cs=cos(angle),sn=sin(angle);
+ return sprite('spinner'+frame,160,128,({poly,line,pt})=>{
+  function project(x,y){
+   const tail=sat((-x-13)/43);
+   y+=bend*((x-5)/60)**2+kick*tail*tail;
+   return [80+x*cs-y*sn,64+x*sn+y*cs];
+  }
+  function path(fn,col,...coords){
+   const pts=[];
+   for(let i=0;i<coords.length;i+=2)pts.push(...project(coords[i],coords[i+1]));
+   fn(col,...pts)
+  }
+  const shape=(...p)=>path(poly,...p),stroke=(...p)=>path(line,...p);
+  // Far flipper, swept dorsal and the two planes of the tail.
+  shape('173e55',28,4,21,16,11,21,17,12,18,6);
+  shape('143549',-17,-6,-10,-13,-12,-19,-16,-23,-11,-23,-5,-20,1,-14,6,-8);
+  stroke('7295a8',-15,-23,-10,-22,-5,-19,2,-12);
+  shape('183c55',-48,1,-56,-6,-62,-8,-68,-8,-62,-3,-60,1,-68,8,-61,8,-54,6);
+  shape('5a899d',-50,1,-59,1,-66,7,-60,6);
+  stroke('a0c2cb',-66,-8,-61,-7,-56,-5,-51,0);
+  // Countershading. The pale flank narrows into the tail stock.
+  shape('15354b',-56,-1,-42,-4,-26,-8,-9,-11,12,-12,29,-11,41,-9,47,-6,
+    51,-2,63,-1,66,0,64,3,53,4,46,7,31,11,16,13,1,12,-16,9,-36,6,-55,3);
+  shape('355d78',-54,0,-30,-6,-10,-10,14,-11,32,-9,43,-7,50,-1,41,3,
+    29,5,16,7,-2,6,-27,4,-53,2);
+  shape('6696ae',-51,1,-32,-3,-10,-5,5,-4,20,-1,34,0,46,-2,43,4,25,9,3,10,-22,6);
+  shape('9dc4cf',-41,3,-17,2,0,1,19,4,27,3,37,1,44,3,55,2,48,6,30,10,9,12,-12,9);
+  shape('e4f4ef',-26,6,-4,6,11,8,27,6,36,4,47,4,57,2,62,2,47,6,28,10,12,12,-4,10);
+  stroke('7caac0',-35,-5,-19,-8,-5,-10,17,-11,32,-9,41,-7,46,-5);
+  stroke('d4eeec',4,-10,17,-10,26,-9);
+  stroke('8fb8c8',-30,-3,-18,-5,-9,-5);
+  shape('25445b',38,0,45,-2,51,0,64,0,59,1,50,2,44,2);
+  stroke('133145',44,1,50,2,63,1);
+  shape('173447',26,3,21,12,13,19,4,21,9,15,14,6,19,3);
+  shape('537f97',21,4,16,12,7,19,14,6);
+  stroke('0c2231',39,0,42,0,41,1);
+  pt(...project(40,-1),'ffffff');
+ });
+}
+const pod=[
+ // lateral offset, camera distance, length, jump interval, phase, height
+ [-.75,14.3,1.86,4.72,-1.54,.50],
+ [3.04,11.7,2.12,4.18,-.38,.68],
+ [-2.45,9.1,2.09,3.94,.29,.83],
+ [1.50,7.55,1.55,4.76,-.96,.65]
+];
+function dolphins(cam){
+ if(z>=4)return;
+ const base=1-sm(1.1,4,z);
+ if(!base)return;
+ g.save();
+ for(let i=0;i<pod.length;i++){
+  const [offset,range,length,period,phase,peak]=pod[i];
+  const distance=range+.38*sin(.79*t+i*1.5),k=cam.focus/distance;
+  const water=R(cam.py(distance-cam.offset));
+  if(water-k*(peak+.65)>H)continue;
+  const age=mod(t+phase,period),seq=F((t+phase)/period);
+  const height=peak*(.88+.23*hash(seq*13+71*i))*(1-.2*rainAmount);
+  const span=sqrt(8*height/9.81),u=age/span;
+  const from=age>period-.26?age-period:age;
+  const above=from>=0&&u<=1;
+  const dive=above?0:from<0?-from:age-span;
+  const swim=mod(t*1.54+i*.35,1);
+  const lift=above?4*height*u*(1-u):-min(.42,dive*(4*height/span))*(.73+.27*cos(2*PI*swim));
+  const lead=offset+.69*sin(.88*t+i*1.9)+.38*sin(1.7*t+.8*i);
+  const x=R(cam.px(cam.along+lead,distance-cam.offset)),y=R(water-lift*k);
+  const size=k*length/132,w=R(160*size),h=R(128*size),left=x-R(w/2),top=y-R(h/2);
+  const frame=above?R(u*47):dive<.24?(from<0?76:64)+F(dive*50):48+F(swim*16);
+  const img=porpoise(frame);
+  const alpha=base*(1-sm(H,H+.95*k,water));
+  // Subsurface body and a short broken reflection split at the waterline.
+  g.globalAlpha=alpha*(.09+.35*sm(-.38,.08,lift));
+  const cut=R((water-top)*128/h);
+  if(cut<128){
+   const start=max(0,cut),dy=max(top,water);
+   for(let row=start;row<128;row+=5){
+    const next=min(128,row+5),y0=max(dy,top+R(row*h/128)),y1=top+R(next*h/128);
+    const ripple=R(sin(row*.32+t*5+i)*1.3);
+    if(y1>y0)g.drawImage(img,0,row,160,next-row,left+ripple,y0,w,y1-y0);
+   }
+  }
+  if(cut>0){
+   const end=min(128,cut);
+   g.globalAlpha=alpha;
+   g.drawImage(img,0,0,160,end,left,top,w,min(h,water-top));
+   const mirror=water+R(max(0,water-top-h)*.46);
+   for(let row=end-4;row>=0;row-=4){
+    const depth=(end-row)*size*.46;
+    g.globalAlpha=alpha*.26*(1-depth/h);
+    g.drawImage(img,0,row,160,4,left+R(2*sin(5*t+.2*row)),mirror+R(depth),w,max(1,R(size*1.6)));
+   }
+  }
+  // Wake fragments remain at their point of origin as the pod moves on.
+  for(let j=0;j<24;j++){
+   const dt=(j+mod(t*82,1))/82,back=mod(age-dt,period);
+   if(back>.065&&back<span-.065)continue;
+   const side=j%2?1:-1;
+   const width=(.025+dt*.52)*k;
+   const xx=x-k*(.19+dt*13),yy=water+side*width*.39;
+   g.globalAlpha=alpha*(1-dt*3.2)*(.18+.48*sm(-.31,0,lift));
+   fbox(xx,yy,k*(.055+.09*hash(j+19)),1,side>0?'#a1edf2':'#defbff');
+  }
+  for(let event=0;event<2;event++){
+   // Nose first, then the dorsal saddle and lastly the flukes.
+   // Each birth stays behind as the swimmer moves along the channel.
+   const contact=event?age-span:from;
+   if(contact<-.145||contact>.48)continue;
+   const strength=event?1:.77;
+   for(let j=0;j<62;j++){
+    const id=i*811+event*271+j*19;
+    const born=(hash(id)-.5)*.285,v=contact-born;
+    if(v<0||v>.34)continue;
+    const tx=-born*length*2.85;
+    const speed=1.15+hash(id+3)*2.05;
+    const up=v*(speed*strength-9.2*v);
+    const xx=x+k*(tx-v*(6.5+hash(id+6)*4.8)+(hash(id+1)-.5)*(.24+v*2));
+    const yy=water+(hash(id+4)-.5)*.09*k;
+    const opacity=alpha*(1-sm(.055,.34,v));
+    g.globalAlpha=opacity*.64;
+    fbox(xx,yy,k*(.035+.22*v+.09*hash(id+2)),max(1,.026*k),'#96e9f5');
+    if(up<=0)continue;
+    const r=max(1,k*(.014+.028*hash(id+2))*(1-1.8*v));
+    g.globalAlpha=opacity*.93;
+    fbox(xx,yy-up*k,r,r*1.3,j%4?'#e1fdff':'#84dbed');
+   }
+  }
+ }
+ g.restore();
+}
+
 function ocean(cam){
  const y=R(cam.horizon);
  const grad=g.createLinearGradient(0,y,0,H);
@@ -561,6 +707,14 @@ function ocean(cam){
  }
  g.globalAlpha=1
 }
+function tintScene(s){
+  const night=sat(s.night||0),cover=sat(s.cover||0),warm=max(s.dusk||0,s.dawn||0);
+  g.save();g.globalCompositeOperation='source-atop';
+  const fill=(c,op)=>{if(op>.005){g.globalAlpha=op;fbox(0,0,W,H,c)}};
+  fill('#8496a6',cover*.55);fill('#f87a38',.31*warm);fill('#071430',.84*night);
+  fill('#759eb8',.14*sm(3800,26000,z));
+  g.restore();
+}
 function scene(out,w,h,alt,time,s={},weather={},viewer=false){
  viewWidth=w;viewHeight=h;light=s;z=max(0,alt);t=time;
  wind=Number.isFinite(weather.wind)?weather.wind:10;
@@ -575,19 +729,11 @@ function scene(out,w,h,alt,time,s={},weather={},viewer=false){
  // Draw the distant sky behind the island silhouettes below cloud base.
  const low=z<110;
  const horizonY=R(cam.horizon)*h/H;
- const tintBuf=a=>{
-  g.save();g.globalCompositeOperation='source-atop';
-  const fill=(c,op)=>{if(op>.005){g.globalAlpha=op;fbox(0,0,W,H,c)}};
-  fill('#8496a6',cover*.55);fill('#f87a38',.31*warm);fill('#071430',.84*night);
-  fill('#759eb8',.14*sm(3800,26000,z));
-  g.restore();
-  void a;
- };
  if(low)WindClouds.draw(out,w,h,z,s,"water",time,wind,viewer);
  // Snapshot live sky (clouds, sun, moon, Milky Way & stars) before ocean covers below horizon.
  const skySnap=WindWorld.surface?.captureSky?.(out,w,h,horizonY)||null;
  ocean(cam);
- tintBuf();
+ tintScene(s);
  out.save();out.imageSmoothingEnabled=false;
  out.drawImage(buf,0,0,w,h);
  out.restore();
@@ -604,7 +750,7 @@ function scene(out,w,h,alt,time,s={},weather={},viewer=false){
   draw(a,mod(t*29+20,W+70)-35,cam.py(1060,63)-a.height*k,a.width*k,a.height*k);
   g.globalAlpha=1
  }
- tintBuf();
+ tintScene(s);
  out.save();out.imageSmoothingEnabled=false;
  out.drawImage(buf,0,0,w,h);out.restore()
  return low?0:WindClouds.draw(out,w,h,z,s,"water",time,wind,viewer)

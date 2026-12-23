@@ -348,12 +348,7 @@ window.Kilimanjaro = (() => {
    }
   })
  }
- // 32-frame high-craft double-suspension rotary-gallop African cheetah (Acinonyx jubatus).
- // 216x104 px design space, ground line y=95, 76 design units per metre, facing right.
- // Anatomically modeled after real cheetah sprint photography: pale golden-sand coat,
- // dense crisp black spots over body/neck/limbs, scruffy shoulder mane, small rounded head
- // with tear-stripe and open panting mouth, deep chest + sharp waist tuck, bold ringed tail,
- // and true double-suspension gallop (arched rainbow coil + flat swooping extension + pitched hind drive).
+ // A stride has two airborne phases and four staggered contacts.
  const CHEETAH_FRAMES=32;
  // [stifleX, stifleY, hockX, hockY, pawX, pawY] relative to hip.
  const cheetahHind=[
@@ -402,23 +397,19 @@ window.Kilimanjaro = (() => {
   [77,49.2, 144,45.4, -1.5, -5.4], // 10: soaring into full extension
   [78,48.8, 144,46.6, -1.8, -7.0]  // 11: full horizontal extension
  ];
- // Deterministic well-spaced cheetah spot map [u along spine 0..1, v depth 0..1].
- // Guarantees generous golden-sand fur around EVERY dot so spots NEVER merge into vertical bars!
+ // Irregular coat markings fixed to the moving ribcage.
  const cheetahSpots=(()=>{
   const list=[];
-  const rows=3;
-  for(let r=0;r<rows;r++){
-   const cols=r===1?9:10;
-   for(let j=0;j<cols;j++){
-    const idx=r*19+j*11+5;
-    const u=0.05+(j+(r%2?0.50:0.08))/cols*0.90+(hash(idx)-.5)*0.018;
-    const v=0.14+r*0.29+(hash(idx+13)-.5)*0.04;
-    if(u<0.03||u>0.96||v<0.08||v>0.82)continue;
-    list.push([u,v]);
-   }
+  for(let i=1;i<=310;i++){
+   const u=.025+.95*hash(i*23),v=.045+.81*hash(i*23+1);
+   if(list.every(([a,b])=>((u-a)*59)**2+((v-b)*15)**2>9.8))
+    list.push([u,v,hash(i*23+2)]);
   }
   return list;
  })();
+ const cadence=3.04,units=66,stance=.077;
+ // Start phase, foot position half-way through support, hind, near side.
+ const steps=[[.086,37,false,false],[.176,26,false,true],[.528,-17,true,true],[.618,-31,true,false]];
  function catmull(p0,p1,p2,p3,t){
   const t2=t*t,t3=t2*t;
   return .5*(2*p1+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t2+(-p0+3*p1-3*p2+p3)*t3);
@@ -437,8 +428,8 @@ window.Kilimanjaro = (() => {
   const py=v=>groundY+(v-95)*sc;
   // Authentic pale sunlit sand-gold cheetah palette
   const dark='#1d130c',spot='#26180f',mane='#a77f42',maneLit='#c89f5c',
-   farDeep='#6d502e',farMid='#9f7a46',farLit='#be975e',
-   shade='#b58a47',coat='#e3be6e',gold='#f0d285',lit='#fae8ab',cream='#f7eed3',white='#fffaf0',
+   farDeep='#493027',farMid='#86502e',farLit='#be7c3f',
+   shade='#a45b2b',coat='#e59638',gold='#f6b74e',lit='#ffda83',cream='#f7eed3',white='#fffaf0',
    mouth='#b34a46',amber='#f2be35';
   function dot(cx,cy,col){
    sink.box(round(px(cx)),round(py(cy)),1,1,col);
@@ -522,23 +513,30 @@ window.Kilimanjaro = (() => {
   const arch=sp[4],coilNorm=sat((arch+1.8)/15.6);
   const pitch=hipY-chestY;
   const midX=(hipX+chestX)*.5;
-  const midY=(hipY+chestY)*.5-arch;
+  const midY=(hipY+chestY)*.5-arch*1.6;
   const spX=u=>(1-u)*(1-u)*(hipX-5)+2*(1-u)*u*midX+u*u*(chestX+5);
   const spY=u=>(1-u)*(1-u)*(hipY-4.8)+2*(1-u)*u*(midY-6.2)+u*u*(chestY-6.0);
   // Iconic greyhound depth profile: muscular rump -> sharply tucked lean waist -> deep narrow lung chest!
   const torsoDepth=u=>{
-   if(u<.20)return 14.4+sin(u/.20*PI*.5)*1.4;
-   if(u<.52)return 15.8-(u-.20)/.32*5.6; // lean tucked-up waist (~10.2 px)
-   return 10.2+pow((u-.52)/.48,.78)*10.2; // deep powerful lung chest (~20.4 px)
+   return 12.8+5.7*Math.exp(-((u-.1)**2)/.028)+10.6*Math.exp(-((u-.82)**2)/.052);
   };
   function drawLeg(isHind,isNear){
    const keys=isHind?cheetahHind:cheetahFore;
-   const phaseOff=isHind?(isNear?.085:0):(isNear?0:.085);
-   const ox=isHind?hipX+(isNear?0:2.2):chestX+(isNear?0:-2.2);
-   const oy=isHind?hipY+(isNear?1.2:3.6):chestY+(isNear?2.0:4.2);
-   const k=sampleCheetah(keys,p+phaseOff);
-   const jx=ox+k[0],jy=oy+k[1],kx=ox+k[2],ky=oy+k[3];
-   const fx=ox+k[4],fy=min(95,oy+k[5]);
+   const [start,centre]=steps[isHind?(isNear?2:3):(isNear?1:0)];
+   const age=mod(p-start+.5,1)-.5;
+   const ox=isHind?hipX+(isNear?0:2):chestX+(isNear?0:-2);
+   const oy=isHind?hipY+2:chestY+3;
+   const k=sampleCheetah(keys,p+(isHind?.624:.206)-start-stance*.5);
+   // Sweep the planted paw back at ground speed. Blend the carpus/hock
+   // into that trajectory before touchdown and just after toe-off.
+   const support=sm(-.065,0,age)*(1-sm(stance,stance+.065,age));
+   const travel=cruise*units/cadence;
+   const aim=108+centre-(min(stance+.016,max(-.016,age))-stance*.5)*travel;
+   const fx=ox+k[4]+(aim-ox-k[4])*support;
+   const fy=min(93,oy+k[5])*(1-support)+93*support;
+   const dx=fx-ox-k[4],dy=fy-oy-k[5];
+   const jx=ox+k[0]+.32*dx,jy=oy+k[1]+.34*dy;
+   const kx=ox+k[2]+.76*dx,ky=oy+k[3]+.7*dy;
    const main=isNear?coat:farMid,deep=isNear?shade:farDeep,hi=isNear?gold:farLit,spCol=isNear?spot:dark;
    if(isHind){
     seg(ox,oy,jx,jy,isNear?7.6:5.8,isNear?4.4:3.6,deep);
@@ -573,15 +571,15 @@ window.Kilimanjaro = (() => {
   // 1. Far-side limbs cleanly behind torso
   drawLeg(true,false);drawLeg(false,false);
   // 2. Long thick flat-rudder tail with crisp dark rings + bright white tip
-  const tailLift=sat(pitch/8.5)*14.0-coilNorm*12.0+2.5;
+  const tailLift=5+sin(a-1.9)*7;
   let tx=hipX-4.5,ty=hipY-3.4;
   for(let i=1;i<=18;i++){
    const u=i/18,nx=hipX-4.5-u*60;
-   const rudder=pow(u,1.45)*(-tailLift)+sin(a-u*2.8+.3)*(2.6+2.8*u);
+   const rudder=pow(u,1.45)*(-tailLift)+sin(a-u*3.1+.3)*(4+4.6*u)+sin(u*PI)*5;
    const ny=hipY-3.4+rudder-u*2.0;
    const r0=2.8-.65*(i-1)/18,r1=i>=17?2.2:2.8-.65*u;
-   const isBand=i===8||i===10||i===12||i===14||i===16;
-   const col=i>=17?white:isBand?dark:i>=14?cream:coat;
+   const isBand=i===10||i===12||i===14||i===16;
+   const col=i>=17?cream:isBand?dark:i>=14?cream:coat;
    seg(tx,ty,nx,ny,r0,r1,col);
    if(i<=6){
     stroke(lit,[tx,ty-r0*.68,nx,ny-r1*.68],.85);
@@ -596,7 +594,7 @@ window.Kilimanjaro = (() => {
    topPts.push(sx,sy);botPts.unshift(sx,sy+torsoDepth(u));
   }
   fillPoly(coat,[...topPts,...botPts]);
-  disk(hipX-1,hipY+1.2,8.8,6.8,coat);
+  disk(hipX-1,hipY+2,10,9,coat);
   disk(chestX+2,chestY+2.4,9.8,9.4,coat);
   // Sunlit golden back, warm flank shading, fluffy cream belly fringe
   for(let i=1;i<=16;i++){
@@ -615,16 +613,15 @@ window.Kilimanjaro = (() => {
   const scapY=chestY-4.2-1.2*max(0,pitch/8);
   disk(chestX+.4,chestY+2.0,7.8,7.6,coat);
   disk(chestX-1.0,scapY+2.2,5.6,3.8,gold);
-  // 5. Crisp individually separated cheetah spots across golden-sand coat (zero zebra bars!)
-  for(const [u,v] of cheetahSpots){
-   const sx=spX(u),sy=spY(u),d=torsoDepth(u);
-   speck(sx,sy+d*(.10+v*.72),spot,sc>=1.0&&((u*13+v*7)%1>.72));
+  for(const [u,v,size] of cheetahSpots){
+   const sx=spX(u),sy=spY(u)+torsoDepth(u)*v;
+   if(size>.75)disk(sx,sy,1,1,spot);
+   else speck(sx,sy,spot,size>.19);
   }
-  spotSegment(hipX-3,hipY,hipX+4,hipY+5,3,2.8,spot,2);
-  spotSegment(chestX-4,chestY,chestX+4,chestY+6,3,3.0,spot,4);
+  spotSegment(hipX-8,hipY-1,hipX-6,hipY+9,3,1.2,spot,2);
   // 6. Sleek neck + SUBTLE golden-amber nape ruff (natural cheetah ridge, NO dark-brown mohawk!)
   const headX=chestX+20.5-1.2*coilNorm;
-  const headY=chestY-5.6-max(0,pitch)*.16+.5*sin(a+.5)-lift*.42;
+  const headY=38.5+.43*(chestY-43)+.7*sin(a+.5);
   fillPoly(coat,[chestX-2,chestY-7.2,headX-4.6,headY-4.2,headX+.5,headY+4.4,chestX+7.5,chestY+9.4]);
   stroke(lit,[chestX-1,chestY-7.2,headX-4.2,headY-4.3],1.1);
   stroke(cream,[chestX+6.8,chestY+8.6,headX-.5,headY+4.6],1.8);
@@ -640,10 +637,10 @@ window.Kilimanjaro = (() => {
   spotSegment(chestX+4,chestY-2.6,headX-3,headY-.8,3,1.4,spot,1);
   spotSegment(chestX+6,chestY+2.4,headX-2,headY+2.8,2,1.2,spot,3);
   // 7. Compact rounded cheetah head with natural proportions & clean facial markings
-  disk(headX-4.4,headY-4.6,2.3,2.5,dark);
+  disk(headX-5.5,headY-5.8,3.3,2.8,dark);
   disk(headX-3.6,headY-4.2,1.3,1.4,coat);
   dot(headX-3.3,headY-4.1,cream);
-  disk(headX,headY,7.2,5.4,coat);
+  disk(headX,headY,8.3,6.2,coat);
   disk(headX-1.0,headY-2.3,4.6,2.1,gold);
   stroke(lit,[headX-4.4,headY-3.9,headX+1.2,headY-4.8,headX+4.5,headY-3.2],1.0);
   // Short blunt muzzle + subtle open panting mouth with white chin
@@ -655,7 +652,7 @@ window.Kilimanjaro = (() => {
   // Compact dark nose pad
   disk(headX+10.0,headY+.3,1.4,1.1,dark);
   // Thin iconic black malar tear-stripe cleanly sweeping from inner eye to mouth corner
-  stroke(dark,[headX+4.4,headY-.2,headX+6.0,headY+1.4,headX+7.2,headY+2.9],1.0);
+  stroke(dark,[headX+3.4,headY-1,headX+3.9,headY+1.4,headX+6.2,headY+3],2.1);
   // Natural sleek feline eye surrounded by golden fur (NO giant cartoon black square!)
   const ex=round(px(headX+2.6)),ey=round(py(headY-1.9));
   sink.box(ex,ey,2,1,dark); // sleek dark brow / upper lash
@@ -667,12 +664,21 @@ window.Kilimanjaro = (() => {
   speck(headX-3.0,headY-.9,spot,false);
  }
  function cheetah(frame){
-  const fi=mod(round(frame),CHEETAH_FRAMES);
-  const key='cheetah'+fi;
+  // Half-frames keep the gallery's 32-frame convention.
+  const fi=mod(round(frame*2),CHEETAH_FRAMES*2),key='cheetah'+fi;
   if(atlas.has(key))return atlas.get(key);
-  const canvas=art(216,104,({box})=>paintCheetah({box:(x,y,w,h,col)=>box(x,y,w,h,col.slice(1))},108,95,1,fi/CHEETAH_FRAMES));
-  atlas.set(key,canvas);
-  return canvas;
+  const canvas=art(216,104,({box,buf,w})=>{
+   paintCheetah({box:(x,y,a,b,col)=>box(x,y,a,b,col.slice(1))},108,95,1,fi/(CHEETAH_FRAMES*2));
+   // Thin warm silhouette, lighter on the sun-facing contour.
+   const edge=ink('673d25'),rim=ink('995529');
+   for(let i=w;i<buf.length-w;i++){
+    if(buf[i])continue;
+    if((buf[i-w]|buf[i-1]|buf[i+1])>>>24)buf[i]=1;
+    else if(buf[i+w])buf[i]=2;
+   }
+   for(let i=w;i<buf.length;i++)if(buf[i]===1||buf[i]===2)buf[i]=buf[i]===1?edge:rim;
+  });
+  atlas.set(key,canvas);return canvas;
  }
 
  // A row's projection uses world positions, never screen-space respawning.
@@ -1106,7 +1112,7 @@ window.Kilimanjaro = (() => {
     }
     const bounce=sin(clock*14)*.6+cos(clock*9)*.34;
     draw(jeep(floor(mod(clock*19,4)),mod(i+lane,2)),x-47*s,baseline-(46+bounce)*s,94*s,48*s,dir===-1);
-    if(state.night>.48){c.fillStyle='#ffe5a3';c.fillRect(round(x+dir*37*s),round(baseline-18*s),max(1,round(s*4)),max(1,round(s*2)))}
+    if(state.night>.48){c.fillStyle='#fff0c5';c.fillRect(round(x+dir*37*s),round(baseline-18*s),max(1,round(s*4)),max(1,round(s*2)))}
    }
   }
  }
@@ -1202,111 +1208,83 @@ window.Kilimanjaro = (() => {
    time:tick,env:surfEnv,...surfCam
   });
  }
- // Cinematic close-up racing cheetah sprinting alongside the glider at ~100 km/h on the savanna floor.
- // Strictly anchored in world ground coordinates (y=0); shrinks & exits naturally on climb.
- // Exact rotary gallop contact order: farFore -> nearFore -> [collected air] -> nearHind -> farHind -> [extended air]
- const pawContacts=[.15,.24,.59,.68];
+ // All particles use the position of the paw at birth, even on a paused
+ // frame or after a viewer seek. No persistent particle list.
  function cheetahPos(t){
-  const along=t*cruise;
-  const lead=.95+1.05*sin(t*.38+.5)+.40*sin(t*.91+1.9);
-  const d=8.4+.38*sin(t*.31+1.2)+.16*cos(t*.77);
-  return {x:along+lead,d};
+  return {x:t*cruise+.56+1.05*sin(t*.55+.2)+.38*sin(t*1.22+1.7),
+          d:8.55+.36*sin(.48*t+1)+.16*cos(.92*t)};
+ }
+ function soilCloud(id){
+  const key='soil'+mod(id,7);
+  if(atlas.has(key))return atlas.get(key);
+  const random=rng(881+mod(id,7)*217);
+  const lobes=[[27,16,24,10],[19,13,12,9],[37,14,13,10]];
+  for(let j=0;j<12;j++)lobes.push([7+random()*42,8+random()*14,4+random()*7,3+random()*6]);
+  const img=art(56,32,({pt})=>{
+   for(let y=0;y<32;y++)for(let x=0;x<56;x++){
+    let d=0;
+    for(const [cx,cy,rx,ry] of lobes)d=max(d,1-((x-cx)/rx)**2-((y-cy)/ry)**2);
+    if(d<=0)continue;
+    const light=y+.15*x+random()*2;
+    const colour=ink(light<14?'fff0c5':light<20?'ffda99':light<25?'df9a58':'ae673d');
+    const a=round(5*sqrt(d)*(.76+random()*.24))*41;
+    pt(x,y,(colour&0xffffff)|(a<<24));
+   }
+  });
+  atlas.set(key,img);return img;
  }
  function racingCheetah(){
   const f=WindWorld.lens(ww,hh),eye=cameraEye(alt);
-  const along=clock*cruise,pos=cheetahPos(clock),cx=pos.x,cd=pos.d;
-  const k=f/cd,sc=k/76;
-  const py=round(horizon+f*(eye/cd+cd/earth));
-  if(py-106*sc>hh+18||py<horizon)return;
-  const px=ww*.5+(cx-along)*k;
-  if(px+130*sc<0||px-130*sc>ww)return;
-  const freq=2.85,stride=clock*freq+.12*sin(clock*.38+.5);
-  const p=mod(stride,1),a=2*PI*p,coil=max(0,-cos(a-.25)),air=.5+.5*cos(2*a-.18);
-  // 1. Dynamic contact shadow matching agile cheetah silhouette & double-suspension flight
-  const rx=(54-12*coil)*sc,ry=max(2,4.4*sc);
-  shadow(px+2*sc,py,rx,ry,(.32-.12*air)*(1-.52*sat(state.cover||0)));
-  // 2. Lush sunlit billowing savanna dust plume directly behind & trailing across the left frame!
-  // Sampled across the ACTUAL visible 0..0.46s (0..13m) corridor so the cloud stays rich on screen
-  // instead of flying off-screen in 0.15s like before.
-  const wet=sat(state.wet||0),fog=state.kind==='fog';
-  const night=sat(state.night||0);
-  const dustVis=(fog?.42:1)*(1-.45*wet)*(1-.42*night);
-  const cBase=wet>.45?'#7a6349':night>.5?'#6a635d':'#ad9062';
-  const cMid=wet>.45?'#9b8368':night>.5?'#8e857a':'#d9be90';
-  const cCore=wet>.45?'#baa48a':night>.5?'#b1a89a':'#f1ddba';
-  const cLit=wet>.45?'#d3c2ab':night>.5?'#cbc2b4':'#fff7e3';
-  function puff(cx0,cy0,rx0,ry0,alpha){
-   if(alpha<.02||rx0<2||ry0<2)return;
-   const x=round(cx0),y=round(cy0),rxp=round(rx0),ryp=round(ry0);
-   if(x+rxp<0||x-rxp>ww||y+ryp<0||y-ryp>hh)return;
-   // Stepped organic pixel-art cloud billow (never a flat box!)
-   c.globalAlpha=alpha*.58;c.fillStyle=cBase;
-   c.fillRect(x-rxp,y-round(ryp*.2),rxp*2,max(2,round(ryp*.85)));
-   c.fillRect(x-round(rxp*.78),y+round(ryp*.5),round(rxp*1.56),max(1,round(ryp*.28)));
-   c.globalAlpha=alpha*.86;c.fillStyle=cMid;
-   c.fillRect(x-rxp,y-round(ryp*.52),rxp*2,max(2,round(ryp*.9)));
-   c.fillRect(x-round(rxp*.72),y-round(ryp*.92),round(rxp*1.44),max(2,round(ryp*.5)));
-   c.globalAlpha=alpha*.95;c.fillStyle=cCore;
-   c.fillRect(x-round(rxp*.82),y-round(ryp*.72),max(2,round(rxp*1.64)),max(2,round(ryp*.72)));
-   c.fillRect(x-round(rxp*.5),y-ryp,max(2,round(rxp)),max(1,round(ryp*.42)));
-   c.globalAlpha=alpha*.88;c.fillStyle=cLit;
-   c.fillRect(x-round(rxp*.62),y-round(ryp*.95),max(2,round(rxp*1.24)),max(1,round(ryp*.36)));
-   c.fillRect(x-round(rxp*.32),y-ryp-1,max(2,round(rxp*.64)),max(1,round(ryp*.24)));
-  }
-  const dustRate=62,slot=floor(clock*dustRate);
-  if(dustVis>.08){
-   for(let m=28;m>=0;m--){
-    const id=slot-m,birth=id/dustRate,age=clock-birth;
-    if(age<.005||age>.46)continue;
-    const u=age/.46,seed=id*317+91;
-    // Stay strictly in the visible wake behind the kicking hind paws (0.4m .. 12.5m back)
-    const distBack=.38+u*(7.2+hash(seed)*2.8)+age*(1.4+wind*.04);
-    const hitX=cx-distBack;
-    const hitD=cd+.14+(hash(seed+11)-.5)*.65+u*.52;
-    const hk=f/hitD,baseY=horizon+f*(eye/hitD+hitD/earth);
-    const liftM=.05+pow(u,.68)*(.20+hash(seed+7)*.22);
-    const dx=ww*.5+(hitX-along)*hk,dy=baseY-liftM*hk;
-    const radX=hk*(.18+u*(.36+.24*hash(seed+17)));
-    const radY=radX*(.38+.14*hash(seed+23));
-    const fade=sm(0,.06,u)*pow(1-u,.95)*dustVis*.48;
-    puff(dx,dy,radX,radY,fade);
-   }
-   // Crisp earth clods & sunlit hoof-kick sparks at each footfall
-   for(let leg=0;leg<4;leg++){
-    const rel=stride-pawContacts[leg],stepId=floor(rel);
-    const age=mod(rel,1)/freq;
-    if(age>.22||age<0)continue;
-    const isFore=leg>=2,pawOff=isFore?.32:-.48;
-    const u=age/.22,cnt=wet>.4?4:7;
-    for(let j=0;j<cnt;j++){
-     const id=stepId*173+leg*41+j*19;
-     const driftX=cx+pawOff-u*(.8+hash(id)*3.4);
-     const liftM=.03+sin(PI*min(1,u*.9))*(.18+hash(id+7)*.34);
-     const dx=round(ww*.5+(driftX-along)*k),dy=round(py-liftM*k);
-     if(dx<-16||dx>ww+16||dy<0||dy>hh)continue;
-     const rad=max(1,round(k*(.028+u*(.05+.05*hash(id+13)))));
-     c.globalAlpha=dustVis*(1-u)*(j<2?.78:.65);
-     c.fillStyle=j<2?'#69482d':hash(id+29)<.45?cCore:cLit;
-     c.fillRect(dx-rad,dy-max(1,round(rad*.6)),max(2,round(rad*1.9)),max(1,round(rad*1.1)));
+  const along=clock*cruise,pos=cheetahPos(clock),k=f/pos.d,sc=k/units;
+  const py=round(horizon+f*(eye/pos.d+pos.d/earth));
+  if(py-100*sc>hh||py<horizon)return;
+  const px=ww*.5+(pos.x-along)*k;
+  const stride=clock*cadence,p=mod(stride,1);
+  const sun=1-.58*sat(state.cover||0);
+  const wet=max(sat(state.wet||0),state.kind==='storm'?1:state.kind==='rain'?.8:0);
+  const dry=(1-wet*.96)*(state.kind==='fog'?.55:1);
+  const air=.5+.5*cos(4*PI*p+.42);
+  shadow(px+7*sc,py,(48+8*cos(2*PI*p))*sc,4.2*sc,(.43-.14*air)*sun);
+  c.save();
+  for(let leg=0;leg<4;leg++){
+   const [start,offset,hind]=steps[leg],index=floor(stride-start);
+   for(let prev=1;prev>=0;prev--){
+    const birth=(index-prev+start)/cadence,age=clock-birth;
+    if(age>.63)continue;
+    const hit=cheetahPos(birth);
+    const x=hit.x+(offset+stance*.5*cruise*units/cadence)/units;
+    const scale=f/hit.d,X=ww*.5+(x-along)*scale,Y=horizon+f*(eye/hit.d+hit.d/earth);
+    if(X<-scale*2.5||X>ww+scale*2)continue;
+    const seed=(index-prev)*271+leg*41;
+    if(age<.052)shadow(X,Y,.12*scale,.025*scale,.6*(1-age/.052));
+    // Amber wisps grow out of the denser ochre kick. Front paws
+    // scuff a smaller volume than the two driving rear paws.
+    for(let j=0;j<4&&dry>.06;j++){
+     const id=seed+j*13,v=age-j*.009;
+     if(v<=0)continue;
+     const u=sat(v/.56),strength=hind?1:.66;
+     const radius=(.071+sqrt(u)*(.55+.43*hash(id)))*scale*strength;
+     const rise=(.015+(1-Math.exp(-v*6))*(.18+.52*hash(id+3)))*scale*strength;
+     const drift=((1.7+hash(id+4)*3+wind*.045)*v-1.94*(1-Math.exp(-v*7)))*scale;
+     c.globalAlpha=dry*(1-u)**1.6*sm(0,.026,v)*strength*.77;
+     draw(soilCloud(id),X-drift-radius*1.4,Y-rise-radius*.72,radius*2.8,radius*1.48);
+    }
+    for(let j=0;j<(hind?11:6);j++){
+     const id=seed+13*j,v=age-.014*hash(id);
+     const height=v*((.5+1.7*hash(id+7))*(1-wet*.55)-5.8*v);
+     if(v<0||height<=0)continue;
+     const dx=X-v*(1.1+hash(id+8)*6)*scale,dy=Y-height*scale;
+     c.globalAlpha=.86*(1-sm(.16,.37,v));
+     c.fillStyle=j%3===0?'#744027':j%3===1?'#ffe6aa':'#bc733d';
+     c.fillRect(round(dx),round(dy),max(1,round(scale*(.012+.028*hash(id+9)))),max(1,round(.018*scale)));
     }
    }
-   c.globalAlpha=1;
   }
-  // 3. Paint cheetah directly at crisp native screen pixel resolution with smooth continuous 60 FPS phase!
-  c.save();c.imageSmoothingEnabled=false;
-  paintCheetah({box:(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}},px,py,sc,p);
+  c.globalAlpha=1;
+  const image=cheetah(p*CHEETAH_FRAMES);
+  const width=round(image.width*sc),height=round(image.height*sc);
+  draw(image,round(px-width/2),py-round(95*height/image.height),width,height);
   c.restore();
-  // 4. Low foreground dust curl directly enveloping the rear kicking paws (depth integration from photo!)
-  if(dustVis>.08){
-   for(let j=0;j<5;j++){
-    const id=floor(clock*24-j)*131+17;
-    const u=(j+mod(clock*24,1))/5;
-    const dx=px-(26+u*56)*sc;
-    const dy=py-(4+pow(u,.7)*14+hash(id)*8)*sc;
-    puff(dx,dy,(10+u*16)*sc,(6+u*8)*sc,dustVis*(1-u*.75)*.50);
-   }
-   c.globalAlpha=1;
-  }
  }
  function scene(out,w,h,z,t,s,still=false,windSpeed=0){
   begin(w,h,z,t,s,windSpeed);

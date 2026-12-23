@@ -71,7 +71,7 @@ assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
  for(const name of ['horizons043','antarctica','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives','graphics035']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const versions={steppe:'0.4.60.3','steppe-horses':'0.4.39',graphics035:'0.4.60.7',valleys:'0.4.60.3',tokio:'0.4.60.4',kilimanjaro:'0.4.60.11',maldives:'0.4.60.7',enf:'0.4.60.3',world036:'0.4.60.7',canyon:'0.4.60.4',horizons043:'0.4.60.3',viewer03:'0.4.60.1',scenery:'0.4.60.5',antarctica:'0.4.60.7'};
+  const versions={steppe:'0.4.60.3','steppe-horses':'0.4.39',graphics035:'0.4.60.7',valleys:'0.4.60.3',tokio:'0.4.60.4',kilimanjaro:'0.4.60.12',maldives:'0.4.60.8',enf:'0.4.60.3',world036:'0.4.60.7',canyon:'0.4.60.4',horizons043:'0.4.60.3',viewer03:'0.4.60.1',scenery:'0.4.60.5',antarctica:'0.4.60.7'};
   const version=versions[name]||'0.4.43';
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }
@@ -204,6 +204,9 @@ assert.strictEqual(sav.cheetah(0),sav.cheetah(32),'cheetah frame should wrap det
 const cheetahFrames=new Set(Array.from({length:32},(_,i)=>sav.cheetah(i)));
 assert.equal(cheetahFrames.size,32,'cheetah should cache 32 distinct gallop frames');
 assert.equal(sav.cheetah(0).width,216);
+const cheetahSubframes=new Set(Array.from({length:64},(_,i)=>sav.cheetah(i*.5)));
+assert.equal(cheetahSubframes.size,64);
+assert.strictEqual(sav.cheetah(-.5),sav.cheetah(31.5));
 for(let k=0;k<4;k++)assert(sav.savannaProp(k,0).width>30,'savannaProp '+k);
 for(const alt of [0,10,120,800,12000,32000]){
  sav.scene(forestContext,384,216,alt,4.2,{kind:'clear',cover:0,night:0,wet:0},false,12);
