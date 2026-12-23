@@ -284,11 +284,11 @@ body[data-screen=game] #depth-hud strong{
  text-shadow:0 1px 4px rgba(8,20,32,0.85),0 0 10px rgba(8,20,32,0.42)!important;
 }
 #game .question-card,#game #result{
- top:var(--lagoon-y, 38%)!important;
+ top:50%!important;
  left:50%!important;
  transform:translate(-50%,-50%)!important;
  border-radius:0!important;
- background:rgba(24,42,58,0.86)!important;
+ background:rgba(24,42,58,0.88)!important;
  backdrop-filter:blur(12px)!important;
  -webkit-backdrop-filter:blur(12px)!important;
  border:1px solid var(--ui-border-strong)!important;
