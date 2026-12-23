@@ -1,4 +1,4 @@
-const sceneryBuild2067="0.4.57";
+const sceneryBuild2067="0.4.58";
 const rarityColors=['#657080','#C5D2DE','#50F5B0','#57B9FF','#FF4055','#A58AFF','#FFD45C'];
 function rarityHUD(value){
  const el=document.getElementById('total');
@@ -338,14 +338,14 @@ const WindClouds=(()=>{
     l.ray=disc>0&&(dz>0||slope<0)?(dz>0?2*dz/(slope+sqrt(disc)):2*dz/(slope-sqrt(disc))):-1
    }
    for(let x=0;x<w;x++,i++){
-    if(compatible&&(repeat||(x+y*3+phase)%lanes!==0)&&previousClip[i]===depthLimit[i])continue;
+    if(compatible&&!flight.moving&&!refresh[i]&&(repeat||(x+y*3+phase)%lanes!==0)&&previousClip[i]===depthLimit[i])continue;
     previousClip[i]=depthLimit[i];
     const main=rgba[i],A=main>>>24;
     let near=0,far=0,nearTone=0,farTone=0;
     for(const l of decks){
      if(!l.thin)continue;
      const d=l.ray;
-     if(!(d>0&&d<l.maxDist&&d<depthLimit[i]))continue;
+     if(!(d>0&&d<l.maxDist&&d<depthLimit[i]&&d<85000+9*eye))continue;
      const closer=eye>l.alt;
      if(A>=250&&(!closer||storm))continue;
      const opacity=(storm?1-A/255:1)*sheet(l,travel+(x+.5-w*.5)*d/f,d)*l.alpha*(1-smooth((d/l.maxDist-.33)*1.5))
@@ -426,7 +426,7 @@ const WindClouds=(()=>{
  // tree tops and roofs. They use the dimensions of the map, not of the overlay.
  let clipTop;
  function block(terrain,w,h,far){
-  depthLimit.fill(far);
+  depthLimit.fill(Infinity);
   if(!terrain?.cloudEdge)return;
   const last=terrain.cloudBand(far);
   if(!clipTop||clipTop.length!==w)clipTop=new Int32Array(w);
@@ -458,17 +458,28 @@ const WindClouds=(()=>{
     (min(255,round((b-warm*55*q)*(1-.7*night)))<<16)
   }
  }
+ // History stores original ray hits. Reproject from the last sample,
+ // never recursively from a resampled pixel. Only the clouds scale down.
+ let hits,history,sourceY,refresh,flight;
  function march(w,h,mid,f,eye,travel,far,night,warm,id,kind,time){
   // During level flight the far field moves by less than a pixel over
   // several frames. Refresh interleaved rays and all changing silhouettes.
   const cached=skyCache;
-  const key=[id,kind,eye,mid,f,round(warm*20),round(night*20)].join('/');
-  const compatible=cached&&key===cached.key&&time>=cached.time&&time-cached.time<.1&&abs(travel-cached.x)<4;
-  const repeat=compatible&&cached.time===time&&cached.x===travel;
-  const lanes=compatible?min(8,max(2,floor(6/(.42+abs(travel-cached.x))))):1;
-  if(!compatible){rgba.fill(0);phase=0}
+  const key=[id,kind,f,round(mid*2),flight.moving,round(warm*20),round(night*20)].join('/');
+  const dz=cached?eye-cached.eye:0;
+  const compatible=cached&&key===cached.key&&time>=cached.time&&time-cached.time<.15&&abs(travel-cached.x)<8&&abs(dz)<95;
+  const repeat=compatible&&cached.time===time&&cached.x===travel&&!dz;
+  if(!hits||hits.length!==w*h){
+   hits=new Float32Array(w*h);history=new Uint32Array(w*h);
+   sourceY=new Float32Array(w*h);refresh=new Uint8Array(w*h)
+  }
+  const lanes=compatible?(flight.moving?abs(dz)>38?2:4:8):1;
+  if(!compatible){rgba.fill(0);history.fill(0);hits.fill(0);phase=0}
   else if(!repeat)phase=(phase+1)&1023;
-  skyCache={time,key,x:travel};
+  skyCache={time,key,x:travel,eye};
+  // A changed camera pitch invalidates the old projection.
+  const camera=eye;
+  refresh.fill(0);
   const y0=baseY-span*.035,y1=baseY+span*1.045;
   const inv=1/span,delta=1/scale,extinction=delta*.06;
   lightRamp(night,warm);
@@ -481,6 +492,9 @@ const WindClouds=(()=>{
   const fringe=max(layerMist,immersion,.64*smooth((here+.24)*4.6),
     foggy?.52*(1-smooth(eye/560)):0);
   for(let y=0;y<h;y++){
+   if(compatible&&flight.moving){
+    rgba.fill(0,y*w,(y+1)*w);
+   }
    const m=(mid-y-.5)/f;
    // Intersect with the curved upper boundary. Skip empty sky and ground.
    const disc=m*m+4*(y1-eye)/diameter;
@@ -495,13 +509,21 @@ const WindClouds=(()=>{
    for(let x=0,i=y*w;x<w;x++,i++){
     const slope=(x+.5-width)/f,curve=(1+slope*slope)/diameter;
     const finish=min(end,depthLimit[i]);
-    if(compatible&&lastLimit[i]===depthLimit[i]&&(repeat||(x+3*y+phase)%lanes!==0))continue;
+    if(compatible&&lastLimit[i]===depthLimit[i]&&(repeat||(x+(flight.moving?0:3*y)+phase)%lanes!==0)){
+     if(!flight.moving)continue;
+     const shift=camera-sourceY[i],range=hits[i]||max(2200,abs(eye-baseY)*2);
+     const row=y-round(shift*f/max(1100,range)),p=row*w+x;
+     if(row>=0&&row<h&&abs(camera-sourceY[p])<180&&abs(shift)<180&&abs(shift)*f<range*3&&lastLimit[p]===depthLimit[i]&&(!hits[p]||hits[p]<finish)){
+      rgba[i]=history[p];continue
+     }
+    }
+    sourceY[i]=camera;history[i]=0;hits[i]=0;refresh[i]=1;
     lastLimit[i]=depthLimit[i];rgba[i]=0;
     if(first>=finish||coverage<=-1)continue;
     let light=0,through=1,rangeSum=0;
     let d=floor(first/baseStep)*baseStep;
     while(d<finish){
-     const step=baseStep;
+     const step=baseStep*(flight.moving&&d>32000?2:flight.moving&&d>16500?1.5:1);
      const segment=min(step,finish-d),D=d+step*.5;
      const altitude=eye+D*(m+D*curve),a=(altitude-baseY)*inv;
      if(a<-.035&&m+D*curve*2<0)break;
@@ -534,7 +556,7 @@ const WindClouds=(()=>{
     const opacity=mass*(1-.96*distance)*(1-smooth((range-far*.54)/(far*.46)));
     const level=tone+(0.254-tone)*immersion*.72;
     const index=max(0,min(126,round(level*24)*5));
-    rgba[i]=palette[index]|(round(255*opacity)<<24)
+    hits[i]=range;history[i]=rgba[i]=palette[index]|(round(255*opacity)<<24)
    }
   }
   thinLayers(w,h,mid,f,eye,travel,compatible,repeat,lanes);
@@ -584,7 +606,12 @@ const WindClouds=(()=>{
   profile(id,kind,base,time);
   strata(id,kind,base,eye,travel);
   const far=min(430000,85000+9*eye);
-  const Hc=WindWorld.detail.quality<.66?132:180,Wc=max(1,min(480,round(Hc*w/h)));
+  const delta=flight&&flight.id===id?abs(eye-flight.eye):0;
+  const moving=delta>.05&&delta<450;
+  const hold=moving?4:flight?.id===id&&delta<450&&time>flight.time?max(0,flight.hold-1):0;
+  flight={id,eye,time,hold,moving:hold>0};
+  const low=WindWorld.detail.quality<.66;
+  const Hc=hold?(low?96:120):(low?132:180),Wc=max(1,min(480,round(Hc*w/h)));
   prepare(Wc,Hc);
   block(terrain,Wc,Hc,far);
   const fy=focus*Hc/h,cy=mid*Hc/h;
