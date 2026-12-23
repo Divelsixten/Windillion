@@ -637,8 +637,424 @@ body[data-screen=game] #depth-hud strong{
 
 @media(prefers-reduced-motion:reduce){
  #intro .menu-mode{transition:none!important;transform:none!important}
+ #opt-a-shell #result.pop,#opt-a-shell #result.pop-strong{animation:none!important}
+}
+
+/* =====================================================================
+   Unified Option A In-Game HUD (67% opacity, 1px blur, integrated result)
+   ===================================================================== */
+@keyframes optAResultPop{
+ 0%{opacity:.2;transform:scale(.96)}
+ 60%{opacity:1;transform:scale(1.02)}
+ 100%{opacity:1;transform:scale(1)}
+}
+#game #opt-a-shell{
+ position:fixed!important;
+ top:clamp(10px,2.5vh,24px)!important;
+ left:50%!important;
+ right:auto!important;
+ transform:translateX(-50%)!important;
+ width:min(640px,calc(100vw - 128px))!important;
+ max-width:calc(100vw - 24px)!important;
+ max-height:calc(100dvh - 150px)!important;
+ overflow-y:auto!important;
+ overflow-x:hidden!important;
+ z-index:20!important;
+ display:flex!important;
+ flex-direction:column!important;
+ border-radius:0!important;
+ background:rgba(18,34,48,0.67)!important;
+ backdrop-filter:blur(1px)!important;
+ -webkit-backdrop-filter:blur(1px)!important;
+ border:1px solid rgba(186,214,232,0.42)!important;
+ border-top:2px solid #b8d6e6!important;
+ box-shadow:0 12px 32px rgba(4,12,20,0.40),inset 0 1px 0 rgba(220,238,248,0.16)!important;
+ color:#f4f9fd!important;
+ text-shadow:1px 1px 0 rgba(5,12,20,0.88),0 0 6px rgba(5,12,20,0.42)!important;
+ box-sizing:border-box!important;
+ transition:border-top-color .18s ease,box-shadow .18s ease!important;
+}
+#game[data-mode=result] #opt-a-shell{
+ border-top-color:var(--rarity,#b8d6e6)!important;
+ box-shadow:0 12px 32px rgba(4,12,20,0.42),inset 0 1px 0 rgba(220,238,248,0.18),0 0 22px color-mix(in srgb,var(--rarity,#b8d6e6) 15%,transparent)!important;
+}
+#game #opt-a-top{
+ display:grid!important;
+ grid-template-columns:minmax(84px,1fr) auto minmax(84px,1fr)!important;
+ align-items:center!important;
+ gap:10px!important;
+ padding:8px 14px!important;
+ border-bottom:1px solid rgba(186,214,232,0.28)!important;
+ flex:none!important;
+}
+#game .opt-a-alt,#game .opt-a-rar{
+ min-width:0!important;
+ display:flex!important;
+ flex-direction:column!important;
+ justify-content:center!important;
+}
+#game .opt-a-alt{align-items:flex-start!important;text-align:left!important}
+#game .opt-a-rar{align-items:flex-end!important;text-align:right!important}
+#game .opt-a-mid{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:center!important;
+ gap:5px!important;
+ padding:0 16px!important;
+ border-left:1px solid rgba(186,214,232,0.24)!important;
+ border-right:1px solid rgba(186,214,232,0.24)!important;
+ min-width:0!important;
+}
+#game #opt-a-shell #depth-hud,
+#game #opt-a-shell .hud-score{
+ position:static!important;
+ top:auto!important;
+ left:auto!important;
+ right:auto!important;
+ transform:none!important;
+ width:auto!important;
+ min-width:0!important;
+ max-width:100%!important;
+ background:none!important;
+ backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;
+ border:0!important;
+ box-shadow:none!important;
+ padding:0!important;
+ margin:0!important;
+ display:flex!important;
+ flex-direction:column!important;
+ gap:3px!important;
+}
+#game #opt-a-shell #depth-hud{align-items:flex-start!important;text-align:left!important}
+#game #opt-a-shell .hud-score{align-items:flex-end!important;text-align:right!important}
+body[data-screen=game].multi01 #game #opt-a-shell #depth-hud,
+body[data-screen=finish] #game #opt-a-shell #depth-hud{display:none!important}
+#game #opt-a-shell #depth-hud:before,
+#game #opt-a-shell .hud-score .eyebrow{
+ font-size:9px!important;
+ line-height:1!important;
+ letter-spacing:.14em!important;
+ color:#b7d0e0!important;
+ margin:0!important;
+}
+#game #opt-a-shell #depth-value,
+#game #opt-a-shell #total{
+ font-size:clamp(12px,1.35vw,16px)!important;
+ line-height:1.15!important;
+ color:#f8fcff!important;
+ white-space:nowrap!important;
+ margin:0!important;
+}
+#game #opt-a-shell #depth-gain:empty,
+#game #opt-a-shell #max-total:empty{display:none!important}
+#game #opt-a-shell #depth-gain{
+ font-size:10px!important;
+ line-height:1!important;
+ color:var(--rarity,#50f5b0)!important;
+ margin:0!important;
+}
+#game #opt-a-shell #max-total{
+ font-size:9px!important;
+ line-height:1!important;
+ color:#a9c7da!important;
+ margin:0!important;
+}
+#game #opt-a-shell #active-name{
+ position:static!important;
+ left:auto!important;
+ top:auto!important;
+ transform:none!important;
+ max-width:100%!important;
+ font-size:10px!important;
+ line-height:1.1!important;
+ letter-spacing:.1em!important;
+ color:#b8d6e6!important;
+ margin:0!important;
+ white-space:nowrap!important;
+ overflow:hidden!important;
+ text-overflow:ellipsis!important;
+}
+#game #opt-a-shell #active-name:empty{display:none!important}
+#game #opt-a-shell #segments{
+ position:static!important;
+ top:auto!important;
+ left:auto!important;
+ transform:none!important;
+ width:auto!important;
+ max-width:100%!important;
+ display:flex!important;
+ flex-wrap:nowrap!important;
+ justify-content:center!important;
+ align-items:center!important;
+ gap:3px!important;
+ margin:0!important;
+ padding:0!important;
+}
+#game #opt-a-shell #segments .segment{
+ width:11px!important;
+ height:11px!important;
+ flex:0 0 auto!important;
+ box-shadow:none!important;
+}
+#game #opt-a-shell #segments.many{gap:1px!important}
+#game #opt-a-shell #segments.many .segment{
+ width:clamp(3px,0.7vw,6px)!important;
+ height:9px!important;
+}
+#game #opt-a-shell #round-label{
+ position:static!important;
+ top:auto!important;
+ left:auto!important;
+ transform:none!important;
+ font-size:9.5px!important;
+ line-height:1.1!important;
+ letter-spacing:.1em!important;
+ color:#dceef8!important;
+ margin:0!important;
+ padding:0!important;
+ white-space:nowrap!important;
+ text-align:center!important;
+}
+#game #opt-a-body{
+ padding:12px 18px 14px!important;
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ text-align:center!important;
+ gap:6px!important;
+}
+#game #opt-a-shell .question-card,
+#game #opt-a-shell #result,
+#game #opt-a-shell #checking,
+#game #opt-a-shell #evaluation-error{
+ position:static!important;
+ top:auto!important;
+ left:auto!important;
+ right:auto!important;
+ bottom:auto!important;
+ transform:none!important;
+ width:100%!important;
+ max-width:100%!important;
+ height:auto!important;
+ max-height:none!important;
+ background:none!important;
+ backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;
+ border:0!important;
+ box-shadow:none!important;
+ border-radius:0!important;
+ padding:0!important;
+ margin:0!important;
+ overflow:visible!important;
+ box-sizing:border-box!important;
+}
+#game #opt-a-shell #feedback{display:contents!important}
+#game #opt-a-shell #feedback[hidden],
+#game #opt-a-shell #result[hidden],
+#game #opt-a-shell #checking[hidden],
+#game #opt-a-shell #evaluation-error[hidden]{display:none!important}
+#game #opt-a-shell .question-card .eyebrow{
+ display:block!important;
+ border:0!important;
+ padding:0!important;
+ margin:0 0 6px!important;
+ font-size:10px!important;
+ line-height:1.15!important;
+ letter-spacing:.13em!important;
+ color:#a9c7da!important;
+ text-transform:uppercase!important;
+}
+#game #opt-a-shell .question-card .eyebrow:empty{display:none!important}
+#game #opt-a-shell .question-card .category{
+ font-size:clamp(17px,2vw,23px)!important;
+ line-height:1.3!important;
+ color:#f8fcff!important;
+ margin:0!important;
+ overflow-wrap:anywhere!important;
+ text-shadow:1px 1px 0 rgba(5,12,20,0.88),0 0 8px rgba(5,12,20,0.45)!important;
+}
+#game #opt-a-shell .question-card .muted{display:none!important}
+#game #opt-a-shell #checking{
+ display:flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ gap:9px!important;
+ padding-top:8px!important;
+ border-top:1px solid rgba(186,214,232,0.22)!important;
+ font-size:12px!important;
+ color:#dceef8!important;
+}
+#game #opt-a-shell #evaluation-error{
+ padding-top:8px!important;
+ border-top:1px solid rgba(240,132,146,0.38)!important;
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ gap:8px!important;
+ font-size:12px!important;
+}
+#game #opt-a-shell #evaluation-error .actions{
+ display:flex!important;
+ flex-wrap:wrap!important;
+ justify-content:center!important;
+ gap:6px!important;
+}
+#game #opt-a-shell #result{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ gap:6px!important;
+ text-align:center!important;
+}
+#game #opt-a-shell #result.pop,
+#game #opt-a-shell #result.pop-strong{
+ animation:optAResultPop .26s ease-out both!important;
+}
+#game #opt-a-shell #result .result-top{
+ display:flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ gap:10px!important;
+ text-align:center!important;
+}
+#game #opt-a-shell #result .result-icon{
+ width:22px!important;
+ height:22px!important;
+ flex:none!important;
+ color:var(--rarity,#b8d6e6)!important;
+ filter:drop-shadow(0 0 6px color-mix(in srgb,var(--rarity,#b8d6e6) 45%,transparent))!important;
+}
+#game #opt-a-shell #result #verdict{
+ font-size:clamp(18px,2.2vw,25px)!important;
+ line-height:1.15!important;
+ letter-spacing:.08em!important;
+ color:var(--rarity,#f8fcff)!important;
+ text-shadow:0 0 12px color-mix(in srgb,var(--rarity,#b8d6e6) 30%,transparent),1px 1px 0 rgba(5,12,20,0.85)!important;
+ margin:0!important;
+}
+#game #opt-a-shell #result #round-score{
+ font-size:clamp(13px,1.4vw,16px)!important;
+ line-height:1.2!important;
+ color:var(--rarity,#dceef8)!important;
+ margin:3px 0 0!important;
+ text-shadow:1px 1px 0 rgba(5,12,20,0.85)!important;
+}
+#game #opt-a-shell #result #given-answer{
+ width:100%!important;
+ padding-top:7px!important;
+ margin:2px 0 0!important;
+ border-top:1px solid rgba(186,214,232,0.22)!important;
+ font-size:clamp(14px,1.6vw,18px)!important;
+ line-height:1.25!important;
+ color:#f8fcff!important;
+ overflow-wrap:anywhere!important;
+}
+#game #opt-a-shell #result #comment,
+#game #opt-a-shell #result #round-wait{
+ font-size:11px!important;
+ line-height:1.3!important;
+ color:#bdd2e0!important;
+ margin:0!important;
+}
+#game #opt-a-shell #result #comment:empty,
+#game #opt-a-shell #result #round-wait:empty{display:none!important}
+#game #opt-a-shell #vote{margin-top:4px!important}
+/* Keep legacy empty wrapper from adding layout/chrome */
+#game .round-panel{
+ background:none!important;
+ backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;
+ border:0!important;
+ box-shadow:none!important;
+ padding:0!important;
+}
+#game .hud{display:none!important}
+/* Settings gear stays tucked cleanly in top-right corner on desktop/tablet */
+@media(min-width:761px){
+ body[data-screen=game] #v17-settings{top:12px!important;right:12px!important}
+}
+@media(max-width:760px){
+ #game #opt-a-shell{
+  top:10px!important;
+  width:calc(100vw - 24px)!important;
+  max-height:calc(100dvh - 140px)!important;
+ }
+ body[data-screen=game] #v17-settings{
+  top:auto!important;
+  bottom:84px!important;
+  right:12px!important;
+ }
+ #game #opt-a-top{
+  grid-template-columns:minmax(64px,1fr) auto minmax(64px,1fr)!important;
+  padding:6px 10px!important;
+  gap:6px!important;
+ }
+ #game .opt-a-mid{padding:0 10px!important;gap:4px!important}
+ #game #opt-a-shell #segments .segment{width:8px!important;height:8px!important}
+ #game #opt-a-body{padding:9px 12px 11px!important}
+ #game #opt-a-shell .question-card .category{font-size:clamp(15px,3.8vw,20px)!important}
+}
+@media(max-width:440px){
+ #game .opt-a-mid{border-left:0!important;border-right:0!important;padding:0 4px!important}
+ #game #opt-a-shell #segments .segment{width:6px!important;height:6px!important}
+ #game #opt-a-shell #round-label{font-size:8.5px!important;letter-spacing:.05em!important}
+}
+@media(max-height:550px){
+ #game #opt-a-shell{top:8px!important;max-height:calc(100dvh - 110px)!important}
+ #game #opt-a-top{padding:5px 12px!important}
+ #game #opt-a-body{padding:7px 14px 9px!important}
+ #game #opt-a-shell .question-card .eyebrow{margin-bottom:3px!important}
+ #game #opt-a-shell #result .result-icon{display:none!important}
 }
 `;
+
+function buildOptionAHud(){
+ const game=document.getElementById('game');
+ if(!game||document.getElementById('opt-a-shell'))return;
+ const shell=document.createElement('div');
+ shell.id='opt-a-shell';
+ const top=document.createElement('div');
+ top.id='opt-a-top';
+ const altSlot=document.createElement('div');
+ altSlot.className='opt-a-alt';
+ const midSlot=document.createElement('div');
+ midSlot.className='opt-a-mid';
+ const rarSlot=document.createElement('div');
+ rarSlot.className='opt-a-rar';
+ top.append(altSlot,midSlot,rarSlot);
+ const body=document.createElement('div');
+ body.id='opt-a-body';
+ shell.append(top,body);
+
+ const depthHud=document.getElementById('depth-hud');
+ const activeName=document.getElementById('active-name');
+ const segments=document.getElementById('segments');
+ const roundLabel=document.getElementById('round-label');
+ const hudScore=game.querySelector('.hud-score');
+ const qCard=game.querySelector('.question-card');
+ const feedback=document.getElementById('feedback');
+ const checking=document.getElementById('checking');
+ const evalErr=document.getElementById('evaluation-error');
+ const result=document.getElementById('result');
+
+ if(depthHud)altSlot.appendChild(depthHud);
+ if(activeName)altSlot.appendChild(activeName);
+ if(segments)midSlot.appendChild(segments);
+ if(roundLabel)midSlot.appendChild(roundLabel);
+ if(hudScore)rarSlot.appendChild(hudScore);
+
+ if(qCard)body.appendChild(qCard);
+ if(feedback)body.appendChild(feedback);
+ else{
+  if(checking)body.appendChild(checking);
+  if(evalErr)body.appendChild(evalErr);
+  if(result)body.appendChild(result);
+ }
+
+ game.prepend(shell);
+}
 
 function injectStyle(){
  let st=document.getElementById('windillion-theme-css');
@@ -646,6 +1062,7 @@ function injectStyle(){
  document.head.appendChild(st);
 }
 injectStyle();
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(injectStyle,0));
-else setTimeout(injectStyle,0);
+function initTheme(){injectStyle();buildOptionAHud();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(initTheme,0));
+else setTimeout(initTheme,0);
 })();

@@ -230,6 +230,18 @@ window.WindWorld=(()=>{
    if(!playing){signature='';return}
    if(!card?.isConnected)card=document.querySelector('#game .question-card');
    if(!card||!card.getClientRects().length){signature='';return}
+   if(document.getElementById('opt-a-shell')){
+    // Unified Option A HUD owns positioning, size, glass blur, and result docking.
+    for(const k of ['top','left','width','height','max-height','max-width','padding','transform','overflow','transition','box-sizing'])card.style.removeProperty(k);
+    const label=card.querySelector('.eyebrow'),text=card.querySelector('.category'),muted=card.querySelector('.muted');
+    if(label)for(const k of ['font-size','line-height','margin','padding-bottom'])label.style.removeProperty(k);
+    if(muted)muted.style.removeProperty('display');
+    if(text){
+     for(const k of ['margin','line-height','overflow-wrap','font-size'])text.style.removeProperty(k);
+    }
+    signature='opt-a';
+    return;
+   }
    const panel=document.getElementById('game'),w=panel.clientWidth,h=panel.clientHeight;
    const hudBottom=Math.max(0,...['#depth-hud','#game .hud-score','#round-label','#segments'].map(q=>document.querySelector(q)?.getBoundingClientRect().bottom||0));
    const sig=[w,h,hudBottom,card.textContent,document.fonts?.status].join('|');
