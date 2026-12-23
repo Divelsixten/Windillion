@@ -71,13 +71,13 @@ assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
  for(const name of ['horizons043','antarctica','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives','graphics035']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const versions={'steppe-horses':'0.4.39',graphics035:'0.4.36',valleys:'0.4.42',tokio:'0.4.43',maldives:'0.4.46',enf:'0.4.44',canyon:'0.4.44',horizons043:'0.4.48',viewer03:'0.4.50',scenery:'0.4.53',antarctica:'0.4.53'};
+  const versions={'steppe-horses':'0.4.39',graphics035:'0.4.36',valleys:'0.4.42',tokio:'0.4.43',kilimanjaro:'0.4.45',maldives:'0.4.46',enf:'0.4.44',canyon:'0.4.44',horizons043:'0.4.48',viewer03:'0.4.51',scenery:'0.4.53',antarctica:'0.4.53'};
   const version=versions[name]||'0.4.43';
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }
 }
 const forestContext={
- save(){},restore(){},clearRect(){},fillRect(){},drawImage(){},
+ save(){},restore(){},clearRect(){},fillRect(){},drawImage(){},translate(){},scale(){},
  createImageData(width,height){return {width,height,data:new Uint8ClampedArray(width*height*4)}},
  putImageData(frame){this.last=Buffer.from(frame.data)}
 };
@@ -198,9 +198,20 @@ function plainShot(z){
 const plain400=plainShot(400);
 assert(!plain400.equals(plainShot(0)));
 assert(plain400.equals(plainShot(400)),'savanna changed on revisit');
+assert(sav.cameraEye(0)<3&&sav.cameraEye(0)>1.5,'Kilimanjaro should start at ultra-low savanna eye height');
+assert.equal(sav.cameraEye(32000)-sav.cameraEye(0),32000);
+assert.strictEqual(sav.cheetah(0),sav.cheetah(32),'cheetah frame should wrap deterministically');
+const cheetahFrames=new Set(Array.from({length:32},(_,i)=>sav.cheetah(i)));
+assert.equal(cheetahFrames.size,32,'cheetah should cache 32 distinct gallop frames');
+assert.equal(sav.cheetah(0).width,216);
+for(let k=0;k<4;k++)assert(sav.savannaProp(k,0).width>30,'savannaProp '+k);
+for(const alt of [0,10,120,800,12000,32000]){
+ sav.scene(forestContext,384,216,alt,4.2,{kind:'clear',cover:0,night:0,wet:0},false,12);
+}
+sav.scene(forestContext,384,216,0,4.2,{kind:'rain',cover:.7,night:.3,wet:.8},true,25);
 const bay=load('tokio.js');
 assert(!bay.includes('const brSpan=920') && bay.includes('function bridge()') && bay.includes('const fwX=cx+580'));
-console.log('OK · low flight, reduced motion, grazing, savanna revisit and Odaiba');
+console.log('OK · low flight, reduced motion, grazing, savanna revisit, racing cheetah and Odaiba');
 
 // Fixed world anchors, clipped at the front silhouette, including negative X.
 {
@@ -273,7 +284,7 @@ assert(load('viewer03.js').includes("selectObject('biome-snow')"));
 console.log("OK · Antarctica season, registration and framing");
 
 // Standardized Option-A camera: identical aircraft start position (centre=0.50, zoom=1.70)
-// on all 9 maps, while Kilimanjaro preserves its own independent framing.
+// across all 10 maps including Kilimanjaro's ultra-low savanna flight.
 vm.runInNewContext(load('tokio-pixel.js'),root);
 vm.runInNewContext(load('tokio.js'),root);
 vm.runInNewContext(load('canyon.js'),root);
@@ -281,7 +292,7 @@ vm.runInNewContext(load('valleys.js'),root);
 vm.runInNewContext(load('maldives.js'),root);
 forest.reset();
 const standardMaps=[
- ['urban',root.Tokio048],['barren',root.GrandCanyon],['crop',root.Valleys],
+ ['urban',root.Tokio048],['sav',sav],['barren',root.GrandCanyon],['crop',root.Valleys],
  ['water',root.Maldives],['enf',forest],['grass',steppe],
  ['sahara',maps43.sahara],['pantanal',maps43.pantanal],['snow',snowMap]
 ];
@@ -293,13 +304,10 @@ for(const [id,m] of standardMaps){
  assert.equal(gameFr.centre,0.50,id+' game centre');
  assert.equal(gameFr.zoom,1.70,id+' game zoom');
 }
-const kiliIntro=sav.framing(1,false,1/60);
-assert(Math.abs(kiliIntro.centre-0.322)<1e-6,'Kilimanjaro framing changed unexpectedly');
-assert(Math.abs(kiliIntro.zoom-1.6695)<1e-6,'Kilimanjaro zoom changed unexpectedly');
 for(const file of ['index.html','solo.html','viewer03.js']){
  assert(!load(file).includes('valley ? .125')&&!load(file).includes('valley?.125'),file+' still has legacy valley offset');
 }
-console.log('OK · Option-A uniform start position across 9 maps (Kilimanjaro kept independent)');
+console.log('OK · Option-A uniform start position across all 10 maps');
 
 // Removed ambient traffic: no hot air balloon, no airliners (V184Traffic), no C-130 Hercules.
 assert(!fs.existsSync(__dirname+'/traffic.js'),'traffic.js should be deleted');

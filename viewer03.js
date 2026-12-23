@@ -152,7 +152,7 @@
        const py=H*(.25*(1-near)+near*(fr?.centre??0));
        const cardEl=$v('ovcard');
        if(cardEl){
-        const skyCard=closeView&&!sav&&near>.01;
+        const skyCard=closeView&&near>.01;
         cardEl.style.top=skyCard?'11%':'';
         cardEl.style.bottom=skyCard?'auto':'';
        }
