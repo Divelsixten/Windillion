@@ -207,5 +207,79 @@ window.WindWorld=(()=>{
   }
   return Object.freeze({begin,coverage,frame,get quality(){return quality}});
  })();
- return Object.freeze({detail,maximum,lift,total,rescore,diameter,horizon,lens,range,atmosphere});
+ // Standardized Option-A low-flight camera & sky-card framing for all biomes
+ // (Kilimanjaro keeps its own framing until redesigned separately).
+ const camera=(()=>{
+  const START_CENTRE=.50,START_ZOOM=1.70;
+  let card=null,signature='',cardTop=23,minCentre=START_CENTRE,activeOwner=null;
+  function reset(owner){
+   if(owner&&activeOwner&&activeOwner!==owner)return;
+   if(card){
+    card.removeAttribute('data-lagoon');
+    card.removeAttribute('data-steppe');
+    for(const key of ['--lagoon-y','--lagoon-font','--lagoon-width','--lagoon-height'])card.style.removeProperty(key);
+   }
+   card=null;signature='';activeOwner=null;cardTop=23;minCentre=START_CENTRE;
+  }
+  function layoutCard(){
+   if(!card||typeof document==='undefined'||typeof document.getElementById!=='function')return;
+   const panel=document.getElementById('game');
+   if(!panel||!card.getClientRects().length)return;
+   const iw=typeof innerWidth==='number'?innerWidth:1280,ih=typeof innerHeight==='number'?innerHeight:720;
+   const w=panel.clientWidth||iw,h=panel.clientHeight||ih;
+   if(!w||!h)return;
+   const sig=[w,h,card.textContent,document.fonts?.status].join('|');
+   if(sig===signature)return;
+   signature=sig;
+   const narrow=w<720,short=h<540;
+   const pad=narrow?112:short?126:190;
+   const widest=Math.max(180,Math.min(960,w-pad));
+   const top=short?Math.min(.20*h,84):Math.min(.145*h,narrow?108:96);
+   const room=Math.max(74,Math.floor(h*.38-top));
+   const apply=(key,value)=>card.style.setProperty('--lagoon-'+key,value+'px');
+   card.setAttribute('data-lagoon','normal');
+   apply('height',room);
+   let size=short?19:narrow?20:Math.min(32,Math.max(22,Math.round(w*.024)));
+   apply('font',size);apply('width',Math.min(widest,620));
+   const full=()=>card.scrollHeight>card.clientHeight;
+   if(full())apply('width',widest);
+   if(full())card.setAttribute('data-lagoon','compact');
+   while(full()&&size>16)apply('font',--size);
+   if(full()){
+    card.setAttribute('data-lagoon','tight');
+    apply('height',Math.max(room,Math.floor(h*.42-top)));
+    while(full()&&size>14)apply('font',--size);
+   }
+   const cardH=card.offsetHeight||card.clientHeight||0;
+   const bottom=top+cardH;
+   cardTop=100*(top+.5*cardH)/h;
+   minCentre=Math.max(START_CENTRE,Math.min(.58,bottom/h+Math.min(w/h*.0032,.0057)*START_ZOOM*13+.015));
+  }
+  function framing(near,isPlaying,dt,owner='std'){
+   const f=sat(near);
+   if(isPlaying&&f>.01&&typeof document!=='undefined'&&typeof document.querySelector==='function'){
+    if(activeOwner&&activeOwner!==owner)signature='';
+    activeOwner=owner;
+    if(!card||!card.isConnected)card=document.querySelector('#game .question-card');
+    if(card&&card.getClientRects&&card.getClientRects().length){
+     layoutCard();
+     const ih=typeof innerHeight==='number'?innerHeight:720;
+     const normal=ih<=550?52:58;
+     card.style.setProperty('--lagoon-y',(normal+(cardTop-normal)*smooth(0,1,f)).toFixed(2)+'%');
+    }
+   }else if(activeOwner===owner&&(!isPlaying||f<=.01)){
+    reset(owner);
+   }
+   const visible=!!(isPlaying&&card&&card.getClientRects&&card.getClientRects().length);
+   return {zoom:1+(START_ZOOM-1)*f,centre:visible?minCentre:START_CENTRE};
+  }
+  return Object.freeze({
+   START_CENTRE,
+   START_ZOOM,
+   close:alt=>1-smooth(0,650,alt),
+   framing,
+   reset
+  });
+ })();
+ return Object.freeze({detail,camera,maximum,lift,total,rescore,diameter,horizon,lens,range,atmosphere});
 })();

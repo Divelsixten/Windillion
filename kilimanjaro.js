@@ -743,9 +743,31 @@ window.Kilimanjaro = (() => {
   else if(active&&!still)tick+=min(.05,max(0,dt));
   wasActive=active;wasPlaying=playing
  }
+ let cardObserver=null,cardTop=.45,currentScale=0;
  function framing(f,playing,dt){
-  const room=window.Tokio048.framing(f,playing,dt);
-  return {zoom:1+(room.zoom-1)*.65,centre:room.centre+.012}
+  if(window.WindWorld?.camera)WindWorld.camera.reset();
+  let zoomBase,centreBase;
+  if(!playing){zoomBase=1+1.03*f;centreBase=.31;}
+  else{
+   if(!cardObserver&&typeof window!=='undefined'&&window.ResizeObserver&&typeof document!=='undefined'){
+    const card=document.querySelector('#game .question-card');
+    if(card){
+     cardObserver=new ResizeObserver(()=>{
+      const r=card.getBoundingClientRect();
+      if(r.height&&r.top>0)cardTop=r.top/innerHeight;
+     });
+     cardObserver.observe(card);
+    }
+   }
+   const ih=typeof innerHeight==='number'?innerHeight:720;
+   const top=(max(12,min(36,ih*.04))+68)/ih;
+   const gap=max(.08,cardTop-top-.012);
+   const fit=max(1,min(2.03,gap/(25*min((typeof W==='number'&&typeof H==='number'?W/H:16/9)*.0032,.0057))));
+   currentScale=currentScale?currentScale+(fit-currentScale)*min(1,(dt||1/60)*8):fit;
+   centreBase=min(.37,max(.25,top+gap*.57));
+   zoomBase=1+(currentScale-1)*f;
+  }
+  return {zoom:1+(zoomBase-1)*.65,centre:centreBase+.012}
  }
  function plane(out,x,y,t,f,pitch,roll,yaw,force,profile,pulse,zoom){
   const old=ctx;ctx=out;
@@ -762,7 +784,7 @@ window.Kilimanjaro = (() => {
   scene(out,w,h,z,t,s,false,windSpeed);
   plane(out,w*.474,h*(.265+.075*f-.05*rise),t,f,.021*sin(1.36*t)+.11*rise,.029*sin(2.21*t),.02*cos(t),.13+.5*rise,rise*(1-.83*f),rise,1+.66*f);WindClouds.veil(out,w,h,mist)
  }
- return {clipClouds,cloudBand,midAt,cameraEye,revision:'0.4.42',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
+ return {clipClouds,cloudBand,midAt,cameraEye,revision:'0.4.43',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
   get time(){return tick},get airborne(){return flocks.size},
   jeep,acacia,bird,walker}
 })();

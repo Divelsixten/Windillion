@@ -21,7 +21,7 @@ function create(marsh){
  let g=buf.getContext('2d');
  let wasPlaying=false;
  let w=0,h=0,img,pix,edge,clock=0,live=false,still=false,z=0,weather={},sky={},t=0,cam;
- const close=a=>1-sm(4,520,a),midAt=a=>.25+(marsh?.142:.17)*close(a),cameraEye=a=>a+(marsh?1.8:1.62);
+ const close=a=>WindWorld.camera.close(a),midAt=a=>.25+(marsh?.142:.17)*close(a),cameraEye=a=>a+(marsh?1.8:1.62);
  const cuts=[90,230,530,920,1350,1820,3200,6200,10600,18500,34000,72000,125000];
  let silhouettes=[];
  const month=new Date().getUTCMonth();
@@ -976,8 +976,9 @@ function create(marsh){
   }
   g=back;c.restore()
  }
- function update(on,playing,dt,paused){if(on&&(!live||playing&&!wasPlaying))clock=0;else if(on&&!paused)clock+=dt;live=on;wasPlaying=on&&playing;still=paused}
- return {season,get flooded(){return flooded},update,close,midAt,cameraEye,cloudBand,clipClouds,scene,plane,get time(){return clock},framing:f=>({centre:marsh?.473:.484,zoom:1+.67*f})}
+ const ownerId=marsh?'pantanal':'sahara';
+ function update(on,playing,dt,paused){if(!on||!playing)WindWorld.camera.reset(ownerId);if(on&&(!live||playing&&!wasPlaying))clock=0;else if(on&&!paused)clock+=dt;live=on;wasPlaying=on&&playing;still=paused}
+ return {season,get flooded(){return flooded},update,close,midAt,cameraEye,cloudBand,clipClouds,scene,plane,get time(){return clock},framing:(f,playing,dt)=>WindWorld.camera.framing(f,playing,dt,ownerId)}
 }
 // A distant rolling front hides the sky and erases the horizon. The much
 // faster sheet of ground drift crosses the glider in a separate pass.

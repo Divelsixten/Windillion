@@ -508,20 +508,21 @@ window.GrandCanyon=(()=>{
   return low||typeof WindClouds==='undefined'?0:WindClouds.draw(out,w,h,alt,s,'barren',clock,wind,viewer)
  }
  function update(on,playing,dt,still){
+  if(!on||!playing)WindWorld.camera.reset('barren');
   if(on&&(!active||playing&&!wasGame))tick=0;
   else if(on&&!still)tick+=min(.05,max(0,dt));
   active=on;wasGame=playing
  }
- const close=z=>1-sm(45,980,z);
+ const close=z=>WindWorld.camera.close(z);
  function showFlight(out,clock,w,h,s,alt,auto,wind=10){
   const q=mod(clock,34),rise=auto?sm(5,27,q):0;
   if(auto)alt=(rise-sm(29,34,q))*8000;
   const f=close(alt),pulse=sin(PI*rise);
   sky(out,w,h,s,alt);
   const mist=scene(out,w,h,alt,clock,s,{wind},true);
-  Kilimanjaro.plane(out,w*.48,h*(.26+.068*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.66*f);
+  Kilimanjaro.plane(out,w*.48,h*(.25+.25*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.70*f);
   if(typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,mist)
  }
- return {revision:'0.4.42',ready,sky,scene,close,showFlight,update,get time(){return tick},
-  plane:(...args)=>Kilimanjaro.plane(...args),framing:(...args)=>Kilimanjaro.framing(...args)}
+ return {revision:'0.4.43',ready,sky,scene,close,showFlight,update,get time(){return tick},
+  plane:(...args)=>Kilimanjaro.plane(...args),framing:(f,playing,dt)=>WindWorld.camera.framing(f,playing,dt,'barren')}
 })();

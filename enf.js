@@ -18,7 +18,7 @@ const packRGB=(r,g,b)=>(0xff000000|(min(255,max(0,b|0))<<16)|(min(255,max(0,g|0)
 const R2=12742000;
 const CRUISE=100/3.6;
 const PLATEAU_Y=200;
-const REVISION='0.4.42';
+const REVISION='0.4.43';
 const BAND_SIZE=2048,MASK=BAND_SIZE-1;
 const CLIFF_DISSOLVE_MAX=3600;
 
@@ -2289,64 +2289,15 @@ function scene(out,w,h,alt,time,s={},weather={},viewer=false){
  return typeof WindClouds==='undefined'?0:WindClouds.draw(out,w,h,z,s,'enf',time,wind,viewer);
 }
 
-// Low-flight card layout & framing matching Maldives so the glider skims low over the river
-let card=null,cardSig='',baseCentre=.56,cardTop=27.5;
-function resetCard(){
- if(!card)return;
- card.removeAttribute('data-lagoon');
- for(const key of ['--lagoon-y','--lagoon-font','--lagoon-width','--lagoon-height'])card.style.removeProperty(key);
- card=null;cardSig='';
-}
-function layoutCard(){
- if(typeof document==='undefined'||typeof document.getElementById!=='function')return;
- const panel=document.getElementById('game');
- if(!panel||!card)return;
- const w=panel.clientWidth||innerWidth,h=panel.clientHeight||innerHeight;
- if(!w||!h||!card.getClientRects().length)return;
- const sig=[w,h,card.textContent,document.fonts?.status].join('|');
- if(sig===cardSig)return;
- cardSig=sig;
- const narrow=w<720,short=h<540;
- const pad=narrow?112:short?126:190;
- const widest=max(180,min(960,w-pad));
- const top=short?min(.23*h,89):min(.16*h,narrow?115:105);
- const room=max(84,F(h*.415-top));
- const apply=(key,value)=>card.style.setProperty('--lagoon-'+key,value+'px');
- card.setAttribute('data-lagoon','normal');
- apply('height',room);
- let size=short?20:narrow?21:min(32,max(23,R(w*.024)));
- apply('font',size);apply('width',min(widest,620));
- const full=()=>card.scrollHeight>card.clientHeight;
- if(full())apply('width',widest);
- if(full())card.setAttribute('data-lagoon','compact');
- while(full()&&size>16)apply('font',--size);
- if(full()){
-  card.setAttribute('data-lagoon','tight');
-  apply('height',max(room,F(h*.46-top)));
-  while(full()&&size>14)apply('font',--size);
- }
- const bottom=top+card.offsetHeight;
- cardTop=100*(top+.5*card.offsetHeight)/h;
- baseCentre=max(.56,min(.64,bottom/h+min(w/h*.0032,.0057)*1.80*13+.02));
-}
+// Low-flight card layout & framing via standardized WindWorld.camera
 function framing(f,isPlaying,dt){
- if(isPlaying&&!card&&typeof document!=='undefined'&&typeof document.querySelector==='function'){
-  card=document.querySelector('#game .question-card');
- }
- if(card&&isPlaying){
-  layoutCard();
-  const normal=innerHeight<=550?52:58;
-  card.style.setProperty('--lagoon-y',(normal+(cardTop-normal)*sm(0,1,f)).toFixed(2)+'%');
- }
- // Account for the +0.11 enf vertical offset in index.html / solo.html / viewer03.js
- // so the glider skims at ~56–64% height right over the river (matching Maldives' low start).
- return {zoom:1+.80*f,centre:(isPlaying?baseCentre:.56)-.11};
+ return WindWorld.camera.framing(f,isPlaying,dt,'enf');
 }
 
 function update(on,isPlaying,dt,still){
  const step=min(.25,max(0,dt||0));
  reduced=!!still;
- if(card&&(!on||!isPlaying||close(lastAlt)<=.01))resetCard();
+ if(!on||!isPlaying||close(lastAlt)<=.01)WindWorld.camera.reset('enf');
  if(!on){wasOn=false;playing=false;previousZ=null;return}
  if(!wasOn||(isPlaying&&!playing)){
   clock=0;gameCliffX=null;transitionT=0;previousZ=null;
@@ -2610,7 +2561,7 @@ return {
  close,
  framing,
  plane,
- reset:()=>{resetCard();previousZ=null;gameCliffX=null;transitionT=0;clock=0;wasOn=false;playing=false;resetDrops();},
+ reset:()=>{if(typeof WindWorld!=='undefined'&&WindWorld.camera)WindWorld.camera.reset('enf');previousZ=null;gameCliffX=null;transitionT=0;clock=0;wasOn=false;playing=false;resetDrops();},
  get time(){return clock},
  get cliffX(){return gameCliffX},
  get transitionTime(){return transitionT}

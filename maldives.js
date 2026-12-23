@@ -319,9 +319,9 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
 // (73 model units for 7.3 m) so the lens also matches the portrait framing.
 const earth2=WindWorld.diameter, cruise=100/3.6;
 function camera(width,height,alt,time){
- const near=close(alt),eye=1.5+alt,offset=30/(1+.83*near);
+ const near=close(alt),eye=1.5+alt,offset=30/(1+.70*near);
  const focus=WindWorld.lens(width,height);
- const mid=height*(.25+.30*near),limit=WindWorld.horizon(eye);
+ const mid=height*(.25+.25*near),limit=WindWorld.horizon(eye);
  const horizon=mid+focus*2*limit/earth2;
  const along=time*cruise;
  return {eye,offset,focus,mid,limit,horizon,along,
@@ -662,76 +662,32 @@ function overlay(out,w,h,alt,time,s){
  }
  out.restore()
 }
-const close=a=>1-sm(12,790,a);
-let card=null,signature='',baseCentre=.55,cardTop=27.5;
-function resetCard(){
- if(!card)return;
- card.removeAttribute('data-lagoon');
- for(const key of ['--lagoon-y','--lagoon-font','--lagoon-width','--lagoon-height'])card.style.removeProperty(key);
- card=null;signature='';
-}
+const close=a=>WindWorld.camera.close(a);
 function update(on,isPlaying,dt,still){
- if(card&&(!on||!isPlaying||typeof depth!=='undefined'&&depth>=790))resetCard();
+ if(!on||!isPlaying||(typeof depth!=='undefined'&&close(depth)<=.01))WindWorld.camera.reset('water');
  if(on&&(!activeFlag||(isPlaying&&!playing))){clock=0;resetDrops()}
  else if(on&&!still)clock+=min(.05,max(0,dt));
  activeFlag=!!on;playing=!!isPlaying;
 }
-// Fit on content changes, including a late pixel-font load. Never hide overflow.
-function layoutCard(){
- const panel=document.getElementById('game');
- const w=panel.clientWidth||innerWidth,h=panel.clientHeight||innerHeight;
- if(!w||!h||!card.getClientRects().length)return;
- const sig=[w,h,card.textContent,document.fonts?.status].join('|');
- if(sig===signature)return;
- signature=sig;
- const narrow=w<720,short=h<540;
- const pad=narrow?112:short?126:190;
- const widest=max(180,min(960,w-pad));
- const top=short?min(.23*h,89):min(.16*h,narrow?115:105);
- const room=max(84,F(h*.415-top));
- const apply=(key,value)=>card.style.setProperty('--lagoon-'+key,value+'px');
- card.setAttribute('data-lagoon','normal');
- apply('height',room);
- let size=short?20:narrow?21:min(32,max(23,R(w*.024)));
- apply('font',size);apply('width',min(widest,620));
- const full=()=>card.scrollHeight>card.clientHeight;
- if(full())apply('width',widest);
- if(full())card.setAttribute('data-lagoon','compact');
- while(full()&&size>16)apply('font',--size);
- if(full()){
-  card.setAttribute('data-lagoon','tight');
-  apply('height',max(room,F(h*.46-top)));
-  while(full()&&size>14)apply('font',--size);
- }
- const bottom=top+card.offsetHeight;
- cardTop=100*(top+.5*card.offsetHeight)/h;
- baseCentre=max(.55,min(.65,bottom/h+min(w/h*.0032,.0057)*1.83*13+.022));
-}
 function framing(f,isPlaying,dt){
- if(isPlaying&&!card)card=document.querySelector('#game .question-card');
- if(card&&isPlaying){
-  layoutCard();
-  const normal=innerHeight<=550?52:58;
-  card.style.setProperty('--lagoon-y',(normal+(cardTop-normal)*sm(0,1,f)).toFixed(2)+'%');
- }
- return {zoom:1+.83*f,centre:isPlaying?baseCentre:.55};
+ return WindWorld.camera.framing(f,isPlaying,dt,'water');
 }
 function show(out,time,w,h,s,alt,auto,windSpeed){
  const q=mod(time,32),up=auto?sm(7,25,q):0;
  if(auto)alt=3000*(up-sm(28,32,q));
  const f=close(alt),pulse=sin(PI*up);
- const py=.25+.30*f-.05*pulse;
+ const py=.25+.25*f-.05*pulse;
  sky(out,w,h,s,alt);
  const haze=scene(out,w,h,alt,time,s,{wind:windSpeed},true);
- plane(out,w*.48,h*py,time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.83*f);
+ plane(out,w*.48,h*py,time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.70*f);
  WindClouds.veil(out,w,h,haze);
  overlay(out,w,h,alt,time,s);
 
 }
 
 return {
- version:'0.4.41',
- revision:'0.4.41',
+ version:'0.4.42',
+ revision:'0.4.42',
 
  sky,
  overlay,

@@ -140,141 +140,10 @@ const BlueAngelsPreview=(()=>{
 })();
 
 
-const Hercules=(()=>{
- const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
- const normal=(a,b,c)=>{const u=b.map((v,i)=>v-a[i]),v=c.map((x,i)=>x-a[i]);const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n);return l>1e-8?n.map(x=>x/l):null};
- const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
- function builder(){const faces=[];
-  function tri(a,b,c,mat,hint){let n=normal(a,b,c);if(!n)return;if(hint&&n.reduce((s,x,i)=>s+x*hint[i],0)<0){[b,c]=[c,b];n=n.map(x=>-x)}faces.push({pts:[a,b,c],n,mat});}
-  function quad(a,b,c,d,mat,hint){tri(a,b,c,mat,hint);tri(a,c,d,mat,hint)}
-  function polygon(pts,mat,hint){for(let i=1;i<pts.length-1;i++)tri(pts[0],pts[i],pts[i+1],mat,hint)}
-  // Stations: [x,roof,belly,halfWidth]. Squared cargo cross section or round nacelle.
-  function tube(stations,mat,{span=0,power=1,segments=36}={}){const rings=stations.map(([x,top,bottom,w])=>Array.from({length:segments},(_,i)=>{let a=i*2*Math.PI/segments,co=Math.cos(a),si=Math.sin(a);return [x,span+w*Math.sign(co)*Math.abs(co)**power,(top+bottom)/2+(top-bottom)/2*Math.sign(si)*Math.abs(si)**power]}));
-   for(let i=0;i<rings.length-1;i++)for(let j=0;j<segments;j++){let k=(j+1)%segments,a=rings[i][j],b=rings[i+1][j],c=rings[i+1][k],d=rings[i][k],th=(j+.5)*Math.PI*2/segments;quad(a,b,c,d,mat,[0,Math.cos(th),Math.sin(th)])}
-   for(const [i,s] of [[0,-1],[rings.length-1,1]])polygon(rings[i],mat,[s,0,0]);
-  }
-  // Closed airfoil volume between span stations [span,leadingX,trailingX,z,thickness].
-  function wing(stations,mat){const rings=stations.map(([y,le,te,z,h])=>[[le,y,z],[le+(te-le)*.20,y,z+h],[le+(te-le)*.58,y,z+h*.55],[te,y,z],[le+(te-le)*.55,y,z-h*.45],[le+(te-le)*.20,y,z-h*.7]]);for(let i=0;i<rings.length-1;i++)for(let j=0;j<6;j++){let k=(j+1)%6;quad(rings[i][j],rings[i+1][j],rings[i+1][k],rings[i][k],mat,[j===0||j===5?1:j===2||j===3?-1:0,0,j<3?1:-1])}for(const i of [0,rings.length-1])polygon(rings[i],mat,[0,i===0?-Math.sign(stations[1][0]-stations[0][0]):Math.sign(stations.at(-1)[0]-stations.at(-2)[0]),0]);}
-  function fin(outline,mat,w=.6){for(const s of [-1,1])polygon(outline.map(([x,z])=>[x,s*w,z]),mat,[0,s,0]);for(let i=0;i<outline.length;i++){const [x,z]=outline[i],[xx,zz]=outline[(i+1)%outline.length];quad([x,-w,z],[xx,-w,zz],[xx,w,zz],[x,w,z],mat,[zz-z,0,x-xx])}}
-  return {faces,tri,quad,polygon,tube,wing,fin};
- }
-
- const mat={paint:['#53626b','#c5cdca'],roof:['#66757c','#d0d7d1'],wing:['#495963','#aebdbd'],dark:['#273740','#61737b'],glass:['#142c40','#507990'],shine:['#54798d','#a3c3d0'],panel:['#53636a','#9caaa8'],prop:['#3f4b50','#abb9bd'],tip:['#aa985c','#e2d4a3'],floor:['#39494f','#748583'],cabin:['#273b40','#4a6061'],olive:['#334535','#82936b'],pack:['#28362d','#59684f'],skin:['#806d51','#ccb18c'],boot:['#20292a','#4d5a52']};
- const col=(m,n)=>{let [a,b]=mat[m]||mat.paint;return mix(a,b,Math.round(Math.max(0,Math.min(1,.46+.40*n[2]+.16*n[1]+.10*n[0]))*24)/24)};
- // Body units: 10 per metre, +x nose, +y near side, +z up.
- // Broad constant-section cargo fuselage, blunt nose, high cockpit, raised tail.
- const stations=[[-105,20,-20,19],[-90,22,-22,20],[-65,22,-23,21],[-36,22,-23,21],[0,22,-23,21],[45,22,-23,21],[82,22,-22,20.6],[99,22,-20,19],[111,21,-19,18],[122,17,-17,16],[133,10,-14,13],[141,5,-10,9],[147,0,-5,4],[149,-2,-3,.2]];
- const N=32,pow=.73;
- function ring(st,j){let [x,top,bot,w]=st,a=j*2*Math.PI/N,c=Math.cos(a),d=Math.sin(a);return [x,w*Math.sign(c)*Math.abs(c)**pow,(top+bot)/2+(top-bot)/2*Math.sign(d)*Math.abs(d)**pow]}
- function shell(b,st,cut=false,filter=()=>true){for(let i=0;i<st.length-1;i++)for(let j=0;j<N;j++){let a=(j+.5)*2*Math.PI/N;if(!filter(i,j,a))continue;let x=(st[i][0]+st[i+1][0])/2;if(cut&&x< -35&&Math.cos(a)>.28&&Math.sin(a)<.78&&Math.sin(a)>-.85)continue;b.quad(ring(st[i],j),ring(st[i+1],j),ring(st[i+1],(j+1)%N),ring(st[i],(j+1)%N),Math.sin(a)>.6?'roof':'paint',[0,Math.cos(a),Math.sin(a)]);}}
- function surf(x,z,sign,extra=.4){let i=1;while(i<stations.length-1&&stations[i][0]<x)i++;let a=stations[i-1],d=stations[i],u=(x-a[0])/(d[0]-a[0]),[top,bot,w]=a.slice(1).map((v,j)=>v+(d[j+1]-v)*u),q=Math.max(-.999,Math.min(.999,(z-(top+bot)/2)/((top-bot)/2)));return [x,sign*(w*Math.max(0,1-Math.abs(q)**(2/pow))**(pow/2)+extra),z]}
- function patch(b,outline,sign,m,extra=.5){function tile(a,c,d,n){if(!n){b.tri(...[a,c,d].map(([x,z])=>surf(x,z,sign,extra)),m,[0,sign,0]);return}let mid=(v,w)=>v.map((x,i)=>(x+w[i])/2),ac=mid(a,c),cd=mid(c,d),da=mid(d,a);tile(a,ac,da,n-1);tile(ac,c,cd,n-1);tile(da,cd,d,n-1);tile(ac,cd,da,n-1)}for(let i=1;i<outline.length-1;i++)tile(outline[0],outline[i],outline[i+1],2)}
- const engines=[];for(const sign of [-1,1])for(const [span,x,z] of [[49,42,17],[101,29,18.5]])engines.push({y:span*sign,x,z});
- const rear=[[-149,7,5,.3],[-143,12,1,4],[-135,15,-4,9],[-123,18,-10,14],[-112,19,-16,17],stations[0]];
- function box(b,x0,x1,y0,y1,z0,z1,m){let A=[x0,y0,z0],B=[x1,y0,z0],C=[x1,y1,z0],D=[x0,y1,z0],E=[x0,y0,z1],F=[x1,y0,z1],G=[x1,y1,z1],H=[x0,y1,z1];b.quad(A,B,C,D,m,[0,0,-1]);b.quad(E,F,G,H,m,[0,0,1]);b.quad(A,B,F,E,m,[0,-1,0]);b.quad(D,C,G,H,m,[0,1,0]);b.quad(A,D,H,E,m,[-1,0,0]);b.quad(B,C,G,F,m,[1,0,0])}
- function staticModel(cut){let b=builder();shell(b,stations,cut);b.polygon(Array.from({length:N},(_,j)=>ring(stations.at(-1),j)),'paint',[1,0,0]);
- // Fixed upper tail only. The lower shell is a separate articulated ramp.
- shell(b,rear,false,(i,j,a)=>Math.sin(a)>=0);
- // Cargo compartment: real floor, rear door frame and far wall behind the opening.
- box(b,-105,-35,-16,16,-18,-16,'floor');box(b,-104,-35,-17,-16,-16,13,'cabin');
- for(let x=-101;x<-36;x+=9)box(b,x,x+.8,-16,16,-15.9,-15.6,'panel');
- box(b,-106,-103,-18,-15,-17,12,'dark');box(b,-106,-103,15,18,-17,12,'dark');box(b,-106,-103,-18,18,11,15,'dark');
- // Tall swept fin, horizontal stabilizer attached near the tail base.
- b.fin([[-137,12],[-139,28],[-140,73],[-133,79],[-115,79],[-103,65],[-73,19]],'paint',1.2);
- b.fin([[-138,30],[-139,72],[-133,77],[-130,77],[-128,29]],'panel',1.3);
- for(const sign of [-1,1]){
-  b.wing([[0,-83,-143,12,2],[sign*40,-98,-146,12,1.8],[sign*77,-119,-147,14,.8]],'wing');
-  b.wing([[0,53,-43,21,4.4],[sign*48,50,-37,21,4],[sign*101,37,-28,22,3],[sign*158,20,-15,24,1.6],[sign*202,8,-7,25,.6]],'wing');
-  // restrained main gear fairing (not a detached belly pod)
-  b.tube([[-51,-13,-21,.3],[-40,-10,-24,2.5],[-27,-9,-27,4.0],[20,-9,-27,4],[35,-12,-24,2.4],[46,-17,-21,.3]],'paint',{span:sign*17,power:.72,segments:24});
-  for(const e of engines.filter(e=>Math.sign(e.y)===sign)){let {x,y,z}=e;b.tube([[x-34,z+1,z-3,.7],[x-26,z+4,z-7,4.2],[x-12,z+5,z-9,6.1],[x+9,z+5,z-9,6.2],[x+21,z+3,z-7,5],[x+27,z+.6,z-4,2.2]],'paint',{span:y,power:.85,segments:24});b.tube([[x+25,z+1,z-5,2.5],[x+29,z+1,z-4,2],[x+33,z-1,z-2,.2]],'panel',{span:y,segments:20});
-  // Exhaust port, attached under the nacelle.
-  b.tube([[x-25,z-4,z-8,1.6],[x-18,z-3,z-8,2]],'dark',{span:y+sign*4,segments:12});}
-  for(const q of [[[96,8],[96,18],[109,18],[111,8]],[[112,8],[111,18],[121,15],[124,8]],[[125,8],[123,14],[131,10],[135,5]]]){patch(b,q,sign,'dark',.65);let cx=q.reduce((a,v)=>a+v[0],0)/4,cz=q.reduce((a,v)=>a+v[1],0)/4;patch(b,q.map(([x,z])=>[cx+(x-cx)*.87,cz+(z-cz)*.78]),sign,'glass',.95)}
-  patch(b,[[97,16],[107,16],[108,15],[97,15]],sign,'shine',1.12);
-  for(let x of [-75,-43,-10,23,57])if(!(cut&&sign===1&&x< -35)){patch(b,[[x,3],[x,8],[x+5,8],[x+5,3]],sign,'dark',.65);patch(b,[[x+1,4],[x+1,7],[x+4,7],[x+4,4]],sign,'glass',.95);}
-  for(let x of [-35,52,88])patch(b,[[x,-16],[x,1],[x+.7,1],[x+.7,-16]],sign,'panel',.4);
-  patch(b,[[72,-15],[72,5],[82,5],[82,-15]],sign,'panel',.45);patch(b,[[73,-14],[73,4],[81,4],[81,-14]],sign,'paint',.7);
- }
- return b.faces;}
- const fixed=[staticModel(false),staticModel(true)];
- const lower=builder();shell(lower,rear,false,(i,j,a)=>Math.sin(a)<0);
- // Transform every ramp vertex around the same fuselage hinge.
- const hinge=[-105,0,-16],opening=.54;function rotateRamp(v,r){let dx=v[0]-hinge[0],dz=v[2]-hinge[2],a=opening*r;return [hinge[0]+dx*Math.cos(a)-dz*Math.sin(a),v[1],hinge[2]+dx*Math.sin(a)+dz*Math.cos(a)]}
- // Interior running surface: closed ramp rises towards tail; rotates with shell.
- const floorA=[-105,0,-16],floorB=[-140,0,4];const floor=builder();floor.quad([floorA[0],-15,floorA[2]],[floorB[0],-9,floorB[2]],[floorB[0],9,floorB[2]],[floorA[0],15,floorA[2]],'floor',[0,0,1]);
- for(let j=0;j<8;j++){let u=j/8,v=u+.026,x=floorA[0]+(floorB[0]-floorA[0])*u,z=floorA[2]+(floorB[2]-floorA[2])*u,xx=floorA[0]+(floorB[0]-floorA[0])*v,zz=floorA[2]+(floorB[2]-floorA[2])*v;floor.quad([x,-13+4*u,z+.18],[xx,-13+4*v,zz+.18],[xx,13-4*v,zz+.18],[x,13-4*u,z+.18],'panel',[0,0,1]);}
- const rampFaces=[...lower.faces,...floor.faces];
- function rampFloor(u,r){return rotateRamp(floorA.map((x,i)=>x+(floorB[i]-x)*u),r)}
- function rampMesh(r){const faces=rampFaces.map((f,i)=>{let pts=f.pts.map(v=>{if(i>=lower.faces.length)return rotateRamp(v,r);let u=clamp((-105-v[0])/44),floorZ=-16+20*Math.min(1,u*44/35),target=[-105-35*Math.min(1,u*44/35),v[1]*.85,floorZ-2.6];return rotateRamp(v.map((x,j)=>x+(target[j]-x)*r),r)}),a=opening*r;let [x,y,z]=f.n;return {...f,pts,n:[x*Math.cos(a)-z*Math.sin(a),y,x*Math.sin(a)+z*Math.cos(a)]}});const b=builder();box(b,-108,-103,-15,15,-19,-16,'dark');if(r>.01){const A=floorA,B=floorB;for(const sign of [-1,1]){const v0=[A[0],sign*15,A[2]],v1=[B[0],sign*9,B[2]],v2=[B[0],sign*9,B[2]-3.0],v3=[A[0],sign*15,A[2]-3.0];b.quad(...[v0,v1,v2,v3].map(v=>rotateRamp(v,r)),'panel',[0,sign,0]);}b.quad(...[[A[0],-15,A[2]-3],[B[0],-9,B[2]-3],[B[0],9,B[2]-3],[A[0],15,A[2]-3]].map(v=>rotateRamp(v,r)),'dark',[0,0,-1]);}return [...faces,...b.faces]}
- function props(t){let b=builder();for(let [i,e] of engines.entries()){const x=e.x+30,y=e.y,z=e.z-2;for(let j=0;j<4;j++){const a=t*21+i*.71+j*Math.PI/2,co=Math.cos(a),si=Math.sin(a),P=(r,w)=>[x+w*.8,y+r*co-w*si,z+r*si+w*co];b.quad(P(2,-1.8),P(17,-1.7),P(19,1.4),P(4,1.8),'prop',[1,0,0]);b.quad(P(17,-1.3),P(19,-1.3),P(19,1.1),P(17,1.1),'tip',[1,0,0]);}}return b.faces;}
- function limb(b,a,d,w,m){let dx=d[0]-a[0],dz=d[2]-a[2],l=Math.hypot(dx,dz)||1,nx=dz/l*w/2,nz=-dx/l*w/2;let q=(p,s,h)=>[p[0]+s*nx,p[1]+h*w*.43,p[2]+s*nz];let A=q(a,1,-1),B=q(a,-1,-1),C=q(d,-1,-1),D=q(d,1,-1),E=q(a,1,1),F=q(a,-1,1),G=q(d,-1,1),H=q(d,1,1);b.quad(A,B,C,D,m,[0,-1,0]);b.quad(E,F,G,H,m,[0,1,0]);b.quad(A,D,H,E,m,[nx,0,nz]);b.quad(B,C,G,F,m,[-nx,0,-nz]);}
- function person(b,foot,t,id,air=false,open=0){let [x,y,z]=foot,ph=t*13+id*1.9,sw=Math.sin(ph),swing=air?0:sw*3.0,hip=[x+1,y,z+8],shoulder=[x-1,y,z+14],head=[x-2,y,z+16.2];limb(b,hip,shoulder,4.5,'olive');box(b,x+1,x+4,y-2.5,y+2.5,z+8,z+14,'pack');box(b,head[0]-1.8,head[0]+1.8,y-1.8,y+1.8,z+14.8,z+17.5,'skin');box(b,head[0]-2.3,head[0]+2.3,y-2,y+2,z+16.5,z+18.1,'olive');for(let side of [-1,1]){let yy=y+side*1.3,knee=[x+side*swing*.5,yy,z+4.4+(air?2:Math.max(0,side*sw)*1.5)],ank=[x+side*swing,yy,z+(air?2:Math.max(0,side*sw)*1.6)];limb(b,[hip[0],yy,hip[2]],knee,2.2,'olive');limb(b,knee,ank,1.7,'olive');box(b,ank[0]-2,ank[0]+1,yy-.9,yy+.9,ank[2],ank[2]+1.3,'boot');let sh=[shoulder[0],y+side*2.5,shoulder[2]],el=[x+(air?-3:-side*swing*.65),sh[1],z+11],hand=[el[0]-1,sh[1],z+(air?15+open*3:9)];limb(b,sh,el,1.7,'olive');limb(b,el,hand,1.4,'olive');}}
- function render(c,t,px,py,scale,dir,r,people,view=0,cut=false){let b=builder();for(let p of people)person(b,p.foot,t,p.id);let faces=[...fixed[cut?1:0],...rampMesh(r),...props(t),...b.faces].map(f=>({pts:f.pts,shade:col(f.mat,f.n)}));let cs=Math.cos(view),sn=Math.sin(view);const project=(x,y,z)=>[px+dir*scale*(x*cs-y*sn),py-scale*z],depth=(x,y,z)=>x*sn+y*cs;Airframe2067.draw(c,faces,project,depth,s=>s);c.save();for(const e of engines){let a=project(e.x+30,e.y,e.z-2),b=project(e.x+30,e.y,e.z+17),d=project(e.x+30,e.y,e.z-21);c.strokeStyle='rgba(206,220,222,.43)';c.lineWidth=Math.max(.65,scale*1.55);c.beginPath();c.moveTo(...b);c.lineTo(...d);c.stroke();c.fillStyle='#68777d';c.fillRect(Math.round(a[0]-scale),Math.round(a[1]-scale),Math.max(1,2*scale),Math.max(1,2*scale));}c.restore();return project;}
- return {render,rampFloor,person,shade:col,triangles:fixed[0].length,rampMesh,hinge};
-})();
-
-
 const Special042=(()=>{
- const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),ease=u=>{u=clamp(u);return u*u*u*(u*(u*6-15)+10)};
- const defaultCount=6,walkTime=2.1,first=10.6,gap=1.15,modelScale=.18;
- const launchAt=i=>first+i*gap;
- const countFor=(random=Math.random)=>3+Math.min(5,Math.floor(random()*6));
- const closeAt=n=>launchAt(n-1)+1.6;
- function rampAt(t,n=defaultCount){return ease((t-5.4)/2.5)*(1-ease((t-closeAt(n))/2.7))}
- function walking(t,i,n=defaultCount){
-  if(i>=n)return null;
-  const jump=launchAt(i),start=jump-walkTime;if(t<start||t>=jump)return null;
-  let u=clamp((t-start)/walkTime),r=rampAt(t,n);
-  const foot=u<.52?[-65-40*u/.52,0,-16]:Hercules.rampFloor((u-.52)/.48,r);
-  return {id:i,foot};
- }
- // The whole event shares a background depth and a stable world height.
- function planeAt(t,w,h,dir,n=defaultCount,altDelta=0){
-  const k=Math.min(w/760,h/430),v=w/760*17.8;
-  return {x:dir===1?-44*k+v*t:w+44*k-v*t,y:h*(.205+altDelta*.00010)+1.2*k*Math.sin(t*.58),scale:modelScale*k,dir,r:rampAt(t,n),v};
- }
- function project(P,v){return [P.x+P.dir*P.scale*v[0],P.y-P.scale*v[2]]}
- // Vertical acceleration and canopy drag are continuous; horizontal inertia
- // decays towards local wind minus the speed of the player's aircraft.
- function fallPath(){let a=[],y=0,vy=0,retain=1,carry=0,dt=1/120;
-  for(let i=0;i<=28/dt;i++){let t=i*dt,o=ease((t-1.05)/1.6);
-   a.push({y,vy,o,carry,retain});
-   const terminal=47*(1-o)+5.8*o;
-   vy+=9.81*(1-(vy/terminal)**2)*dt;vy=Math.max(0,vy);
-   y+=vy*dt;carry+=retain*dt;retain*=Math.exp(-dt*(.55+1.85*o));
-  }return a;
- }
- const falls=fallPath();
- function fallAt(age){let u=clamp(age*120,0,falls.length-1),i=Math.floor(u),a=falls[i],b=falls[Math.min(i+1,falls.length-1)],f=u-i;return Object.fromEntries(Object.keys(a).map(k=>[k,a[k]+(b[k]-a[k])*f]))}
- function airState(t,i,w,h,dir,n=defaultCount,altDelta=0,windAlong=0){
-  let age=t-launchAt(i);if(i>=n||age<0||age>=28)return null;
-  let P=planeAt(launchAt(i),w,h,dir,n,altDelta),[x,y]=project(P,Hercules.rampFloor(1,P.r)),a=fallAt(age),k=P.scale/modelScale;
-  const drift=(-22+windAlong)*w/760;
-  const dx=drift*age+(dir*P.v-drift)*a.carry;
-  return {x:x+dx,y:y+a.y*k*1.15,scale:P.scale,open:a.o,age,dir};
- }
- function builderForPerson(){const faces=[];return {faces,quad(a,b,c,d,mat,n){faces.push({pts:[a,b,c],mat,n},{pts:[a,c,d],mat,n})}}}
-function parachute(c,a,i){let {x,y,scale,open,age}=a,h=18*scale,side=Math.sin(age*1.8+i)*open*2*scale;const hx=x+side,hy=y-h,cy=hy-30*scale,w=(3+34*open)*scale,depth=(2+15*open)*scale;if(open>.008){let cx=hx+Math.sin(age*1.4+i)*open*3*scale;c.strokeStyle='#d6e0d6';c.lineWidth=Math.max(.55,scale*.7);for(let j=0;j<5;j++){let q=j/4;c.beginPath();c.moveTo(cx+(q-.5)*w,cy);c.lineTo(hx,hy+3*scale);c.stroke()}for(let j=0;j<10;j++){let l=-1+2*j/10,r=-1+2*(j+1)/10,xx=q=>cx+q*w/2,top=q=>cy-depth*Math.sqrt(Math.max(0,1-q*q));c.fillStyle=j%2?'#aab69c':'#d0d6b9';c.beginPath();c.moveTo(xx(l),top(l));c.lineTo(xx(r),top(r));c.lineTo(xx(r),cy+scale*2);c.lineTo(xx(l),cy+scale*2);c.fill()}c.fillStyle='#7d927c';c.fillRect(cx-w/2,cy,w,Math.max(.6,scale*1.3));}
- // The person is the same articulated figure as on the ramp, now in world space.
- let b=builderForPerson();Hercules.person(b,[0,0,0],age,i,true,open);let faces=b.faces.map(f=>({pts:f.pts,shade:Hercules.shade(f.mat,f.n)}));Airframe2067.draw(c,faces,(xx,yy,zz)=>[hx+a.dir*xx*scale,y-zz*scale],(xx,yy,zz)=>yy,s=>s);}
-
- function c130Event(c,t,w,h,dir=1,night=0,cut=false,n=defaultCount,altDelta=0,windAlong=0){
-  const P=planeAt(t,w,h,dir,n,altDelta),people=[];
-  c.save();c.globalAlpha*=.88*(1-clamp(night)*.45);
-  for(let i=0;i<n;i++){
-   const p=walking(t,i,n);if(p)people.push(p);
-   const a=airState(t,i,w,h,dir,n,altDelta,windAlong);
-   if(a&&a.y<h+20&&a.x>-25&&a.x<w+25){
-    c.save();c.globalAlpha*=1-ease((a.age-25)/3);parachute(c,a,i);c.restore();
-   }
-  }
-  if(P.x>-170*P.scale&&P.x<w+170*P.scale&&P.y>-40&&P.y<h+40)Hercules.render(c,t,P.x,P.y,P.scale,dir,P.r,people,0,cut);
-  c.restore();
- }
- function c130Model(c,t,dir=1){Hercules.render(c,t,0,0,.49,dir,rampAt(t%32),Array.from({length:defaultCount},(_,i)=>walking(t%32,i)).filter(Boolean),0,false);return [];}
- let blueTime=null,bluePending=false,blueCount=0,blueDelay=0,blueStable=0,pass=null,passes=0,eligibleTime=0,nextAt=16,history=[],gameKey=null;
- function reset(key=null){gameKey=key;blueTime=null;bluePending=false;blueCount=0;blueDelay=blueStable=0;pass=null;passes=0;eligibleTime=0;nextAt=12+Math.random()*18;history=[];}
+ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+ let blueTime=null,bluePending=false,blueCount=0,blueDelay=0,blueStable=0,history=[],gameKey=null;
+ function reset(key=null){gameKey=key;blueTime=null;bluePending=false;blueCount=0;blueDelay=blueStable=0;history=[];}
  function setGame(key){if(gameKey!==key)reset(key);}
  function award(score,h,round=0,random=Math.random){
   if(blueCount||bluePending||blueTime!==null||!Number.isFinite(h)||h<1000||!Number.isFinite(score)||score<60||score>100)return false;
@@ -283,29 +152,18 @@ function parachute(c,a,i){let {x,y,scale,open,age}=a,h=18*scale,side=Math.sin(ag
   blueCount++;bluePending=true;blueDelay=1+2*clamp(random());blueStable=0;history=[];return true;
  }
  function sample(at){if(!history.length)return {x:0,y:0};if(at<=history[0].t)return history[0];for(let i=history.length-1;i>0;i--){const a=history[i-1],b=history[i];if(at>=a.t){let u=clamp((at-a.t)/Math.max(.001,b.t-a.t));return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u}}}return history[0];}
- function step(c,w,h,alt,dt,player,body,humidity,night,enabled,settled=false,weather={}){
-  if(!enabled){blueTime=null;bluePending=false;blueStable=0;pass=null;history=[];return;}
+ function step(c,w,h,alt,dt,player,body,humidity,night,enabled,settled=false){
+  if(!enabled){blueTime=null;bluePending=false;blueStable=0;history=[];return;}
   dt=clamp(dt,0,.05);
   // Count only uninterrupted cruise time after climb + recovery, never during the climb.
   if(bluePending){
-   if(!pass&&alt>=1000&&settled)blueStable+=dt;else blueStable=0;
+   if(alt>=1000&&settled)blueStable+=dt;else blueStable=0;
    if(blueStable>=blueDelay){bluePending=false;blueTime=0;history=[];}
   }
-  if(blueTime!==null){blueTime+=dt;history.push({t:blueTime,x:player.x,y:player.y});while(history.length>2&&history[1].t<blueTime-3)history.shift();if(blueTime>=15){blueTime=null;history=[];}return;}
-  if(pass){
-   pass.t+=dt;const altDelta=alt-pass.alt,p=planeAt(pass.t,w,h,pass.dir,pass.count,altDelta);
-   const end=launchAt(pass.count-1)+28,planeOff=p.x>w+170*p.scale||p.x<-170*p.scale;
-   if(pass.t>=end&&planeOff){pass=null;nextAt=eligibleTime+18+Math.random()*20;}
-   else c130Event(c,pass.t,w,h,pass.dir,night,false,pass.count,altDelta,pass.wind);
-   return;
-  }
-  if(!bluePending&&alt>=2000&&alt<=5000&&passes<2){
-   eligibleTime+=dt;
-   if(eligibleTime>=nextAt){pass={t:0,dir:Math.random()<.5?-1:1,count:countFor(),alt,wind:-Math.sin((weather?.direction??270)*Math.PI/180)*(weather?.wind??0)/3.6};passes++;}
-  }
+  if(blueTime!==null){blueTime+=dt;history.push({t:blueTime,x:player.x,y:player.y});while(history.length>2&&history[1].t<blueTime-3)history.shift();if(blueTime>=15){blueTime=null;history=[];}}
  }
  function drawBlue(c,body,humidity,night){if(blueTime===null||!history.length)return;c.save();c.globalAlpha*=1-clamp(night)*.35;BlueAngelsPreview.render(c,blueTime,sample,body*.65,1,clamp(humidity/100));c.restore();}
  function bluePreview(c,t,w,h,humidity=85){const body=73*Math.min(w*.0032,h*.0057)*.65;const p=u=>({x:w*.5,y:h*.5-h*.10*Math.sin(Math.PI*clamp((u-1.25)/3.6))});BlueAngelsPreview.render(c,t%15,p,body,1,humidity/100);const a=p(t%15);paint195(a.x,a.y,t,0,0,0,.18,1,false);}
- function status(){return {blueCount,passes,blueTime,bluePending,blueDelay,blueStable,pass:pass?{...pass}:null};}
- return {version:'0.4.2.1',revision:'0.4.10',setGame,reset,award,step,drawBlue,c130Event,c130Model,bluePreview,status,planeAt,walking,airState,rampAt,launchAt,countFor,fallAt};
+ function status(){return {blueCount,blueTime,bluePending,blueDelay,blueStable};}
+ return {version:'0.4.2.1',revision:'0.4.11',setGame,reset,award,step,drawBlue,bluePreview,status};
 })();

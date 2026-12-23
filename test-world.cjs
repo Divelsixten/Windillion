@@ -71,7 +71,7 @@ assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
  for(const name of ['horizons043','antarctica','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const version=name==='steppe-horses'?'0.4.39':['tokio','maldives','valleys'].includes(name)?'0.4.41':name==='antarctica'?'0.4.51':['viewer03','scenery'].includes(name)?'0.4.47':name==='horizons043'?'0.4.46':'0.4.42';
+  const version=name==='steppe-horses'?'0.4.39':['tokio','maldives','valleys'].includes(name)?'0.4.42':name==='antarctica'?'0.4.52':name==='scenery'?'0.4.49':name==='viewer03'?'0.4.49':name==='horizons043'?'0.4.47':'0.4.43';
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }
 }
@@ -84,7 +84,7 @@ const root={document:{createElement:()=>({getContext:()=>forestContext})},WindWo
 root.window=root;
 vm.runInNewContext(load('enf.js'),root);
 const forest=root.EvergreenForest;
-assert.equal(forest.revision,'0.4.42');
+assert.equal(forest.revision,'0.4.43');
 for(const file of ['index.html','solo.html','viewer03.js']){
  assert(load(file).replaceAll("'",'"').includes('EvergreenForest?.revision==="'+forest.revision+'"'));
 }
@@ -248,7 +248,7 @@ assert(maps43.sand({kind:'storm'},{wind:4},0)>.8);
 assert.equal(maps43.sand({kind:'storm'},{wind:80},5000),0);
 for(const id of ['sahara','pantanal']){
  const map=maps43[id];map.update(true,true,0,false);map.update(true,true,2,false);map.update(true,true,4,true);
- assert.equal(map.time,2);assert.equal(map.close(0),1);assert.equal(map.close(520),0);
+ assert.equal(map.time,2);assert.equal(map.close(0),1);assert.equal(map.close(650),0);
  for(const file of ['index.html','solo.html'])assert(load(file).includes("id:'"+id+"'"));
 }
 
@@ -264,10 +264,70 @@ vm.runInNewContext(load('antarctica.js'),root);
 const snowMap=maps43.snow;
 assert(snowMap&&snowMap===root.Antarctica,'Antarctica not wired into Horizons043.snow');
 snowMap.update(true,true,0,false);snowMap.update(true,true,2,false);snowMap.update(true,true,4,true);
-assert.equal(snowMap.time,2);assert.equal(snowMap.close(0),1);assert.equal(snowMap.close(520),0);
+assert.equal(snowMap.time,2);assert.equal(snowMap.close(0),1);assert.equal(snowMap.close(650),0);
 snowMap.season('summer');assert.equal(snowMap.winter,false);
 snowMap.season('winter');assert.equal(snowMap.winter,true);
 for(const file of ['index.html','solo.html'])assert(load(file).includes("id:'snow'"));
 assert(load('viewer03.js').includes("selectObject('biome-snow')"));
 console.log("OK · Antarctica season, registration and framing");
+
+// Standardized Option-A camera: identical aircraft start position (centre=0.50, zoom=1.70)
+// on all 9 maps, while Kilimanjaro preserves its own independent framing.
+vm.runInNewContext(load('tokio-pixel.js'),root);
+vm.runInNewContext(load('tokio.js'),root);
+vm.runInNewContext(load('canyon.js'),root);
+vm.runInNewContext(load('valleys.js'),root);
+vm.runInNewContext(load('maldives.js'),root);
+forest.reset();
+const standardMaps=[
+ ['urban',root.Tokio048],['barren',root.GrandCanyon],['crop',root.Valleys],
+ ['water',root.Maldives],['enf',forest],['grass',steppe],
+ ['sahara',maps43.sahara],['pantanal',maps43.pantanal],['snow',snowMap]
+];
+for(const [id,m] of standardMaps){
+ assert.equal(m.close(0),1,id+' close(0)');
+ const introFr=m.framing(1,false,1/60),gameFr=m.framing(1,true,1/60);
+ assert.equal(introFr.centre,0.50,id+' intro centre');
+ assert.equal(introFr.zoom,1.70,id+' intro zoom');
+ assert.equal(gameFr.centre,0.50,id+' game centre');
+ assert.equal(gameFr.zoom,1.70,id+' game zoom');
+}
+const kiliIntro=sav.framing(1,false,1/60);
+assert(Math.abs(kiliIntro.centre-0.322)<1e-6,'Kilimanjaro framing changed unexpectedly');
+assert(Math.abs(kiliIntro.zoom-1.6695)<1e-6,'Kilimanjaro zoom changed unexpectedly');
+for(const file of ['index.html','solo.html','viewer03.js']){
+ assert(!load(file).includes('valley ? .125')&&!load(file).includes('valley?.125'),file+' still has legacy valley offset');
+}
+console.log('OK · Option-A uniform start position across 9 maps (Kilimanjaro kept independent)');
+
+// Removed ambient traffic: no hot air balloon, no airliners (V184Traffic), no C-130 Hercules.
+assert(!fs.existsSync(__dirname+'/traffic.js'),'traffic.js should be deleted');
+for(const file of ['index.html','solo.html','scenery.js','viewer03.js']){
+ const src=load(file);
+ assert(!src.includes('traffic.js')&&!src.includes('V184Traffic'),file+' still references airliner traffic');
+ assert(!src.includes('ovc130')&&!src.includes('ovdrop'),file+' still references C-130 viewer buttons');
+}
+const fxRoot={
+ document:{createElement:()=>({width:0,height:0,getContext:()=>({clearRect(){},fillRect(){},save(){},restore(){},translate(){},rotate(){},scale(){},drawImage(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){}})})},
+ Math,Float32Array,Map,Set,Array,Object,Number
+};
+fxRoot.window=fxRoot;
+const fxCtx=vm.createContext(fxRoot);
+vm.runInContext(load('airframe2067.js'),fxCtx);
+vm.runInContext(load('aircraft040.js'),fxCtx);
+vm.runInContext(load('special042.js'),fxCtx);
+vm.runInContext(load('objects03.js'),fxCtx);
+const {Aircraft040:ac40,Special042:sp42,Objects03:obj03}=vm.runInContext('({Aircraft040,Special042,Objects03})',fxCtx);
+assert.equal(ac40.has('c130'),false,'Aircraft040 still has c130');
+assert.equal(typeof sp42.c130Event,'undefined','Special042 still exposes c130Event');
+assert.equal(typeof sp42.c130Model,'undefined','Special042 still exposes c130Model');
+assert(!obj03.catalog.some(v=>v[0]==='balloon'||v[0]==='c130'),'Objects03 catalog still has balloon or c130');
+assert.equal(obj03.createCraft('balloon',800,450,500),null);
+assert.equal(obj03.createCraft('c130',800,450,3500),null);
+for(const alt of [0,500,1500,3000,5000,10000,12000,32000])assert.equal(obj03.eligible(alt).length,0,'unexpected ambient spawn at '+alt);
+// Blue Angels reward event remains functional.
+sp42.reset('g1');
+assert.equal(sp42.award(100,2500,1,()=>0.05),true,'Blue Angels award broken');
+assert.equal(sp42.status().bluePending,true);
+console.log('OK · hot air balloon, airliners and C-130 removed (Blue Angels preserved)');
 

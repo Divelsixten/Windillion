@@ -24,14 +24,14 @@ const pal=(
 ).split(' ').map(h=>parseInt(h,16));
 
 const cr=100/3.6,diam=12742000;
-const id='snow',REVISION='0.4.51';
+const id='snow',REVISION='0.4.52';
 const buf=document.createElement('canvas');
 let g=buf.getContext('2d');
 let wasPlaying=false;
 let w=0,h=0,img,pix,edge,shelfTop,clock=0,live=false,still=false,z=0,weather={},sky={},t=0,cam;
 
 // Low-flight camera ~2.4m above the polar sea and drifting ice floes.
-const close=a=>1-sm(4,520,a);
+const close=a=>WindWorld.camera.close(a);
 const midAt=a=>.25+.155*close(a);
 const cameraEye=a=>a+2.4;
 const cuts=[90,230,530,920,1350,1820,3200,6200,10600,18500,34000,72000,125000];
@@ -1323,6 +1323,7 @@ function plane(c,x,y,time,f,...args){
 }
 
 function update(on,playing,dt,paused){
+ if(!on||!playing)WindWorld.camera.reset('snow');
  if(on&&(!live||playing&&!wasPlaying))clock=0;
  else if(on&&!paused)clock+=dt;
  live=on;wasPlaying=on&&playing;still=paused
@@ -1342,7 +1343,7 @@ const api={
  scene,
  plane,
  get time(){return clock},
- framing:f=>({centre:.458,zoom:1+.67*f})
+ framing:(f,playing,dt)=>WindWorld.camera.framing(f,playing,dt,'snow')
 };
 if(window.Horizons043)window.Horizons043.snow=api;
 return api;

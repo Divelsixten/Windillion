@@ -40,7 +40,7 @@ function put(im,x,y,r,g,b){
 
 // --- Shared V0.4.41 Earth-Curvature Projection for Provence ---
 const R2=WindWorld.diameter,cruise=100/3.6;
-const close=a=>1-sm(12,790,a);
+const close=a=>WindWorld.camera.close(a);
 function provCamera(w,h,alt,time){
  const near=close(alt);
  const focus=WindWorld.lens(w,h);
@@ -831,6 +831,7 @@ function scene(out,w,h,id,alt,time,s={},weather={},viewer=false){
  return typeof WindClouds==='undefined'?0:WindClouds.draw(out,w,h,z,s,'crop',time,wind,viewer);
 }
 function update(id,on,dt,still){
+ if(!id||!on)WindWorld.camera.reset('crop');
  if(id!==previous||on&&!playing)clock=0;
  else if(id&&!still)clock+=min(.05,max(0,dt));
  previous=id;playing=on
@@ -843,8 +844,8 @@ function show(out,time,w,h,s,id,alt,auto,windSpeed){
  attitude=null;
  sky(out,w,h,s,alt);
  const haze=scene(out,w,h,id,alt,time,s,{wind:windSpeed},true);
- Kilimanjaro.plane(out,w*.48,h*(.26+.205*f-.05*pulse),time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.66*f);
+ Kilimanjaro.plane(out,w*.48,h*(.25+.25*f-.05*pulse),time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.70*f);
  if(!isCap&&typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,haze);
 }
-return {cloudBand,clipClouds,pose:a=>attitude=a,revision:'0.4.41',sky,scene,show,close,update,get time(){return clock},plane:(...a)=>Kilimanjaro.plane(...a),framing:(...a)=>Kilimanjaro.framing(...a)}
+return {cloudBand,clipClouds,pose:a=>attitude=a,revision:'0.4.42',sky,scene,show,close,update,get time(){return clock},plane:(...a)=>Kilimanjaro.plane(...a),framing:(f,on,dt)=>WindWorld.camera.framing(f,on,dt,'crop')}
 })();

@@ -14,8 +14,10 @@ const CSS=`
  --ui-border-strong:rgba(202,226,240,0.44);
  --ui-accent:#b8d6e6;
  --ui-accent-bright:#dceef8;
+ --ui-hover-border:#dceef8;
+ --ui-hover-glow:inset 0 0 0 1px rgba(220,238,248,0.30);
  --ui-cta:#b8d6e6;
- --ui-cta-bright:#e0f1fa;
+ --ui-cta-bright:#dceef8;
  --ui-cta-ink:#f6fbfe;
  --ui-accent-bg:rgba(56,92,118,0.80);
  --ui-accent-bg-hover:rgba(72,114,144,0.92);
@@ -55,9 +57,12 @@ button,.primary,.secondary,.text-button,.menu-mode,a.menu-mode,#menu-back,#solo-
  border-radius:50%!important;
 }
 
-/* Focus ring unified */
-button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{
- outline:2px solid var(--ui-accent)!important;
+/* Unified hover & keyboard focus discipline: never show mismatched outlines on mouse hover */
+button:hover:not(:focus-visible),a:hover:not(:focus-visible),input:hover:not(:disabled):not(:focus-visible),select:hover:not(:disabled):not(:focus-visible),summary:hover:not(:focus-visible){
+ outline:none!important;
+}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{
+ outline:2px solid var(--ui-hover-border)!important;
  outline-offset:2px!important;
 }
 
@@ -99,12 +104,14 @@ body:not([data-screen=game]) #finish,
  background:var(--ui-surface)!important;
  color:var(--ui-ink)!important;
  box-shadow:none!important;
- transition:background .15s,border-color .15s,transform .15s!important;
+ transition:background .14s ease,border-color .14s ease,box-shadow .14s ease,transform .14s ease!important;
 }
 #intro .menu-mode:after{display:none!important}
 #intro .menu-mode:hover,#intro .menu-mode:focus-visible{
  background:var(--ui-surface-hover)!important;
- border-color:var(--ui-accent-bright)!important;
+ border-color:var(--ui-hover-border)!important;
+ border-top-color:var(--ui-hover-border)!important;
+ box-shadow:var(--ui-hover-glow)!important;
  color:var(--ui-ink-strong)!important;
  transform:translateY(-1px);
 }
@@ -145,8 +152,9 @@ input::placeholder{color:var(--ui-muted)!important;opacity:.75}
 input:hover:not(:disabled),input:focus:not(:disabled),button.v17-select:hover:not(:disabled),
 #intro .setup-grid button.v17-select:hover:not(:disabled),
 #intro #solo-menu .setup-grid button.v17-select:hover:not(:disabled){
- border-color:var(--ui-accent)!important;
+ border-color:var(--ui-hover-border)!important;
  background:var(--ui-surface)!important;
+ box-shadow:var(--ui-hover-glow)!important;
 }
 button.v17-select:disabled,#intro .setup-grid button.v17-select:disabled,#intro #solo-menu .setup-grid button.v17-select:disabled{
  opacity:.45!important;
@@ -168,31 +176,35 @@ button.v17-select:disabled,#intro .setup-grid button.v17-select:disabled,#intro 
 .v17-select-options .v17-option:hover,.v17-select-options .v17-option:focus{
  background:var(--ui-surface-hover)!important;
  color:var(--ui-ink-strong)!important;
- outline:1px solid var(--ui-accent)!important;
- outline-offset:-1px!important;
+ outline:none!important;
+ box-shadow:inset 0 0 0 1px var(--ui-hover-border)!important;
 }
 
 /* Primary & secondary buttons */
 body:not([data-screen=game]) .primary,#intro #start,#intro #solo-start,#lobby #start,#game #next,#finish #replay,#game #submit{
  background:var(--ui-accent-bg)!important;
- border:2px solid var(--ui-cta)!important;
+ border:1px solid var(--ui-cta)!important;
  color:var(--ui-cta-ink)!important;
- box-shadow:inset 0 0 0 2px var(--ui-accent-soft),0 4px 14px rgba(6,16,26,0.35)!important;
+ box-shadow:inset 0 0 0 1px var(--ui-accent-soft),0 4px 14px rgba(6,16,26,0.35)!important;
+ transition:background .14s ease,border-color .14s ease,box-shadow .14s ease,transform .14s ease!important;
 }
 body:not([data-screen=game]) .primary:hover:not(:disabled),#intro #start:hover:not(:disabled),#intro #solo-start:hover:not(:disabled),#lobby #start:hover:not(:disabled),#game #next:hover:not(:disabled),#finish #replay:hover:not(:disabled),#game #submit:hover:not(:disabled){
  background:var(--ui-accent-bg-hover)!important;
- border-color:var(--ui-cta-bright)!important;
+ border-color:var(--ui-hover-border)!important;
+ box-shadow:var(--ui-hover-glow),0 4px 14px rgba(6,16,26,0.40)!important;
  color:var(--ui-cta-ink)!important;
 }
 body:not([data-screen=game]) .secondary,#intro #menu-back,#intro #solo-menu-back,#lobby #lobby-copy,#room-refresh,#retry196,.ai-diagnostics button{
  background:var(--ui-surface)!important;
- border:1px solid var(--ui-border)!important;
+ border:1px solid var(--ui-border-strong)!important;
  color:var(--ui-ink)!important;
  box-shadow:none!important;
+ transition:background .14s ease,border-color .14s ease,box-shadow .14s ease,color .14s ease!important;
 }
 body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:hover,#intro #solo-menu-back:hover,#lobby #lobby-copy:hover,#room-refresh:hover,#retry196:hover,.ai-diagnostics button:hover{
  background:var(--ui-surface-hover)!important;
- border-color:var(--ui-accent)!important;
+ border-color:var(--ui-hover-border)!important;
+ box-shadow:var(--ui-hover-glow)!important;
  color:var(--ui-ink-strong)!important;
 }
 
@@ -216,7 +228,8 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
 }
 #game #vote button:hover,#game #vote button[aria-pressed=true]{
  background:var(--ui-accent-bg-hover)!important;
- border-color:var(--ui-accent-bright)!important;
+ border-color:var(--ui-hover-border)!important;
+ box-shadow:var(--ui-hover-glow)!important;
  color:var(--ui-cta-ink)!important;
 }
 #game #timer{
@@ -248,10 +261,12 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
  color:var(--ui-ink)!important;
  border:1px solid var(--ui-border-strong)!important;
  box-shadow:none!important;
+ transition:background .14s ease,border-color .14s ease,box-shadow .14s ease,color .14s ease!important;
 }
 #v17-settings button:hover,#history-panel button:hover,#env-panel button:hover,#lang-panel button:hover,#exit-panel button:hover{
  background:var(--ui-surface-hover)!important;
- border-color:var(--ui-accent)!important;
+ border-color:var(--ui-hover-border)!important;
+ box-shadow:var(--ui-hover-glow)!important;
  color:var(--ui-ink-strong)!important;
 }
 #v17-settings button[aria-expanded=true]{
@@ -270,7 +285,7 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
 }
 #lang-panel .lang-head{color:var(--ui-muted)!important;border-bottom-color:var(--ui-border)!important}
 #lang-panel .lang-opt{background:var(--ui-field)!important;border-color:var(--ui-border)!important}
-#lang-panel .lang-opt:hover{background:var(--ui-surface-hover)!important;border-color:var(--ui-accent)!important}
+#lang-panel .lang-opt:hover{background:var(--ui-surface-hover)!important;border-color:var(--ui-hover-border)!important;box-shadow:var(--ui-hover-glow)!important}
 #lang-panel .lang-check{color:var(--ui-accent-bright)!important}
 #env-panel small,#lang-panel small,#history-panel small,#exit-panel small{color:var(--ui-muted)!important}
 #env-panel .env-seg button{
@@ -280,17 +295,22 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
 }
 #env-panel .env-seg button:hover:not(.selected):not(:disabled){
  background:rgba(44,69,90,0.45)!important;
+ border-color:var(--ui-hover-border)!important;
+ box-shadow:var(--ui-hover-glow)!important;
  color:var(--ui-ink)!important;
 }
 #env-panel .env-time-scale button{
  background:transparent!important;
  border:0!important;
+ box-shadow:none!important;
  color:var(--ui-muted)!important;
  backdrop-filter:none!important;
  -webkit-backdrop-filter:none!important;
 }
 #env-panel .env-time-scale button:hover:not(:disabled){
  background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
  color:var(--ui-ink-strong)!important;
 }
 #env-panel .weather-grid button{
@@ -299,7 +319,8 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
 }
 #env-panel .weather-grid button:hover:not(:disabled){
  background:var(--ui-surface-hover)!important;
- border-color:var(--ui-accent)!important;
+ border-color:var(--ui-hover-border)!important;
+ box-shadow:var(--ui-hover-glow)!important;
 }
 #env-panel button.selected,#lang-panel button.selected{
  background:var(--ui-accent-bg-hover)!important;
@@ -321,7 +342,8 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
 }
 #exit-panel #exit-no:hover{
  background:var(--ui-surface-hover)!important;
- border-color:var(--ui-accent)!important;
+ border-color:var(--ui-hover-border)!important;
+ box-shadow:var(--ui-hover-glow)!important;
  color:var(--ui-ink-strong)!important;
 }
 #exit-panel #exit-yes{
@@ -332,6 +354,7 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
 #exit-panel #exit-yes:hover{
  background:rgba(164,48,68,0.78)!important;
  border-color:var(--ui-danger)!important;
+ box-shadow:inset 0 0 0 1px rgba(240,132,146,0.34)!important;
  color:#ffffff!important;
 }
 #depth-hud,#live01,#round-results,#flight-profile,#net,#ai-progress{
@@ -362,28 +385,31 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
 }
 #w20Dialog input:hover:not(:disabled),#w20Dialog input:focus:not(:disabled),
 #w20Dialog select:hover:not(:disabled),#w20Dialog select:focus:not(:disabled){
- border-color:var(--ui-accent)!important;
+ border-color:var(--ui-hover-border)!important;
+ box-shadow:var(--ui-hover-glow)!important;
  background:var(--ui-surface)!important;
 }
 #w20Dialog .w20-icon-btn,#w20Dialog .w20-secondary,#w20Dialog .w20-tile{
  background:var(--ui-surface)!important;
  color:var(--ui-ink)!important;
- border:1px solid var(--ui-border)!important;
+ border:1px solid var(--ui-border-strong)!important;
 }
 #w20Dialog .w20-icon-btn:hover,#w20Dialog .w20-secondary:hover,#w20Dialog .w20-tile:hover{
  background:var(--ui-surface-hover)!important;
- border-color:var(--ui-accent)!important;
+ border-color:var(--ui-hover-border)!important;
+ box-shadow:var(--ui-hover-glow)!important;
  color:var(--ui-ink-strong)!important;
 }
 #w20Dialog .w20-primary{
  background:var(--ui-accent-bg)!important;
- border:2px solid var(--ui-cta)!important;
+ border:1px solid var(--ui-cta)!important;
  color:var(--ui-cta-ink)!important;
- box-shadow:inset 0 0 0 2px var(--ui-accent-soft),0 4px 14px rgba(6,16,26,0.3)!important;
+ box-shadow:inset 0 0 0 1px var(--ui-accent-soft),0 4px 14px rgba(6,16,26,0.3)!important;
 }
 #w20Dialog .w20-primary:hover:not(:disabled){
  background:var(--ui-accent-bg-hover)!important;
- border-color:var(--ui-cta-bright)!important;
+ border-color:var(--ui-hover-border)!important;
+ box-shadow:var(--ui-hover-glow),0 4px 14px rgba(6,16,26,0.35)!important;
  color:var(--ui-cta-ink)!important;
 }
 #w20Dialog .w20-tab{
@@ -393,6 +419,8 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
 }
 #w20Dialog .w20-tab:hover:not(.active){
  background:rgba(44,69,90,0.45)!important;
+ border-color:var(--ui-hover-border)!important;
+ box-shadow:var(--ui-hover-glow)!important;
  color:var(--ui-ink)!important;
 }
 #w20Dialog .w20-tab.active{
@@ -408,6 +436,7 @@ body:not([data-screen=game]) .secondary:hover:not(:disabled),#intro #menu-back:h
 #w20Dialog .w20-danger:hover:not(:disabled){
  background:rgba(128,48,62,0.78)!important;
  border-color:var(--ui-danger)!important;
+ box-shadow:inset 0 0 0 1px rgba(240,132,146,0.34)!important;
  color:#fff!important;
 }
 #w20Dialog td,#w20Dialog th{border-bottom-color:var(--ui-border)!important}

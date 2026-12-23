@@ -222,7 +222,7 @@ function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false,sh
  if(!shadow)window.W20?.decal(ctx,project);
  tailHalf(1);
  // V20.6.10: original V20.6 side profile and material bands, on a closed shell.
- const cachedMesh=paint195.mesh||(paint195.mesh=(()=>{
+ const geomData=paint195.geom||(paint195.geom=(()=>{
  const top=[[-39,1],[-26,1.7],[-10,3.3],[8,4],[18,5],[27,4],[34,1]];
  const bottom=[[-39,1],[-28,.1],[-9,-1.7],[8,-3.3],[22,-3.4],[31,-2],[34,1]];
  const seam=[[-39,1],[-10,.5],[10,-.6],[26,-.4],[34,1]];
@@ -261,8 +261,9 @@ function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false,sh
    geometry.push({pts,n:n.map(v=>v/len),style});
   }
  }
- return geometry;
+ return {geometry,top,bottom,seam,widths,glassTop,glassBase,interp};
  })());
+ const cachedMesh=geomData.geometry;
  if(shadow){
   // Silhouette of each fuselage section projected on the flower canopy.
   const spans=new Map();
@@ -286,6 +287,404 @@ function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false,sh
  // The longitudinal trim line of the original tail boom lies on the visible shell.
  // Keep it on the material boundary rather than drawing through the body.
  wing(1);
+ airframeWeather206(cx,cy,t,k,pitch,roll,force,project,camera,flex206,geomData);
+}
+
+// Physically accurate pixel-art aircraft weather interaction:
+// - Rain/Storm: continuous 3D surface water streaks (rivulets) curving with pitch/roll + slender trailing-edge spray filaments
+// - Snow: dry crystal deflection over nose/canopy, subtle leading-edge rime/frost & swirling powder wake
+// - Sand (Sahara): fast dry abrasive sand streaks, leading-edge grain ricochets & warm dusty wake eddies
+const planeWx206={lastT:-1,seed:19,beads:[],shed:[],flakes:[],sand:[],rime:0};
+function airframeWeather206(cx,cy,t,k,pitch,roll,force,project,camera,flex206,geom){
+ const w=(typeof weather206!=='undefined'&&weather206)?weather206:null;
+ if(!w||k<.25)return;
+ const s0=(typeof v16Scene!=='undefined'&&v16Scene)?v16Scene:{kind:'clear',night:0,dusk:0,dawn:0,warm:0};
+ const storm=s0.kind==='storm'?1:0;
+ const rain=Math.max(0,Math.min(1,(w.rain||0)*(storm?1.35:1)));
+ const snow=Math.max(0,Math.min(1,w.snow||0));
+ const bioId=(typeof activeBiome!=='undefined'&&activeBiome)?activeBiome.id:'';
+ const curDepth=typeof depth!=='undefined'?depth:0;
+ const sand=(bioId==='sahara'&&typeof Horizons043!=='undefined'&&Horizons043.sand)?Math.max(0,Math.min(1,Horizons043.sand(s0,w,curDepth))):0;
+
+ if(rain<.015&&snow<.015&&sand<.02){
+  if(planeWx206.beads.length)planeWx206.beads.length=0;
+  if(planeWx206.shed.length)planeWx206.shed.length=0;
+  if(planeWx206.flakes.length)planeWx206.flakes.length=0;
+  if(planeWx206.sand.length)planeWx206.sand.length=0;
+  planeWx206.rime=0;
+  planeWx206.lastT=t;
+  return;
+ }
+
+ const still=(typeof reduce!=='undefined'&&reduce);
+ let dt=0;
+ if(!still){
+  if(planeWx206.lastT<0||t<planeWx206.lastT||t-planeWx206.lastT>.45){
+   planeWx206.shed.length=0;
+   dt=1/60;
+  }else if(t>planeWx206.lastT){
+   dt=Math.min(.05,t-planeWx206.lastT);
+  }
+  planeWx206.lastT=t;
+ }
+ const nextRnd=()=>{planeWx206.seed=(planeWx206.seed*1664525+1013904223)>>>0;return planeWx206.seed/4294967296;};
+ const wind=w.wind||10;
+ const extraRoll=(typeof Airframe2067!=='undefined'?Airframe2067.cockpitRoll(roll)-roll:0);
+ const {top,bottom,seam,widths,glassTop,glassBase,interp}=geom;
+
+ // Exact 3D point + outward normal on the curved fuselage/canopy shell (matches Airframe2067.forwardMesh).
+ function bodySurface(yb,th){
+  const clampedY=Math.max(-39,Math.min(34,yb));
+  const mid=interp(seam,clampedY);
+  const hi=Math.max(interp(top,clampedY),clampedY>=11&&clampedY<=29?interp(glassTop,clampedY):-Infinity);
+  const lo=interp(bottom,clampedY);
+  const rx=interp(widths,clampedY);
+  const q=Math.sin(th),c=Math.cos(th);
+  let x0=rx*c,z0=mid+q*(q>=0?hi-mid:mid-lo);
+  let nx=c,nz=q;
+  if(clampedY>5&&Math.abs(extraRoll)>1e-8){
+   const u=Math.min(1,(clampedY-5)/6),a=extraRoll*u*u*(3-2*u),ca=Math.cos(a),sa=Math.sin(a);
+   const rx0=x0*ca-z0*sa,rz0=x0*sa+z0*ca;
+   const rnx=nx*ca-nz*sa,rnz=nx*sa+nz*ca;
+   x0=rx0;z0=rz0;nx=rnx;nz=rnz;
+  }
+  return {pt:[x0,clampedY,z0],n:[nx,0,nz]};
+ }
+ function wingSurface(side,sp,u){
+  const flex=flex206(side);
+  const s=side,a=Math.max(0,Math.min(1,sp)),uu=Math.max(0,Math.min(1,u));
+  let x,leY,teY,z;
+  if(a<.24){const f=a/.24;x=s*(1+24*f);leY=5-.5*f;teY=-6;z=.7*f;}
+  else if(a<.67){const f=(a-.24)/.43;x=s*(25+43*f);leY=4.5-2.5*f;teY=-6+1.8*f;z=.7+(flex*.5-.7)*f;}
+  else{const f=(a-.67)/.33;x=s*(68+34*f);leY=2-3*f;teY=-4.2+1.2*f;z=flex*.5+flex*.5*f;}
+  return [x,leY+(teY-leY)*uu,z+.18];
+ }
+
+ // Lighting-aware crisp pixel palette (day / dusk / night)
+ const night=s0.night||0,warm=((s0.dusk||0)*.28+(s0.dawn||0)*.14)*(s0.warm||0);
+ const tintPx=hex=>{
+  const c0=hexRGB(hex),c1=mix(c0,[255,190,128],warm),c2=mix(c1,[52,74,104],night*.68);
+  return rgb(c2);
+ };
+ const colGlint=tintPx('#f4fcff'),colStream=tintPx('#a7d7ea'),colWet=tintPx('#628da8');
+ const colSnow=tintPx('#f0f8fc'),colSnowDim=tintPx('#bed6e5');
+ const colSandHi=tintPx('#fae0a6'),colSandMid=tintPx('#d79d5b'),colSandDark=tintPx('#a46a38');
+ const px=Math.max(1,Math.round(k*.36));
+
+ // Crisp integer-stepped pixel segment (zero anti-aliased smoothing)
+ function pixelRibbon(x0,y0,x1,y1,color,a0,a1){
+  const dx=x1-x0,dy=y1-y0;
+  const steps=Math.max(1,Math.min(14,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/px)));
+  ctx.fillStyle=color;
+  for(let s=0;s<=steps;s++){
+   const f=s/steps;
+   ctx.globalAlpha=a0+(a1-a0)*f;
+   ctx.fillRect(Math.round(x0+dx*f),Math.round(y0+dy*f),px,px);
+  }
+ }
+
+ // Emit a detached pixel water filament from a trailing edge or belly seam with exact 3D pitch/roll velocity
+ function emitShed(pt3,vel3,bright){
+  if(planeWx206.shed.length>=64)return;
+  const p0=project(...pt3),p1=project(pt3[0]+vel3[0],pt3[1]+vel3[1],pt3[2]+vel3[2]);
+  planeWx206.shed.push({
+   x:p0[0],y:p0[1],
+   vx:(p1[0]-p0[0])*1.22+(nextRnd()-.5)*10*k,
+   vy:(p1[1]-p0[1])*1.22+(nextRnd()-.3)*9*k,
+   age:0,life:.16+nextRnd()*.22,bright,len:2.4+nextRnd()*2.6
+  });
+ }
+
+ // ==========================================================================
+ // 1) RAIN & STORM: Continuous gleaming pixel water streaks (Rinnsale) on
+ //    canopy, fuselage & wings + slender trailing-edge spray filaments
+ // ==========================================================================
+ if(rain>=.015){
+  const targetStreaks=Math.round(16+rain*24+(storm?10:0));
+  while(planeWx206.beads.length<targetStreaks){
+   const isWing=nextRnd()<.34;
+   if(isWing){
+    planeWx206.beads.push({
+     kind:1,side:nextRnd()<.65?1:-1,
+     sp:.07+nextRnd()*.88,u:nextRnd()*.85,
+     speed:.78+nextRnd()*.60,len:.28+nextRnd()*.36,
+     phase:nextRnd()*6.28,splash:.07+nextRnd()*.04
+    });
+   }else{
+    const yb=-20+nextRnd()*52;
+    const effR=yb>5?roll+extraRoll:roll;
+    const upTh=Math.PI*.5-effR+(nextRnd()-.5)*1.45;
+    planeWx206.beads.push({
+     kind:0,yb,th:upTh,
+     speed:.75+nextRnd()*.62,len:5.5+nextRnd()*8.5,
+     drift:(nextRnd()-.5)*.22,phase:nextRnd()*6.28,splash:.07+nextRnd()*.04
+    });
+   }
+  }
+  if(planeWx206.beads.length>targetStreaks)planeWx206.beads.length=targetStreaks;
+
+  const sinP=Math.sin(pitch),sinR=Math.sin(roll);
+  const flowBase=20+rain*24+wind*.36+(storm?14:0);
+
+  ctx.save();
+  for(let i=0;i<planeWx206.beads.length;i++){
+   const b=planeWx206.beads[i];
+   if(dt>0){
+    if(b.splash>0)b.splash=Math.max(0,b.splash-dt);
+    if(b.kind===0){
+     const effR=b.yb>5?roll+extraRoll:roll;
+     const dy=Math.max(5,flowBase+sinP*18)*b.speed*dt;
+     b.yb-=dy;
+     // Bank/roll bends every water streak downhill around the curved canopy & fuselage
+     b.th+=(-Math.cos(b.th+effR)*(1.10+rain*.65)+b.drift)*dt;
+     if(b.yb<=-38||b.th<-.54||b.th>Math.PI+.54){
+      const surf=bodySurface(Math.max(-38.5,b.yb),Math.max(-.55,Math.min(Math.PI+.55,b.th)));
+      emitShed(surf.pt,[surf.n[0]*6,-(28+rain*20+sinP*14),-3],b.yb>8);
+      const nyb=-10+nextRnd()*43;
+      const nEffR=nyb>5?roll+extraRoll:roll;
+      b.yb=nyb;b.th=Math.PI*.5-nEffR+(nextRnd()-.5)*1.35;
+      b.len=5.5+nextRnd()*8.5;b.splash=.07+nextRnd()*.04;
+     }
+    }else{
+     b.u+=Math.max(.45,1.40+rain*1.25+wind*.016+sinP*.90)*b.speed*dt;
+     b.sp+=-b.side*sinR*(.48+rain*.25)*dt;
+     if(b.u>=1.12||b.sp>=.99||b.sp<.05){
+      const wp=wingSurface(b.side,Math.max(.05,Math.min(.99,b.sp)),1);
+      emitShed(wp,[-b.side*sinR*14,-(30+rain*22+sinP*14),-2.5],true);
+      b.side=nextRnd()<.65?1:-1;b.sp=.07+nextRnd()*.88;b.u=nextRnd()*.22;
+      b.len=.30+nextRnd()*.38;b.splash=.07+nextRnd()*.04;
+     }
+    }
+   }
+
+   // Render gleaming stepped pixel water streak (Rinnsal) hugging the exact 3D curved surface
+   if(b.kind===0){
+    const effR=b.yb>5?roll+extraRoll:roll;
+    const downhill=-Math.cos(b.th+effR);
+    const segs=4;
+    const streakLen=b.len*(.75+.45*rain);
+    let prevP=null,prevVis=false;
+    for(let j=0;j<=segs;j++){
+     const f=j/segs;
+     const syb=b.yb+f*streakLen;
+     if(syb>33.8)break;
+     // Subtle airflow tremor + roll curvature along the water streak
+     const wiggle=Math.sin(t*18+b.phase+f*4.2)*.035;
+     const sth=b.th-downhill*f*(.24+.14*rain)+wiggle;
+     const surf=bodySurface(syb,sth);
+     const vis=camera(...surf.n)>-.05;
+     const p=project(...surf.pt);
+     const onGlass=syb>=11&&syb<=29&&sth>-.08&&sth<Math.PI+.08&&surf.pt[2]>=interp(glassBase,Math.max(11,Math.min(29,syb)))-.2;
+     if(j===0&&vis){
+      // Tiny leading-edge impact tick when fresh drop first hits, plus crisp wet bead head
+      const sx=Math.round(p[0]),sy=Math.round(p[1]);
+      if(b.splash>.01){
+       ctx.globalAlpha=Math.min(1,(.55+.40*rain)*(b.splash/.11));
+       ctx.fillStyle=colGlint;
+       ctx.fillRect(sx,sy-px,px,px);
+      }
+      ctx.globalAlpha=onGlass?(.78+.20*rain):(.52+.32*rain);
+      ctx.fillStyle=onGlass?colGlint:colWet;
+      ctx.fillRect(sx,sy,px,px);
+      if(!onGlass){ctx.globalAlpha=.55*rain;ctx.fillStyle=colGlint;ctx.fillRect(sx,sy-px,px,px);}
+     }else if(vis&&prevVis&&prevP){
+      const aHead=(onGlass?.68:.44)*(.42+.58*rain)*(1-f*.62);
+      const aTail=aHead*.68;
+      pixelRibbon(prevP[0],prevP[1],p[0],p[1],onGlass?(f<.4?colGlint:colStream):(f<.35?colStream:colWet),aHead,aTail);
+     }
+     prevP=p;prevVis=vis;
+    }
+   }else{
+    if(b.side<0&&camera(0,0,1)<.04)continue;
+    const u0=Math.min(1,b.u),u1=Math.max(0,u0-b.len*(.7+.4*rain));
+    const sp1=Math.max(.04,Math.min(.99,b.sp+b.side*sinR*.06));
+    const pHead=project(...wingSurface(b.side,b.sp,u0));
+    const pTail=project(...wingSurface(b.side,sp1,u1));
+    pixelRibbon(pHead[0],pHead[1],pTail[0],pTail[1],colStream,.58*(.4+.6*rain),.12);
+    ctx.globalAlpha=.72*rain;ctx.fillStyle=colGlint;
+    ctx.fillRect(Math.round(pHead[0]),Math.round(pHead[1]),px,px);
+   }
+  }
+
+  // Continuous slender mist/water filaments shearing off T-tail & wingtip trailing edges in rain/storm
+  if(dt>0&&nextRnd()<rain*(storm?1.25:.65)*dt*30){
+   const isTip=nextRnd()<.45;
+   if(isTip){
+    const side=nextRnd()<.65?1:-1;
+    const wp=wingSurface(side,.94+nextRnd()*.05,1);
+    emitShed(wp,[-side*sinR*12,-(32+rain*22+sinP*12),-2],true);
+   }else{
+    emitShed([(nextRnd()-.5)*22,-37.6,12],[0,-(30+rain*22+sinP*12),-2.5],true);
+   }
+  }
+
+  // Update & render slender pixel-art shed spray ribbons curving with pitch, roll, wind & gravity
+  for(let i=planeWx206.shed.length-1;i>=0;i--){
+   const s=planeWx206.shed[i];
+   if(dt>0){
+    s.age+=dt;
+    if(s.age>=s.life){planeWx206.shed.splice(i,1);continue;}
+    s.vx-=(42+wind*1.15)*k*.18*dt;
+    s.vy+=(72+storm*26)*k*.40*dt;
+    s.x+=s.vx*dt;s.y+=s.vy*dt;
+   }
+   const f=1-s.age/s.life;
+   const spd=Math.hypot(s.vx,s.vy)||1;
+   const rLen=s.len*px*Math.min(1.4,.45+f);
+   const tx=s.x-s.vx/spd*rLen,ty=s.y-s.vy/spd*rLen;
+   pixelRibbon(s.x,s.y,tx,ty,s.bright?colGlint:colStream,f*(.66+.24*rain),f*.08);
+  }
+  ctx.restore();
+ }else if(planeWx206.beads.length||planeWx206.shed.length){
+  planeWx206.beads.length=0;planeWx206.shed.length=0;
+ }
+
+ // ==========================================================================
+ // 2) SNOW: Dry crystal aerodynamic deflection, subtle leading-edge frost/rime
+ //    (NO liquid streaks!) & swirling powder wake behind wings and tail
+ // ==========================================================================
+ if(snow>=.015){
+  if(dt>0)planeWx206.rime=Math.min(1,planeWx206.rime+dt*.32*snow);
+  const targetFlakes=Math.round(16+snow*30);
+  while(planeWx206.flakes.length<targetFlakes){
+   planeWx206.flakes.push({
+    dx:-84+nextRnd()*142,dy:-26+nextRnd()*52,
+    vy:6+nextRnd()*10,phase:nextRnd()*6.28,big:nextRnd()<.26
+   });
+  }
+  if(planeWx206.flakes.length>targetFlakes)planeWx206.flakes.length=targetFlakes;
+
+  const tanP=Math.tan(Math.max(-.6,Math.min(.6,pitch)));
+  const swirlAmp=3.6+Math.abs(roll)*12+force*5;
+  ctx.save();
+  // Subtle crisp pixel frost/rime strictly on forward-facing leading edges (nose, canopy brow, wing LE, T-tail LE)
+  const rimeVis=planeWx206.rime*Math.min(1,snow*1.3);
+  if(rimeVis>.08){
+   ctx.fillStyle=colSnow;
+   // Nose & canopy front brow rime specks
+   for(let j=0;j<6;j++){
+    const yb=25.5+j*1.45;
+    const th=Math.PI*.5-(roll+extraRoll)+(j%2?-.28:.28);
+    const surf=bodySurface(yb,th);
+    if(camera(...surf.n)<-.04)continue;
+    const p=project(...surf.pt);
+    ctx.globalAlpha=rimeVis*(.36+.34*(j/5));
+    ctx.fillRect(Math.round(p[0]),Math.round(p[1]),px,px);
+   }
+   // Near wing leading-edge thin frost line
+   for(let j=0;j<7;j++){
+    const p=project(...wingSurface(1,.12+j*.13,0));
+    ctx.globalAlpha=rimeVis*(.32+.25*Math.sin(j*.9+1));
+    ctx.fillRect(Math.round(p[0]),Math.round(p[1]),px,px);
+   }
+  }
+  // Dry snow crystals deflecting over the pitched nose/canopy and curling into powder wake vortices
+  for(const fl of planeWx206.flakes){
+   let vxVis=-(56+wind*.80),vyVis=fl.vy;
+   if(dt>0){
+    const axisY=-fl.dx*tanP;
+    const relY=fl.dy-axisY;
+    if(fl.dx>-12&&fl.dx<40&&Math.abs(relY)<13){
+     const push=(1-Math.abs(relY)/13)*(relY<=0?-1:1);
+     vyVis+=push*(46+wind*.50);
+    }
+    if(fl.dx<-8&&fl.dx>-84&&Math.abs(relY)<21){
+     const wake=Math.exp(-Math.abs(relY)/11);
+     vyVis+=Math.sin(t*11+fl.dx*.19+fl.phase)*swirlAmp*wake*6;
+    }
+    fl.dx+=vxVis*dt;fl.dy+=vyVis*dt;
+    if(fl.dx<-88||fl.dy>32||fl.dy<-32){
+     fl.dx=44+nextRnd()*22;
+     fl.dy=-26+nextRnd()*46;
+    }
+   }
+   const sx=Math.round(cx+fl.dx*k),sy=Math.round(cy+fl.dy*k);
+   const edgeFade=Math.min(1,(fl.dx+88)/22,(64-fl.dx)/18);
+   if(edgeFade<=.02)continue;
+   const a=edgeFade*(.52+.40*snow);
+   ctx.fillStyle=fl.big?colSnow:colSnowDim;
+   ctx.globalAlpha=a;
+   ctx.fillRect(sx,sy,px*(fl.big?2:1),px);
+   // Fast-moving deflected crystals near the glider leave a tiny 1px crisp dry slipstream tail
+   if(fl.dx>-45&&fl.dx<36){
+    ctx.globalAlpha=a*.42;
+    ctx.fillRect(sx+px*(fl.big?2:1),sy,px,px);
+   }
+  }
+  ctx.restore();
+ }else{
+  if(planeWx206.flakes.length)planeWx206.flakes.length=0;
+  if(dt>0&&planeWx206.rime>0)planeWx206.rime=Math.max(0,planeWx206.rime-dt*.4);
+ }
+
+ // ==========================================================================
+ // 3) SAND (SAHARA): Fast dry abrasive sand streaks parting over nose/canopy,
+ //    crisp leading-edge grain ricochets & warm dusty eddies behind the tail
+ // ==========================================================================
+ if(sand>=.02){
+  const targetSand=Math.round(18+sand*34);
+  while(planeWx206.sand.length<targetSand){
+   planeWx206.sand.push({
+    dx:-92+nextRnd()*154,dy:-24+nextRnd()*48,
+    spd:.8+nextRnd()*.55,len:2.5+nextRnd()*4.5,
+    phase:nextRnd()*6.28,tone:nextRnd()
+   });
+  }
+  if(planeWx206.sand.length>targetSand)planeWx206.sand.length=targetSand;
+
+  const tanP=Math.tan(Math.max(-.6,Math.min(.6,pitch)));
+  const eddyAmp=4.5+Math.abs(roll)*14+force*5.5;
+  ctx.save();
+  for(const gr of planeWx206.sand){
+   const axisY=-gr.dx*tanP;
+   const relY=gr.dy-axisY;
+   let vxS=-(88+wind*1.35)*gr.spd;
+   let vyS=(3+sand*4);
+   let ricochet=false;
+   if(gr.dx>-10&&gr.dx<38&&Math.abs(relY)<11){
+    const push=(1-Math.abs(relY)/11)*(relY<=0?-1:1);
+    vyS+=push*(68+wind*.7);
+    if(gr.dx>12&&Math.abs(relY)<5.5)ricochet=true;
+   }
+   if(gr.dx<-10&&gr.dx>-92&&Math.abs(relY)<22){
+    const wake=Math.exp(-Math.abs(relY)/12);
+    vyS+=Math.sin(t*14+gr.dx*.22+gr.phase)*eddyAmp*wake*6.5;
+   }
+   if(dt>0){
+    gr.dx+=vxS*dt;gr.dy+=vyS*dt;
+    if(gr.dx<-95||gr.dy>30||gr.dy<-30){
+     gr.dx=46+nextRnd()*20;
+     gr.dy=-22+nextRnd()*44;
+    }
+   }
+   const edgeFade=Math.min(1,(gr.dx+95)/22,(64-gr.dx)/16);
+   if(edgeFade<=.02)continue;
+   const sx=cx+gr.dx*k,sy=cy+gr.dy*k;
+   const spd=Math.hypot(vxS,vyS)||1;
+   const slen=gr.len*px*(.7+.5*sand);
+   const tx=sx-vxS/spd*slen,ty=sy-vyS/spd*slen;
+   const col=ricochet?colSandHi:(gr.tone>.55?colSandHi:gr.tone>.22?colSandMid:colSandDark);
+   pixelRibbon(sx,sy,tx,ty,col,edgeFade*(ricochet?.85:.56)*(.45+.55*sand),edgeFade*.08);
+  }
+  // Occasional crisp dry sand-grain bounce sparks right off the pitched nose & wing leading edge
+  if(!still&&sand>.12){
+   const nSparks=Math.round(2+sand*5);
+   ctx.fillStyle=colSandHi;
+   for(let j=0;j<nSparks;j++){
+    const f=(t*(7.5+j*1.7)+j*.37)%1;
+    if(f>.28)continue;
+    const isNose=j%2===0;
+    const pt=isNose?bodySurface(26+j*1.2,Math.PI*.48-(roll+extraRoll)).pt:wingSurface(1,.18+j*.14,0);
+    const p=project(...pt);
+    const bx=Math.round(p[0]-f*22*k),by=Math.round(p[1]-(isNose?1:-1)*Math.sin(f/.28*Math.PI)*3.5*k);
+    ctx.globalAlpha=(1-f/.28)*(.55+.40*sand);
+    ctx.fillRect(bx,by,px,px);
+   }
+  }
+  ctx.restore();
+ }else if(planeWx206.sand.length){
+  planeWx206.sand.length=0;
+ }
 }
 // Ambient airflow, flowing from the nose towards the tail; no directional arrows.
 let airflow206=0,airflowLast206=0;

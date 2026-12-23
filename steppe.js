@@ -11,7 +11,7 @@ const make=(w,h)=>{const a=document.createElement('canvas');a.width=w;a.height=h
 
 const buf=make(640,360),g=buf.getContext('2d'),H=360;
 const R2=WindWorld.diameter,cruise=100/3.6,track=24.5;
-const close=a=>1-sm(8,790,a);
+const close=a=>WindWorld.camera.close(a);
 const midAt=z=>.25+.17*close(z);
 const cameraEye=z=>2.94+z;
 let W=640,clock=0,running=false,playing=false,t=0,z=0,wind=0,rain=0,skyLight,cam;
@@ -942,35 +942,7 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
  }
  out.globalAlpha=1;if(mirrored)out.drawImage(air,0,0);else draw(out);out.restore();
 }
-// Keep the first question in the clear sky. Measure only when the viewport,
-// font or question changes. Scrolling remains available on short displays.
-let panel=null,signature='';
-function clearPanel(){
- if(!panel)return;
- panel.removeAttribute('data-steppe');
- for(const name of ['top','width','font','room'])panel.style.removeProperty('--meadow-'+name);
- panel=null;signature='';
-}
-function layoutPanel(){
- if(!panel)panel=document.querySelector?.('#game .question-card');
- if(!panel||!panel.getClientRects().length)return;
- const game=document.getElementById('game'),w=game.clientWidth,h=game.clientHeight;
- if(!w||!h)return;
- const sig=[w,h,panel.textContent,document.fonts?.status].join('|');
- if(sig===signature)return;
- signature=sig;
- const set=(key,v)=>panel.style.setProperty('--meadow-'+key,v+'px');
- const full=()=>panel.scrollHeight>panel.clientHeight;
- const top=min(100,R(.14*h)),room=max(72,F(.31*h)-top);
- const width=min(990,w-(w<480?32:w<800?92:180));
- panel.setAttribute('data-steppe','normal');
- set('top',top);set('room',room);set('width',min(width,710));
- let font=min(32,max(19,R(min(w*.025,h*.04))));
- set('font',font);
- if(full())set('width',width);
- if(full())panel.setAttribute('data-steppe','tight');
- while(full()&&font>14)set('font',--font);
-}
+
 // Shake the complete rendered view in whole pixels. The HUD stays still.
 // Repeating edge pixels avoids changing the zoom as the oscillation fades.
 function cameraOffset(alt,time,kmh,still){
@@ -989,23 +961,22 @@ function present(dst,source,still){
  if(dy)dst.drawImage(dst.canvas,0,dy>0?dy:h+dy-1,w,1,0,dy>0?0:h+dy,w,abs(dy));
  dst.restore();
 }
-function reset(){clearPanel();clock=0;running=playing=false}
+function reset(){WindWorld.camera.reset('grass');clock=0;running=playing=false}
 function update(on,game,dt,still){
- if(on&&game&&typeof depth!=='undefined'&&depth<360)layoutPanel();
- else if(panel)clearPanel();
+ if(!on||!game||(typeof depth!=='undefined'&&close(depth)<=.01))WindWorld.camera.reset('grass');
  if(on&&(!running||game&&!playing))clock=0;
  else if(on&&!still)clock+=min(.25,max(0,dt));
  running=!!on;playing=!!game;
 }
-function framing(f){return {zoom:1+.63*f,centre:.42}}
+function framing(f,isPlaying,dt){return WindWorld.camera.framing(f,isPlaying,dt,'grass')}
 function showFlight(out,time,w,h,s,alt,auto,windSpeed){
  const q=auto?mod(time,45):time;
  if(auto)alt=90*sm(9,16,q)+1710*sm(16,26,q)+30200*sm(26,42,q);
  const f=close(alt),rise=auto?sin(PI*sm(9,41,q)):0;
  sky(out,w,h,s,alt);
  const haze=scene(out,w,h,alt,q,s,{wind:windSpeed},true);
- plane(out,w*.5,h*(midAt(alt)-.048*rise),q,f,.012*sin(q)+.09*rise,.019*sin(q*1.65),.012*cos(q),.14+.48*rise,rise*(1-.83*f),rise,framing(f).zoom);
+ plane(out,w*.5,h*(.25+.25*f-.048*rise),q,f,.012*sin(q)+.09*rise,.019*sin(q*1.65),.012*cos(q),.14+.48*rise,rise*(1-.83*f),rise,framing(f,false,0).zoom);
  if(typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,haze);
 }
-return {revision:'0.4.42',sky,scene,plane,cameraOffset,present,showFlight,close,midAt,cameraEye,framing,cloudBand,clipClouds,reset,update,get time(){return clock}};
+return {revision:'0.4.43',sky,scene,plane,cameraOffset,present,showFlight,close,midAt,cameraEye,framing,cloudBand,clipClouds,reset,update,get time(){return clock}};
 })();

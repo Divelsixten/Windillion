@@ -6,7 +6,7 @@
  */
 window.Tokio048 = (() => {
   'use strict';
-  const version = '0.4.8', revision = '0.4.41', base = 2.4, R2 = WindWorld.diameter;
+  const version = '0.4.8', revision = '0.4.42', base = 2.4, R2 = WindWorld.diameter;
   const {min,max,sin,cos,abs,round,floor,ceil,exp,sqrt,PI} = Math;
   const mod = (x,n) => ((x%n)+n)%n;
   const sat = x => min(1,max(0,x));
@@ -1894,6 +1894,7 @@ window.Tokio048 = (() => {
   }
   let tick=0,active=false,previousPlay=false,stillKey='';
   function update(urban,playing,dt,still){
+    if(!urban||!playing)WindWorld.camera.reset('urban');
     if(!urban){active=false;return}
     if(!active||playing&&!previousPlay)tick=0;
     else if(!still)tick+=min(.05,max(0,dt));
@@ -1919,26 +1920,9 @@ window.Tokio048 = (() => {
   function scene(c,w,h,alt,s,still,wind=10,viewer=false){
     return render(c,w,h,alt,tick,s,still,wind,viewer);
   }
-  function close(alt){return 1-smooth(0,640,alt)}
-  let cardObserver=null,cardTop=.45,currentScale=0;
+  function close(alt){return WindWorld.camera.close(alt)}
   function framing(near,playing,dt){
-    if(!playing)return {zoom:1+1.03*near,centre:.31};
-    if(!cardObserver&&window.ResizeObserver){
-      const card=document.querySelector('#game .question-card');
-      if(card){
-        cardObserver=new ResizeObserver(()=>{
-          const r=card.getBoundingClientRect();
-          if(r.height&&r.top>0)cardTop=r.top/innerHeight;
-        });
-        cardObserver.observe(card);
-      }
-    }
-    const top=(max(12,min(36,innerHeight*.04))+68)/innerHeight;
-    const gap=max(.08,cardTop-top-.012);
-    const fit=max(1,min(2.03,gap/(25*min(W/H*.0032,.0057))));
-    currentScale=currentScale?currentScale+(fit-currentScale)*min(1,dt*8):fit;
-    const centre=min(.37,max(.25,top+gap*.57));
-    return {zoom:1+(currentScale-1)*near,centre};
+    return WindWorld.camera.framing(near,playing,dt,'urban');
   }
   function sky(c,w,h,s,alt){
     if(alt>=13000)return;
@@ -2003,9 +1987,9 @@ window.Tokio048 = (() => {
     if(auto)alt=8000*(rise-smooth(29,34,q));
     const near=close(alt),pulse=auto?sin(PI*rise):0;
     const haze=preview(c,t,w,h,s,alt,wind);
-    plane(c,w*.5,h*(.26+.14*near)-h*.03*pulse,t,
+    plane(c,w*.5,h*(.25+.25*near)-h*.03*pulse,t,
           near,.018*sin(1.87*q)+.14*pulse,.082*sin(q*1.94)-.07*pulse,
-          .04*sin(q*1.95),.21+.5*pulse,pulse*(1-.83*near),pulse,1+1.03*near);
+          .04*sin(q*1.95),.21+.5*pulse,pulse*(1-.83*near),pulse,1+.70*near);
     if(typeof WindClouds!=='undefined')WindClouds.veil(c,w,h,haze);
   }
   return {cloudBand,clipClouds,version,revision,update,scene,render,preview,close,framing,ready,sky,plane,showFlight,get time(){return tick}};
