@@ -1,4 +1,4 @@
-const sceneryBuild2067="0.4.58";
+const sceneryBuild2067="0.4.59";
 const rarityColors=['#657080','#C5D2DE','#50F5B0','#57B9FF','#FF4055','#A58AFF','#FFD45C'];
 function rarityHUD(value){
  const el=document.getElementById('total');
@@ -461,6 +461,154 @@ const WindClouds=(()=>{
  // History stores original ray hits. Reproject from the last sample,
  // never recursively from a resampled pixel. Only the clouds scale down.
  let hits,history,sourceY,refresh,flight;
+ // This canvas is disposable. Never make the game/display canvas a GL surface.
+ let gpu,backend='untried';
+ function disableGPU(reason){
+  if(backend==='cpu')return;
+  backend='cpu';gpu=null;skyCache=null;
+  console.warn('WindClouds: CPU fallback',reason)
+ }
+ function newGPU(){
+  const canvas=document.createElement('canvas');
+  canvas.addEventListener('webglcontextlost',()=>disableGPU('context lost'));
+  const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,depth:false,stencil:false,failIfMajorPerformanceCaveat:true});
+  if(!gl)throw Error('WebGL2 unavailable');
+  const info=gl.getExtension('WEBGL_debug_renderer_info');
+  if(info&&/swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))throw Error('software GL');
+  const program=gl.createProgram();
+  function compile(type,src){
+   const shader=gl.createShader(type);
+   gl.shaderSource(shader,src);gl.compileShader(shader);
+   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+   gl.attachShader(program,shader);gl.deleteShader(shader)
+  }
+  compile(gl.VERTEX_SHADER,`#version 300 es
+  void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}`);
+  compile(gl.FRAGMENT_SHADER,`#version 300 es
+  precision highp float;
+  precision highp int;
+  uniform highp sampler3D field;
+  uniform highp sampler2D limits,noiseTex,ramp;
+  uniform vec4 cam,weather,air,layer[8];
+  uniform vec2 pos;
+  uniform int count;
+  out vec4 frag;
+  const float diam=12742000.;
+  float sat(float a){return clamp(a,0.,1.);}
+  float sm(float x){return smoothstep(0.,1.,x);}
+  float noiseAt(int i){return texelFetch(noiseTex,ivec2(i&255,(i>>8)&255),0).r;}
+  float swirl(float x,float y){
+   int i=int(floor(x))+323*int(floor(y));
+   return mix(mix(noiseAt(i),noiseAt(i+1),fract(x)),mix(noiseAt(i+323),noiseAt(i+324),fract(x)),fract(y));
+  }
+  float puff(float x,float y,float z){return textureLod(field,(vec3(x,y,z)+.5)/64.,0.).r*2.-1.25;}
+  float density(float x,float d,float a){
+   float u=(x+.213*d)*weather.z+3.29,v=(d-.213*x)*weather.z+4.76;
+   bool storm=air.x>0.;
+   float p=a*(storm?10.7:4.35);
+   float c=puff(u+.065*p,v,9.+p),b=puff(u*2.73+air.y,v*2.73+7.,31.+p*2.41);
+   float g=swirl(u*7.1+p*4.1,v*7.1+2.*air.y-p*6.3);
+   float q=weather.w+c+.39*b+.061*g;
+   vec2 r=vec2(u-3.8,v-4.9);
+   q+=storm?.17-.528*sm((a-.10)*2.9)+.062*sm((a-.72)*5.7)+.14*max(0.,1.-dot(r,r)*.13):-.34*a*a;
+   return min(q,min(a*(storm?12.:5.)-.28+.41*b+.075*g,(1.-a)*(storm?7.:2.9)-.25+.48*b+.054*g));
+  }
+  vec3 colour(float q){return texelFetch(ramp,ivec2(int(round(sat(q)*24.))*5,0),0).rgb;}
+  vec4 volume(float m,float s,float endD){
+   float eye=pos.x,base=weather.x,span=weather.y,delta=1./weather.z;
+   float upper=base+span*1.045,lower=base-span*.035;
+   float disc=m*m+4.*(upper-eye)/diam;
+   if(disc<=0.||(m>=0.&&eye>=upper)||weather.w<=-1.)return vec4(0.);
+   float start=eye>upper?2.*(eye-upper)/(-m+sqrt(disc)):0.;
+   if(eye<lower)start=2.*(lower-eye)/(m+sqrt(m*m+4.*(lower-eye)/diam));
+   if(m<0.&&m*m>4.*eye/diam)endD=min(endD,2.*eye/(-m+sqrt(m*m-4.*eye/diam)));
+   endD=min(endD,min(max(31500.,eye*5.7+27800.),(sqrt(disc)-m)*diam*.5));
+   if(start>=endD)return vec4(0.);
+   float stepD=max(delta*.41,eye*.026),d=floor(start/stepD)*stepD,curve=(1.+s*s)/diam;
+   float light=0.,dist=0.,through=1.;
+   for(int i=0;i<320;i++){
+    if(d>=endD||through<.028)break;
+    float D=d+stepD*.5,h=eye+D*(m+D*curve),a=(h-base)/span,X=pos.y+D*s;
+    if((a<-.035&&m+2.*D*curve<0.)||(a>1.045&&m+2.*D*curve>0.))break;
+    float q=density(X,D,a);
+    if(q>0.){
+     float tau=min(1.,q*28.)*min(stepD,endD-d)/(delta*.06);
+     float take=through*(tau>3.4?1.:1.-1./(1.+tau+tau*tau*.5));
+     float b=density(X-delta*.71,D-delta*.31,a+delta/span*.24);
+     float direct=sat(.16+3.45*(q-b)-1.7*max(0.,b));
+     float l=.16+.42*sat(a)+.51*direct+.065*sat(1.-4.*q)-.19*air.z
+      +.069*swirl((X+.07*D)*.018,(h-.23*D)*.021)
+      +air.z*(1.-sm(a*4.))*(.097+.19*swirl((X+.24*D)*.00082,D*.00081));
+     light+=take*l;dist+=take*D;through-=take;
+    }
+    d+=stepD;
+   }
+   if(through>.997)return vec4(0.);
+   float mass=1.-through,fade=sm((dist/mass-5100.)/(23200.+eye*4.));
+   float tone=mix(sat(light/mass),.51-.15*air.z,fade*.67);
+   return vec4(colour(mix(tone,.254,air.w*.72)),mass*(1.-.96*fade));
+  }
+  void main(){
+   vec2 xy=vec2(gl_FragCoord.x,cam.y-gl_FragCoord.y);
+   float m=(cam.z-xy.y)/cam.w,s=(xy.x-cam.x*.5)/cam.w;
+   float limit=min(texelFetch(limits,ivec2(xy),0).r,85000.+9.*pos.x);
+   vec4 result=volume(m,s,limit);
+   vec2 fore=vec2(0.),back=vec2(0.);
+   for(int i=0;i<4;i++){
+    if(i>=count)break;
+    vec4 l=layer[i*2],k=layer[i*2+1];
+    float dz=l.x-pos.x,disc=m*m+4.*dz/diam;
+    if(disc<=0.||(dz<=0.&&m>=0.))continue;
+    float d=2.*dz/(m+(dz>0.?1.:-1.)*sqrt(disc));
+    if(d<=0.||d>=min(limit,l.w))continue;
+    float X=pos.y+s*d,x=(X+.32*d)*k.x,z=(d-.32*X)*k.x;
+    float a=swirl(x,z+13.3),b=swirl(x*2.18+8.34,z*2.18-.36),q=.77*a+.4*b;
+    if(k.y==1.){
+     float r=swirl(x*1.7,15.*z+2.4*b);
+     q=sm(5.*(q+.29*r-.29+.26*k.z))*(.54+.78*r);
+    }else if(k.y==2.){
+     float c=puff(x*13.,z*11.,27.+a*2.);
+     q=sm(5.*(q+c*.57-.32+.29*k.z))*sat(.57+c*1.7);
+    }else q=sm(3.8*(q-.31+.58*k.z));
+    float op=(1.-air.x*result.a)*q*l.z*(1.-sm((d/l.w-.33)*1.5))*sm(d/1600.)*sm(abs(dz)/l.y);
+    vec2 ink=vec2(k.w-air.z*(dz<0.?.12:.3)+op*.2,1.);
+    if(dz<0.)fore=mix(fore,ink,op);else back=mix(back,ink,op);
+   }
+   vec2 haze=fore+back*(1.-fore.y)*(1.-result.a);
+   float w=result.a*(1.-fore.y);
+   frag=vec4((colour(haze.x/max(haze.y,.00001))*haze.y+w*result.rgb)/max(w+haze.y,.00001),w+haze.y);
+  }`);
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const loc=name=>gl.getUniformLocation(program,name);
+  function texture(n,name,target=gl.TEXTURE_2D){
+   gl.activeTexture(gl.TEXTURE0+n);gl.bindTexture(target,gl.createTexture());
+   for(const param of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(target,param,n===0?gl.LINEAR:gl.NEAREST);
+   gl.uniform1i(loc(name),n)
+  }
+  const vox=new Uint8Array(64**3);
+  for(let i=0;i<vox.length;i++)vox[i]=round((body[(i&63)+65*((i>>6)&63)+4225*(i>>12)]+1.25)*127.5);
+  texture(0,'field',gl.TEXTURE_3D);
+  gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,64,64,64,0,gl.RED,gl.UNSIGNED_BYTE,vox);
+  texture(1,'noiseTex');gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,256,256,0,gl.RED,gl.FLOAT,turbulence);
+  texture(2,'ramp');texture(3,'limits');
+  const u=['cam','weather','air','pos','count','layer[0]'].map(loc),data=new Float32Array(32);
+  return function render(w,h,mid,f,eye,travel,immersion){
+   if(gl.isContextLost())throw Error('context lost');
+   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
+   gl.activeTexture(gl.TEXTURE2);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,128,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(palette.buffer));
+   gl.activeTexture(gl.TEXTURE3);gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,w,h,0,gl.RED,gl.FLOAT,depthLimit);
+   gl.uniform4f(u[0],w,h,mid,f);gl.uniform4f(u[1],baseY,span,scale,coverage);
+   gl.uniform4f(u[2],+storm,windPhase,damp,immersion);gl.uniform2f(u[3],eye,travel);
+   let n=0;
+   for(const l of decks)if(l.thin&&n<4)data.set([l.alt,l.span,l.alpha,l.maxDist,l.noise,l.type==='ci'?1:['cc','ac'].includes(l.type)?2:0,l.prob,l.ice?.89:.68],8*n++);
+   gl.uniform1i(u[4],n);gl.uniform4fv(u[5],data);
+   gl.drawArrays(gl.TRIANGLES,0,3);
+   if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL draw failed');
+   return canvas
+  }
+ }
  function march(w,h,mid,f,eye,travel,far,night,warm,id,kind,time){
   // During level flight the far field moves by less than a pixel over
   // several frames. Refresh interleaved rays and all changing silhouettes.
@@ -610,15 +758,34 @@ const WindClouds=(()=>{
   const moving=delta>.05&&delta<450;
   const hold=moving?4:flight?.id===id&&delta<450&&time>flight.time?max(0,flight.hold-1):0;
   flight={id,eye,time,hold,moving:hold>0};
-  const low=WindWorld.detail.quality<.66;
-  const Hc=hold?(low?96:120):(low?132:180),Wc=max(1,min(480,round(Hc*w/h)));
+
+  const Hc=180,Wc=max(1,min(480,round(Hc*w/h)));
   prepare(Wc,Hc);
   block(terrain,Wc,Hc,far);
   const fy=focus*Hc/h,cy=mid*Hc/h;
-  const crossing=march(Wc,Hc,cy,fy,eye,travel,far,night,warm,id,kind,time);
-  screen.getContext('2d').putImageData(surface,0,0);
+  let crossing;
   g.globalAlpha=1;
-  g.drawImage(screen,0,0,w,h);
+  if(backend!=='cpu'&&typeof WebGL2RenderingContext!=='undefined'){
+   try{
+    if(backend==='untried'){
+     if(new URLSearchParams(location.search).get('clouds')==='cpu')backend='cpu';
+     else{gpu=newGPU();backend='webgl2'}
+    }
+    if(gpu){
+     lightRamp(night,warm);
+     const a=(eye-baseY)/span,here=a<-.04||a>1.05?-1:density(travel,0,a);
+     const immersion=smooth((here+.09)*3.04);
+     const image=gpu(Wc,Hc,cy,fy,eye,travel,immersion);
+     g.drawImage(image,0,0,w,h);
+     crossing=max(layerMist,immersion,.64*smooth((here+.24)*4.6),foggy?.52*(1-smooth(eye/560)):0)
+    }
+   }catch(error){disableGPU(error)}
+  }
+  if(crossing===undefined){
+   crossing=march(Wc,Hc,cy,fy,eye,travel,far,night,warm,id,kind,time);
+   screen.getContext('2d').putImageData(surface,0,0);
+   g.drawImage(screen,0,0,w,h)
+  }
   // Wind-slanted distant precipitation belongs below the active cloud deck.
   if((kind==='storm'||kind==='rain'||kind==='snow')&&id!=='sahara'&&eye<baseY+300){
    const alpha=(1-smooth((eye-baseY+60)/360))*(kind==='storm'?.48:.32);
@@ -661,7 +828,7 @@ const WindClouds=(()=>{
   mist.getContext('2d').putImageData(veilData,0,0);
   g.save();g.imageSmoothingEnabled=false;g.drawImage(mist,0,0,w,h);g.restore()
  }
- return {draw,tick,veil,density:()=>front}
+ return {draw,tick,veil,density:()=>front,get backend(){return backend}}
 })();
 function v164CloudFront(){WindClouds.veil(ctx,W,H)}
 function v164Density(){return WindClouds.density()}

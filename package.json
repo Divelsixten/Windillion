@@ -1,6 +1,6 @@
 {
   "name": "windillion",
-  "version": "0.4.58",
+  "version": "0.4.59",
   "private": true,
   "scripts": {
     "test": "node test-world.cjs",

@@ -6,7 +6,7 @@
 
 **Think beyond the obvious. Fly beyond the ordinary.**
 
-![Version](https://img.shields.io/badge/version-0.4.57-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.4.59-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
 
 [**START FLYING**](https://divelsixten.github.io/Windillion/) · [Solo](https://divelsixten.github.io/Windillion/solo.html?mode=solo) · [Local multiplayer](https://divelsixten.github.io/Windillion/solo.html?mode=local)
 
@@ -34,7 +34,7 @@ A door is a natural first thought. But a piano lid, a folding spectacle arm or a
 | :--- | :--- | :--- |
 | Read a question with many possible answers. | Submit one answer before the timer expires. | Correct answers gain altitude according to their rarity. |
 
-## Pantanal, Tokyo and clouds 0.4.57
+## Pantanal, Tokyo and clouds 0.4.59
 
 Start the [Pantanal viewer](solo.html?viewer=1&object=biome-pantanal) at 0 m and normal speed. Watch for macaws around four seconds and a flock of seven toco toucans around ten seconds. Reeds mark the shallow water. Wind bends the grass on the floodplain. Moving above the trees reveals the river network in both seasons.
 
@@ -167,7 +167,7 @@ The deployed backend configuration can differ from the worker source included in
 
 | Build | Changes |
 | :--- | :--- |
-| 0.4.57 | Standard Tokyo glider, Pantanal flocks and shore vegetation, cloud volumes and terrain occlusion. |
+| 0.4.59 | Standard Tokyo glider, Pantanal flocks and shore vegetation, cloud volumes and terrain occlusion. |
 | 0.4.42 | Forest camera and water, dry terrain and canyon visibility. |
 | 0.4.41 | Adaptive distant scenery for seven maps. |
 | 0.4.40 | Evergreen forest, free-falling river, lake reflections and freight railway. |
