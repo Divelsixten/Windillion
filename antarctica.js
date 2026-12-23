@@ -24,7 +24,7 @@ const pal=(
 ).split(' ').map(h=>parseInt(h,16));
 
 const cr=100/3.6,diam=12742000;
-const id='snow',REVISION='0.4.52';
+const id='snow',REVISION='0.4.57';
 const buf=document.createElement('canvas');
 let g=buf.getContext('2d');
 let wasPlaying=false;
@@ -1340,7 +1340,7 @@ const api={
  cameraEye,
  shelfEdge,
  cloudBand,
- clipClouds,
+ cloudEdge:b=>({line:silhouettes[b],range:cuts[b],height:h}),clipClouds,
  scene,
  plane,
  get time(){return clock},

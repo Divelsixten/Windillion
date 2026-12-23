@@ -1,4 +1,4 @@
-const sceneryBuild2067="0.4.49";
+const sceneryBuild2067="0.4.57";
 const rarityColors=['#657080','#C5D2DE','#50F5B0','#57B9FF','#FF4055','#A58AFF','#FFD45C'];
 function rarityHUD(value){
  const el=document.getElementById('total');
@@ -170,237 +170,54 @@ function v17AtmosProfile(h,kind,id){const tropical=['pantanal','sav','water'].in
 // Game-world cloud base (metres AGL): stylised climate profiles, modified by weather.
 function v18611CloudBase(id,kind){const bases={sahara:3100,pantanal:710,enf:950,mix:1000,osh:2000,sav:1700,grass:1300,crop:1100,urban:1100,mosaic:1100,snow:400,barren:2200,water:450};const base=bases[id]??1100;return Math.max(180,Math.round(base*({cloudy:1,overcast:.65,rain:.60,storm:.75,snow:.65,fog:.65,clear:1}[kind]??1)));}
 
-// Fixed clusters in metres. Project individual lobes, far to near.
-// All 10 WMO cloud genera (Ci, Cc, Cs, Ac, As, Ns, Sc, St, Cu, Cb) matched to real-world weather & altitude.
+// Shared volume pass: intersect the cloud layer, then composite forward mist after the aircraft.
 const WindClouds=(()=>{
  const {min,max,round,floor,sqrt,abs,sin,cos}=Math;
  const sat=x=>max(0,min(1,x)),smooth=x=>sat(x)**2*(3-2*sat(x));
  function noise(i){i=Math.imul(i^i>>>16,0x7feb352d);i=Math.imul(i^i>>>15,0x846ca68b);return ((i^i>>>16)>>>0)/4294967296}
- function vnoise(x,y,s){
-  const ix=floor(x),iy=floor(y),fx=x-ix,fy=y-iy,ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
-  const h=(a,b)=>noise(a*374761+b*668265+s*144269);
-  const a=h(ix,iy),b=h(ix+1,iy),c=h(ix,iy+1),d=h(ix+1,iy+1);
-  return a+(b-a)*ux+(c-a)*uy+(a-b-c+d)*ux*uy;
+ // A periodic 3D field of overlapping, eroded lobes. This is a scalar
+ // volume, not a picture. All weather modes sample it in world coordinates.
+ // Samples for the sun and the camera use the same extinction function.
+ const diameter=12742000;
+ let body;
+ function bake(){
+  const v=new Float32Array(64*64*64);v.fill(-1);
+  let seed=4971;
+  function rand(){return noise(++seed)}
+  for(let j=0;j<1860;j++){
+   const x=rand()*64,y=rand()*64,z=rand()*64;
+   const r=1.4+4.95*rand()**3,scale=.52/r;
+   const reach=1.62*r;
+   for(let k=floor(z-reach);k<=z+reach;k++){
+    const zz=(z-k)**2;
+    for(let a=floor(y-reach);a<=y+reach;a++){
+     const yy=zz+(y-a)**2,offset=((k&63)<<12)|((a&63)<<6);
+     for(let i=floor(x-reach);i<=x+reach;i++){
+      const p=offset+(i&63);
+      v[p]=max(v[p],.64-scale*sqrt(yy+(x-i)**2))
+     }
+    }
+   }
+  }
+  // Duplicate the three boundary planes so trilinear samples need one address.
+  body=new Float32Array(65*65*65);
+  for(let k=0,p=0;k<=64;k++)for(let j=0;j<=64;j++)for(let i=0;i<=64;i++)
+   body[p++]=v[(i&63)+((j&63)<<6)+((k&63)<<12)]-.19
  }
- const tiles=new Map();
- function sprite(spec,n){
-  const key=spec.join('/')+'-'+n;
-  if(tiles.has(key)){const img=tiles.get(key);tiles.delete(key);tiles.set(key,img);return img;}
-  if(tiles.size>=900)tiles.delete(tiles.keys().next().value);
-  const c=document.createElement('canvas');c.width=64;c.height=48;
-  const g=c.getContext('2d'),p=g.createImageData(64,48);
-  const [type,day,warm,wet,view]=spec;
-  const facing=view/3,dusk=warm/7,dayF=day/10,wetF=wet/7;
-  // Rasterise a small union of ellipsoids once per lighting/view bucket.
-  // The exposed normal and neighbouring skylight drive stepped highlights.
-  if(type==='cu'||type==='sc'||type==='cbt'||type==='ac'){
-   const count=type==='sc'?15:11,vol=[];
-   for(let j=0;j<count;j++){
-    const seed=n*157+j*31;
-    const u=j===0?0:(noise(seed+1)-.5)*1.45;
-    const radius=j===0?.55:(.17+.32*noise(seed+4))*(1-.28*abs(u));
-    const ry=min(.81,radius*(type==='sc'?1.05:1.46));
-    vol.push([u,.46-ry+.18*(noise(seed+7)-.5)+.12*facing,
-      .28*(noise(seed+2)-.5),radius,ry]);
-   }
-   for(let j=0;j<48;j++)for(let i=0;i<64;i++){
-    const x=(i-31.5)/32,y=(j-23.5)/24;
-    const grain=vnoise(14*x,12*y,17+n)-.5;
-    const rumple=.11*(vnoise(5*x,5*y,n+29)-.5)+.045*grain;
-    let front=-1,lum=0;
-    for(const [cx,cy,cz,r,b] of vol){
-     const u=(x-cx+rumple)/r,v=(y-cy+rumple)/b,q=1-u*u-v*v;
-     if(q<=0)continue;
-     const normal=sqrt(q),surface=cz+normal*r;
-     if(surface<=front)continue;
-     front=surface;
-     lum=.42+.25*normal-.24*u-.31*v-.28*y+.18*facing+.13*grain;
-    }
-    if(front<-.2)continue;
-    const shade=round(sat(lum-.22*wetF)*7)/7,light=(.25+.75*dayF)*(1-.36*wetF);
-    const p0=(j*64+i)*4;
-    p.data[p0]=(101+166*shade+30*dusk)*light;
-    p.data[p0+1]=(131+132*shade-12*dusk)*light;
-    p.data[p0+2]=(164+92*shade-33*dusk)*light+16*(1-dayF);
-    p.data[p0+3]=front<.02?193:248;
-   }
-   g.putImageData(p,0,0);tiles.set(key,c);return c
-  }
-  // Precompute tuft centers for Altocumulus ('ac') flock
-  const tufts=type==='ac'?Array.from({length:7},(_,t)=>({
-   x:-.64+t*.21+(noise(n*41+t*7)-.5)*.14,
-   y:.18*sin(t*1.3+n)+(noise(n*59+t*11)-.5)*.34,
-   rx:.18+.09*noise(n*73+t*13),
-   ry:.16+.08*noise(n*89+t*17)
-  })):null;
-  // Precompute lobe offsets for Cumulus ('cu') & Cumulonimbus tower ('cbt')
-  const domeOff=(noise(n*31)-.5)*.34;
-  for(let j=0;j<48;j++)for(let i=0;i<64;i++){
-   const x=(i-31.5)/32,y=(j-23.5)/24,r=noise(n*123+i+64*j),dither=((i+j)&1)===0;
-   const tex=vnoise(x*7+n*3.1,y*7+n*1.7,n+17),fine=vnoise(x*16+n*5,y*14,n+53);
-   let q=-1,lum=.5,alpha=255,coolTint=0,darkMul=1;
-   if(type==='cu'){
-    // Flat condensation base + crisp billowing cauliflower domes
-    const flat=.52+.04*(tex-.5);
-    if(y<=flat){
-     const d0=1-((x-domeOff*.4)/.54)**2-((y+.05)/.72)**2;
-     const d1=1-((x+.40)/.35)**2-((y-.16)/.45)**2;
-     const d2=1-((x-.40)/.37)**2-((y-.12)/.48)**2;
-     const d3=1-((x+domeOff*.6)/.31)**2-((y+.46)/.38)**2;
-     q=max(d0,d1,d2,d3)+.13*(tex-.5)+.06*(fine-.5);
-     if(q>=0){
-      const baseSh=smooth((y-.18)/.32);
-      lum=.58-.48*y-.18*x+(.18+.30*facing)*sqrt(max(0,q))+.08*r-.30*baseSh;
-     }
-    }
-   }else if(type==='sc'){
-    // Wide lumpy rolled banks with darker flat-ish underbelly
-    const roll=.12*sin(x*5.2+n*2.1)+.08*(tex-.5);
-    const bot=.56+.05*(fine-.5);
-    if(y<=bot){
-     q=1-(x/.92)**2-((y-.06-roll)/.54)**2+.16*(tex-.5)+.06*(fine-.5);
-     if(q>=0){
-      const belly=smooth((y-.12)/.36);
-      lum=.46-.36*y-.15*x+(.14+.26*facing)*sqrt(max(0,q))+.06*r-.28*belly;
-      if(q<.09&&!dither)q=-1;
-     }
-    }
-   }else if(type==='st'){
-    // Very flat, layered hazy Stratus / fog sheet
-    const env=1-(x/.96)**2-(y/.44)**2;
-    const strata=vnoise(x*3.5+n*2,y*14+n,n+9);
-    q=env+.18*(strata-.5)+.07*(fine-.5);
-    if(q>=0){
-     lum=.46-.14*y+.08*(strata-.5)+.04*r;
-     alpha=round(sat(q*2.3*(.72+.28*strata))*215);
-    }
-   }else if(type==='ac'){
-    // Mid-level grouped flock of small cloudlets ("Schäfchenwolken")
-    let best=-1,bestU=0,bestV=0;
-    for(const t of tufts){
-     const dx=(x-t.x)/t.rx,dy=(y-t.y)/t.ry,val=1-dx*dx-dy*dy+.14*(fine-.5);
-     if(val>best){best=val;bestU=dx;bestV=dy;}
-    }
-    q=best;
-    if(q>=0){
-     lum=.62-.34*bestV-.16*bestU+.18*sqrt(max(0,q))+.07*r;
-     alpha=q<.08?175:255;
-    }
-   }else if(type==='as'){
-    // Uniform striated grey-blue Altostratus veil
-    const streak=vnoise(x*2.8+n,y*15+n*2,n+31);
-    q=1-(x/.97)**2-(y/.58)**2+.16*(streak-.5);
-    if(q>=0){
-     lum=.38-.12*y+.12*(streak-.5)+.04*r;
-     alpha=round(sat(q*2.1)*195);
-     coolTint=.18;
-    }
-   }else if(type==='ns'){
-    // Dark brooding Nimbostratus with ragged lower pannus & slanted precipitation curtains
-    const shearX=x+(y-.18)*.26;
-    const fall=vnoise(shearX*22+n*7,y*3.2+n,n+77);
-    if(y<.32){
-     q=1-(x/.95)**2-((y+.14)/.62)**2+.20*(tex-.5)+.08*(fine-.5);
-     if(q>=0){
-      lum=.30-.22*y-.12*x+.10*sqrt(max(0,q))+.05*r;
-      darkMul=.76;coolTint=.24;
-     }
-    }else{
-     const env=1-(x/.88)**2-((y-.28)/.72)**2;
-     const curtain=env+.22*(fall-.5);
-     if(curtain>.06&&fall>.36){
-      q=curtain;
-      const fade=sat(1-(y-.28)/.70);
-      lum=.22+.12*fall+.05*r;
-      darkMul=.72;coolTint=.28;
-      alpha=round(sat(curtain*1.7)*fade*185);
-     }
-    }
-   }else if(type==='ci'){
-    // Delicate high-altitude wind-swept ice-crystal feathers & hooked mare's tails
-    const curve=.22*sin(x*2.2+n*1.9)+.26*max(0,x-.22)**2*(n%2?1:-1)-.10;
-    const dy1=abs(y-curve),dy2=abs(y-(curve+.24-.12*x)),dy3=abs(y-(curve-.21+.09*x));
-    const fib=vnoise(x*13+n*4,y*24,n+41);
-    const w1=1-dy1/(.11+.07*fib),w2=.82-dy2/(.08+.05*fib),w3=.75-dy3/(.07+.05*fib);
-    const mask=max(0,1-(x/.96)**2);
-    q=max(w1,w2,w3)*mask-.15+.26*(fib-.45);
-    if(q>=0){
-     lum=.86+.12*fib+.04*r;
-     alpha=round(sat(q*2.4)*225);
-     coolTint=-.08;
-    }
-   }else if(type==='cc'){
-    // Crisp high-altitude rippled "Makrelenhimmel" tiny white ice flecks
-    const env=1-(x/.92)**2-(y/.72)**2;
-    if(env>0){
-     const wave=sin(x*17+y*5+tex*3.1)*cos(x*6-y*15+n*2.3);
-     q=env*(.42+.58*wave)-.16+.08*(fine-.5);
-     if(q>=0){
-      lum=.84+.14*sat(wave)+.04*r;
-      alpha=round(sat(q*3.2)*230);
-      coolTint=-.05;
-     }
-    }
-   }else if(type==='cs'){
-    // Wide translucent milky Cirrostratus ice halo veil
-    const env=1-(x/.97)**2-(y/.54)**2;
-    if(env>0){
-     const veilTex=vnoise(x*4+y*7+n,y*13,n+61);
-     q=env+.16*(veilTex-.5);
-     if(q>=0){
-      lum=.86+.10*veilTex;
-      alpha=round(sat(q*1.6)*108);
-     }
-    }
-   }else if(type==='cb'){
-    // Dark flat stormy Cumulonimbus shelf base + rain shafts underneath
-    const shearX=x+(y-.35)*.22,fall=vnoise(shearX*20+n*5,y*3.5,n+91);
-    if(y<=.48){
-     q=1-(x/.94)**2-((y+.04)/.56)**2+.15*(tex-.5);
-     if(q>=0){
-      const under=smooth((y-.10)/.30);
-      lum=.34-.22*y-.10*x+.09*sqrt(max(0,q))-.18*under+.04*r;
-      darkMul=.64;coolTint=.32;
-     }
-    }else{
-     const env=1-(x/.80)**2-((y-.44)/.54)**2;
-     if(env>0&&fall>.42){
-      q=env;
-      lum=.20+.10*fall;
-      darkMul=.62;coolTint=.34;
-      alpha=round(sat(1-(y-.44)/.54)*sat((fall-.38)*3)*175);
-     }
-    }
-   }else if(type==='cbt'){
-    // Towering convective Cumulonimbus cauliflower column (sunlit side, brooding flank)
-    const waist=.70+.12*sin(y*3.4+n)+.14*(tex-.5);
-    q=1-(x/waist)**2-(y/.92)**2+.18*(tex-.5)+.07*(fine-.5);
-    if(q>=0){
-     lum=.54-.28*x-.22*y+(.22+.26*facing)*sqrt(max(0,q))+.07*r;
-     darkMul=.88;coolTint=.12;
-    }
-   }else if(type==='cba'){
-    // Flared high Cumulonimbus Anvil / Incus with overshooting top & overhang shadow
-    const topLim=-.56-.24*max(0,1-(x/.38)**2)+.05*(tex-.5);
-    const flare=y<0?.95:.62*(1-y*.65);
-    if(y>=topLim){
-     q=1-(x/flare)**2-((y+.18)/.66)**2+.14*(tex-.5)+.05*(fine-.5);
-     if(q>=0){
-      const overhang=smooth((y-.02)/.32);
-      lum=.76-.36*y-.14*x+.18*sqrt(max(0,q))+.05*r-.36*overhang;
-      coolTint=overhang*.22;
-     }
-    }
-   }
-   if(q<0||alpha<=0)continue;
-   lum=floor(6*sat(lum))/6;
-   const k=4*(64*j+i),v=(.24+.76*dayF)*darkMul*(1-wetF*.032);
-   p.data[k]=sat(((119+151*lum+warm*6-coolTint*42)*v)/255)*255;
-   p.data[k+1]=sat(((151+115*lum-warm*3-coolTint*16)*v+7*(1-dayF))/255)*255;
-   p.data[k+2]=sat(((190+68*lum-warm*9+coolTint*34)*v+22*(1-dayF))/255)*255;
-   p.data[k+3]=alpha;
-  }
-  g.putImageData(p,0,0);tiles.set(key,c);return c
+ function puff(x,y,z){
+  const i=floor(x),j=floor(y),k=floor(z),p=(i&63)+(j&63)*65+(k&63)*4225;
+  const u=x-i,v=y-j,f=z-k,b=body;
+  const a=b[p]+u*(b[p+1]-b[p]),d=b[p+65]+u*(b[p+66]-b[p+65]);
+  const c=b[p+4225]+u*(b[p+4226]-b[p+4225]),e=b[p+4290]+u*(b[p+4291]-b[p+4290]);
+  return (a+v*(d-a))*(1-f)+(c+v*(e-c))*f
+ }
+ // Small horizontal eddies modulate the coarse field at the boundary.
+ const turbulence=Float32Array.from({length:65536},(_,i)=>noise(i+41)-.5);
+ function swirl(x,y){
+  const i=floor(x),j=floor(y),p=(i+j*323)&65535;
+  x-=i;y-=j;
+  const q=turbulence;
+  return (1-y)*(q[p]*(1-x)+q[(p+1)&65535]*x)+y*(q[(p+323)&65535]*(1-x)+q[(p+324)&65535]*x)
  }
  function cloudSpecs(kind,id,base,pathFloor){
   const tropical=['pantanal','sav','water'].includes(id),polar=id==='snow',dry=['sahara','barren','osh'].includes(id),damp=id==='water'||id==='enf'||polar;
@@ -409,50 +226,320 @@ const WindClouds=(()=>{
   const highBase=8900+shift*.75,tropopause=11300+shift*1.05;
   const lowBase=max(pathFloor+180,base+220);
   if(kind==='clear')return [
-   ...(polar?[]:[{slot:0,type:'cu',alt:lowBase+30,spreadY:180,prob:dry?.11:tropical?.25:.20,lobes:7,minStep:2400,rScale:.25,rVar:.14,hBase:155,hVar:130,wet:.04,shadow:.88,alpha:.93,maxDist:95000}]),
-   {slot:6,type:'ci',alt:highBase+450,spreadY:1300,prob:.24,lobes:5,minStep:5800,rScale:.32,rVar:.24,hBase:145,hVar:105,wet:0,shadow:0,alpha:.76,maxDist:155000},
-   {slot:7,type:'cc',alt:highBase-400,spreadY:700,prob:.09,lobes:4,minStep:5600,rScale:.27,rVar:.18,hBase:110,hVar:70,wet:0,shadow:0,alpha:.68,maxDist:140000}
+   ...(polar?[]:[{type:'cu',alt:lowBase+30,spreadY:180,prob:dry?.11:tropical?.25:.20,alpha:.93,maxDist:95000}]),
+   {type:'ci',alt:highBase+450,spreadY:1300,prob:.24,alpha:.76,maxDist:155000},
+   {type:'cc',alt:highBase-400,spreadY:700,prob:.09,alpha:.68,maxDist:140000}
   ];
   if(kind==='cloudy')return [
-   {slot:0,type:'cu',alt:lowBase+40,spreadY:220,prob:polar?.13:dry?.27:.41,lobes:8,minStep:2350,rScale:.28,rVar:.17,hBase:185,hVar:155,wet:.16,shadow:.90,alpha:.95,maxDist:125000},
-   {slot:1,type:'sc',alt:lowBase+340,spreadY:260,prob:.34,lobes:9,minStep:2600,rScale:.31,rVar:.22,hBase:165,hVar:135,wet:.26,shadow:.65,alpha:.90,maxDist:135000},
-   {slot:3,type:'ac',alt:midBase+350,spreadY:650,prob:.38,lobes:7,minStep:3600,rScale:.29,rVar:.20,hBase:150,hVar:105,wet:.14,shadow:.15,alpha:.85,maxDist:155000},
-   {slot:6,type:'ci',alt:highBase+500,spreadY:1200,prob:.32,lobes:5,minStep:5800,rScale:.34,rVar:.24,hBase:150,hVar:100,wet:0,shadow:0,alpha:.78,maxDist:155000},
-   {slot:7,type:'cc',alt:highBase-350,spreadY:750,prob:.18,lobes:5,minStep:5600,rScale:.29,rVar:.20,hBase:115,hVar:75,wet:0,shadow:0,alpha:.72,maxDist:145000}
+   {type:'cu',alt:lowBase+40,spreadY:220,prob:polar?.13:dry?.27:.41,alpha:.95,maxDist:125000},
+   {type:'sc',alt:lowBase+340,spreadY:260,prob:.34,alpha:.90,maxDist:135000},
+   {type:'ac',alt:midBase+350,spreadY:650,prob:.38,alpha:.85,maxDist:155000},
+   {type:'ci',alt:highBase+500,spreadY:1200,prob:.32,alpha:.78,maxDist:155000},
+   {type:'cc',alt:highBase-350,spreadY:750,prob:.18,alpha:.72,maxDist:145000}
   ];
   if(kind==='overcast')return [
-   {slot:2,type:'st',alt:max(pathFloor+110,base-40),spreadY:160,prob:damp?.36:.14,lobes:7,minStep:2600,rScale:.35,rVar:.22,hBase:110,hVar:85,wet:.56,shadow:.25,alpha:.82,maxDist:95000},
-   {slot:1,type:'sc',alt:lowBase+40,spreadY:240,prob:.88,lobes:10,minStep:2250,rScale:.37,rVar:.24,hBase:200,hVar:150,wet:.62,shadow:.42,alpha:.96,maxDist:145000},
-   {slot:3,type:'ac',alt:midBase,spreadY:450,prob:.34,lobes:7,minStep:3500,rScale:.31,rVar:.22,hBase:155,hVar:100,wet:.40,shadow:0,alpha:.82,maxDist:155000},
-   {slot:4,type:'as',alt:midBase+1050,spreadY:550,prob:.82,lobes:8,minStep:3900,rScale:.44,rVar:.26,hBase:185,hVar:125,wet:.44,shadow:0,alpha:.88,maxDist:155000},
-   {slot:8,type:'cs',alt:highBase+250,spreadY:950,prob:.55,lobes:6,minStep:6000,rScale:.50,rVar:.28,hBase:140,hVar:90,wet:.08,shadow:0,alpha:.68,maxDist:155000}
+   {type:'st',alt:max(pathFloor+110,base-40),spreadY:160,prob:damp?.36:.14,alpha:.82,maxDist:95000},
+   {type:'sc',alt:lowBase+40,spreadY:240,prob:.88,alpha:.96,maxDist:145000},
+   {type:'ac',alt:midBase,spreadY:450,prob:.34,alpha:.82,maxDist:155000},
+   {type:'as',alt:midBase+1050,spreadY:550,prob:.82,alpha:.88,maxDist:155000},
+   {type:'cs',alt:highBase+250,spreadY:950,prob:.55,alpha:.68,maxDist:155000}
   ];
   if(kind==='rain'||kind==='snow'){
    const snow=kind==='snow';
    return [
-    {slot:2,type:'st',alt:max(pathFloor+100,base-90),spreadY:180,prob:.62,lobes:7,minStep:2400,rScale:.33,rVar:.20,hBase:120,hVar:95,wet:snow?.58:.82,shadow:.22,alpha:.86,maxDist:110000},
-    {slot:5,type:'ns',alt:max(pathFloor+280,base+420),spreadY:440,prob:.94,lobes:10,minStep:2450,rScale:.40,rVar:.24,hBase:380,hVar:260,wet:snow?.66:.96,shadow:.34,alpha:.96,maxDist:155000},
-    {slot:4,type:'as',alt:midBase+750,spreadY:550,prob:.86,lobes:8,minStep:3900,rScale:.44,rVar:.26,hBase:220,hVar:145,wet:snow?.44:.62,shadow:0,alpha:.90,maxDist:155000},
-    {slot:8,type:'cs',alt:highBase+350,spreadY:1050,prob:.58,lobes:6,minStep:6000,rScale:.50,rVar:.28,hBase:140,hVar:90,wet:.08,shadow:0,alpha:.66,maxDist:155000}
+    {type:'st',alt:max(pathFloor+100,base-90),spreadY:180,prob:.62,alpha:.86,maxDist:110000},
+    {type:'ns',alt:max(pathFloor+280,base+420),spreadY:440,prob:.94,alpha:.96,maxDist:155000},
+    {type:'as',alt:midBase+750,spreadY:550,prob:.86,alpha:.90,maxDist:155000},
+    {type:'cs',alt:highBase+350,spreadY:1050,prob:.58,alpha:.66,maxDist:155000}
    ];
   }
   if(kind==='fog')return [
-   {slot:2,type:'st',alt:max(pathFloor+75,min(540,base*.58)),spreadY:140,prob:.92,lobes:9,minStep:2250,rScale:.42,rVar:.25,hBase:140,hVar:110,wet:.42,shadow:.20,alpha:.90,maxDist:115000},
-   {slot:1,type:'sc',alt:max(pathFloor+340,base+620),spreadY:220,prob:.74,lobes:8,minStep:2600,rScale:.37,rVar:.22,hBase:165,hVar:115,wet:.32,shadow:.25,alpha:.88,maxDist:130000},
-   {slot:6,type:'ci',alt:highBase+500,spreadY:1200,prob:.26,lobes:5,minStep:5800,rScale:.32,rVar:.22,hBase:140,hVar:100,wet:0,shadow:0,alpha:.74,maxDist:155000}
+   {type:'st',alt:max(pathFloor+75,min(540,base*.58)),spreadY:140,prob:.92,alpha:.90,maxDist:115000},
+   {type:'sc',alt:max(pathFloor+340,base+620),spreadY:220,prob:.74,alpha:.88,maxDist:130000},
+   {type:'ci',alt:highBase+500,spreadY:1200,prob:.26,alpha:.74,maxDist:155000}
   ];
   // storm: dark scud + Cumulus congestus + Altocumulus castellanus + rain shield + Cumulonimbus vertical supercells (base -> broad shaft -> anvil) + cirrus plumes
   return [
-   {slot:2,type:'st',alt:max(pathFloor+90,base-70),spreadY:160,prob:.52,lobes:6,minStep:2500,rScale:.30,rVar:.20,hBase:115,hVar:85,wet:.92,shadow:.28,alpha:.86,maxDist:110000},
-   {slot:0,type:'cu',alt:lowBase+200,spreadY:280,prob:.36,lobes:7,minStep:2800,rScale:.29,rVar:.18,hBase:290,hVar:200,wet:.50,shadow:.75,alpha:.94,maxDist:135000},
-   {slot:3,type:'ac',alt:midBase+500,spreadY:650,prob:.42,lobes:7,minStep:3600,rScale:.29,rVar:.20,hBase:180,hVar:120,wet:.56,shadow:.14,alpha:.86,maxDist:155000},
-   {slot:5,type:'ns',alt:max(pathFloor+360,base+1200),spreadY:700,prob:.65,lobes:8,minStep:3100,rScale:.38,rVar:.22,hBase:310,hVar:210,wet:.94,shadow:.38,alpha:.94,maxDist:155000},
-   {slot:9,type:'cbTower',alt:max(pathFloor+240,base+120),topAlt:tropopause,spreadY:650,prob:.46,minStep:8200,rScale:.44,rVar:.20,hBase:440,hVar:210,wet:1.0,shadow:1.05,alpha:.97,maxDist:155000},
-   {slot:6,type:'ci',alt:tropopause+450,spreadY:950,prob:.46,lobes:5,minStep:5800,rScale:.38,rVar:.26,hBase:160,hVar:110,wet:.05,shadow:0,alpha:.78,maxDist:155000}
+   {type:'st',alt:max(pathFloor+90,base-70),spreadY:160,prob:.52,alpha:.86,maxDist:110000},
+   {type:'cu',alt:lowBase+200,spreadY:280,prob:.36,alpha:.94,maxDist:135000},
+   {type:'ac',alt:midBase+500,spreadY:650,prob:.42,alpha:.86,maxDist:155000},
+   {type:'ns',alt:max(pathFloor+360,base+1200),spreadY:700,prob:.65,alpha:.94,maxDist:155000},
+   {type:'cbTower',alt:max(pathFloor+240,base+120),topAlt:tropopause,spreadY:650,prob:.46,alpha:.97,maxDist:155000},
+   {type:'ci',alt:tropopause+450,spreadY:950,prob:.46,alpha:.78,maxDist:155000}
   ];
  }
- let elapsed=0,drift=0,front=0;
- function tick(dt,wind,still){if(!still){elapsed+=dt;drift+=dt*min(90,max(0,Number(wind)||0))*(-Math.sin((weather206?.direction??270)*Math.PI/180))/3.6}}
+
+ // The weather table supplies the main cloud body and thinner decks. Use
+ // angular rays for each distant layer and intersect them in world metres.
+ let decks=[],layerMist=0,surface,previousClip,skyPixels,modeKey='';
+ function strata(id,kind,base,eye,travel){
+  const arid=id==='sahara',mode=arid&&['storm','rain','snow','fog'].includes(kind)?'cloudy':kind;
+  const key=id+'/'+mode+'/'+base;
+  if(modeKey!==key){
+   modeKey=key;
+   const floor=id==='barren'?max(1620,base*.8):id==='enf'?max(660,base*.8):max(130,base*.8);
+   decks=cloudSpecs(mode,id,base,floor);
+   for(const l of decks){
+    const k=l.type;
+    l.ice=k==='ci'||k==='cc'||k==='cs';
+    l.thin=l.ice||k==='ac'||k==='as'||(k==='sc'&&mode==='fog');
+    l.span=l.spreadY*(l.ice?.58:1.14);
+    l.noise=k==='ci'?.000157:k==='cc'?.00039:k==='ac'?.00032:.00017;
+    l.alpha*=k==='ci'?.31:k==='cc'?.38:k==='cs'?.4:k==='as'?.74:.77;
+    if(arid)l.alpha*=.38;
+   }
+  }
+  // Low stratus, stratocumulus and nimbostratus coalesce in the same
+  // density volume. A thunderhead connects the rain shield to its anvil.
+  let low=0,moist=0;
+  layerMist=0;
+  for(const l of decks){
+   if(!l.thin){
+    if(l.type==='cbTower')span=max(span,l.topAlt-baseY+1600);
+    else low=max(low,l.prob);
+    if(l.type==='ns'||l.type==='st')moist+=l.prob;
+    continue
+   }
+   const a=sat(1-abs(eye-l.alt)/l.span);
+   if(a>0)layerMist=max(layerMist,a*l.alpha*sheet(l,travel,0));
+  }
+  if(mode==='clear'&&!low)coverage=-1;
+  else if(mode==='clear'||mode==='cloudy')coverage+=(low-(mode==='clear'?.20:.41))*.42;
+  else if(!storm&&!foggy)coverage+=.026*(moist-1);
+ }
+ function sheet(l,X,D){
+  const k=l.noise,x=(X+.32*D)*k,z=(D-.32*X)*k;
+  const front=swirl(x,z+13.3),knot=swirl(x*2.18+8.34,z*2.18-.36);
+  let q=.77*front+.4*knot;
+  if(l.type==='ci'){
+   const streak=swirl(x*1.7,15*z+2.4*knot);
+   q+=.29*streak;
+   return smooth(5*(q-.29+.26*l.prob))*(.54+.78*streak)
+  }
+  if(l.type==='cc'||l.type==='ac'){
+   const cell=puff(x*13,z*11,27+front*2);
+   q+=cell*.57;
+   return smooth(5*(q-.32+.29*l.prob))*sat(.57+cell*1.7)
+  }
+  return smooth(3.8*(q-.31+.58*l.prob))
+ }
+ function thinLayers(w,h,mid,f,eye,travel,compatible,repeat,lanes){
+  // Store the composite separately: repeated frames must never accumulate
+  // another layer of ice cloud over a cached image.
+  if(!surface||surface.width!==w||surface.height!==h){
+   surface=screen.getContext('2d').createImageData(w,h);
+   skyPixels=new Uint32Array(surface.data.buffer);previousClip=new Float32Array(w*h)
+  }
+
+  for(let y=0,i=0;y<h;y++){
+   const slope=(mid-y-.5)/f;
+   for(const l of decks)if(l.thin){
+    const dz=l.alt-eye,disc=slope*slope+4*dz/diameter;
+    l.ray=disc>0&&(dz>0||slope<0)?(dz>0?2*dz/(slope+sqrt(disc)):2*dz/(slope-sqrt(disc))):-1
+   }
+   for(let x=0;x<w;x++,i++){
+    if(compatible&&(repeat||(x+y*3+phase)%lanes!==0)&&previousClip[i]===depthLimit[i])continue;
+    previousClip[i]=depthLimit[i];
+    const main=rgba[i],A=main>>>24;
+    let near=0,far=0,nearTone=0,farTone=0;
+    for(const l of decks){
+     if(!l.thin)continue;
+     const d=l.ray;
+     if(!(d>0&&d<l.maxDist&&d<depthLimit[i]))continue;
+     const closer=eye>l.alt;
+     if(A>=250&&(!closer||storm))continue;
+     const opacity=(storm?1-A/255:1)*sheet(l,travel+(x+.5-w*.5)*d/f,d)*l.alpha*(1-smooth((d/l.maxDist-.33)*1.5))
+       *smooth(d/1600)*smooth(abs(eye-l.alt)/l.span);
+     if(opacity<.008)continue;
+     const shade=(l.ice?.89:.68)-damp*(closer?.12:.3)+opacity*.20;
+     if(closer){nearTone=nearTone*(1-opacity)+opacity*shade;near+=opacity*(1-near)}
+     else{farTone=farTone*(1-opacity)+opacity*shade;far+=opacity*(1-far)}
+    }
+    if(!near&&!far){skyPixels[i]=main;continue}
+    const weight=(1-near)*(1-A/255);
+    const haze=near+far*weight,opacity=haze+(1-near)*A/255;
+    const color=palette[min(127,round(sat((nearTone+farTone*weight)/haze)*24)*5)];
+    const u=haze/opacity,v=1-u;
+    skyPixels[i]=(round(opacity*255)<<24)|round((color&255)*u+(main&255)*v)|
+     (round((color>>8&255)*u+(main>>8&255)*v)<<8)|(round((color>>16&255)*u+(main>>16&255)*v)<<16)
+   }
+  }
+ }
+
+ // Weather-specific vertical profiles. Distances are in metres. The storm
+ // core, ragged base and anvil share a light ramp and a single density field.
+ // Thickness, feature scale, coverage bias and shading.
+ const specs={
+  clear:   [1670,640,-.173,.04],
+  cloudy:  [3210,810,-.071,.23],
+  overcast:[3150,780,.246,.56],
+  rain:    [5650,1040,.268,.75],
+  storm:   [13100,1570,.18,.87],
+  snow:    [4820,930,.258,.59],
+  fog:     [395,485,.199,.39]
+ };
+ let baseY,span,scale,coverage,storm,foggy,damp,windPhase;
+ function profile(id,kind,base,t){
+  const arid=id==='sahara';
+  const mode=arid&&kind!=='clear'?'cloudy':kind;
+  storm=mode==='storm';foggy=mode==='fog';
+  const p=specs[mode];
+  baseY=foggy?-120:base;
+  if(id==='barren')baseY=max(foggy?0:1810,baseY);
+  if(id==='enf'&&!foggy)baseY=max(685,baseY);
+  span=p[0]+(storm?(['pantanal','water','sav'].includes(id)?1550:id==='snow'?-900:0):0);
+  scale=1/p[1];coverage=p[2]-(arid?.113:0);
+  damp=p[3];windPhase=t*.016;
+ }
+ function density(x,d,a){
+  // Slight directional shear prevents vertical stacks of repeated contours.
+  const u=x*scale+.213*d*scale+3.29,v=d*scale-.213*x*scale+4.76;
+  const tower=storm?max(0,1-((u-3.8)**2+(v-4.9)**2)*.13):0;
+  const p=storm?a*10.7:a*4.35;
+  const cell=puff(u+.065*p,v,9+p);
+  const cloud=puff(u*2.73+windPhase,v*2.73+7,31+p*2.41);
+  const grain=swirl(u*7.1+p*4.1,v*7.1+windPhase*2-p*6.3);
+  const rough=cell+.39*cloud+.061*grain;
+  const floorEdge=a*(storm?12:5)-.28+.41*cloud+.075*grain;
+  const crown=(1-a)*(storm?7:2.9)-.25+.48*cloud+.054*grain;
+  let fill=coverage+rough;
+  if(storm){
+   fill+=.17-.528*smooth((a-.10)*2.9)+.062*smooth((a-.72)*5.7)+tower*.14;
+  }else fill-=.34*a*a;
+  return min(floorEdge,crown,fill)
+ }
+ let screen,rgba,depthLimit,volume,mist,veilData,lastLimit,skyCache,phase=0,front=0,elapsed=0,drift=0,pass;
+ let prevClock=-1,prevBiome;
+ function tick(dt,wind,still){
+  if(!still)elapsed+=dt
+ }
+ function prepare(w,h){
+  if(!body)bake();
+  if(screen&&screen.width===w&&screen.height===h)return;
+  screen=document.createElement('canvas');screen.width=w;screen.height=h;
+  volume=screen.getContext('2d').createImageData(w,h);
+  rgba=new Uint32Array(volume.data.buffer);depthLimit=new Float32Array(w*h);lastLimit=new Float32Array(w*h);skyCache=null;
+  mist=document.createElement('canvas');mist.width=Math.ceil(w*.5);mist.height=Math.ceil(h*.5);
+  veilData=mist.getContext('2d').createImageData(mist.width,mist.height)
+ }
+ // Find the nearest blocking ridge for each ray. Terrain snapshots include
+ // tree tops and roofs. They use the dimensions of the map, not of the overlay.
+ let clipTop;
+ function block(terrain,w,h,far){
+  depthLimit.fill(far);
+  if(!terrain?.cloudEdge)return;
+  const last=terrain.cloudBand(far);
+  if(!clipTop||clipTop.length!==w)clipTop=new Int32Array(w);
+  clipTop.fill(h);
+  for(let b=0;b<=last;b++){
+   const slice=terrain.cloudEdge(b);
+   if(!slice?.line)continue;
+   const {line,height,range}=slice;
+   const ratio=line.length/w,sy=h/height;
+   for(let x=0;x<w;x++){
+    const top=max(0,floor(line[floor((x+.5)*ratio)]*sy));
+    if(top>=clipTop[x])continue;
+    const stop=clipTop[x]*w+x;
+    for(let j=top*w+x;j<stop;j+=w)depthLimit[j]=range;
+    clipTop[x]=top
+   }
+  }
+ }
+ const palette=new Uint32Array(128);
+ function lightRamp(night,warm){
+  const darkness=damp;
+  for(let i=0;i<128;i++){
+   const q=i/127;
+   const r=79-51*darkness+(203+4*darkness)*q;
+   const g=105-68*darkness+(178+21*darkness)*q;
+   const b=139-76*darkness+(141+40*darkness)*q;
+   palette[i]=min(255,round((r+warm*58*q)*(1-.855*night)))|
+    (min(255,round((g-warm*19)*(1-.802*night)))<<8)|
+    (min(255,round((b-warm*55*q)*(1-.7*night)))<<16)
+  }
+ }
+ function march(w,h,mid,f,eye,travel,far,night,warm,id,kind,time){
+  // During level flight the far field moves by less than a pixel over
+  // several frames. Refresh interleaved rays and all changing silhouettes.
+  const cached=skyCache;
+  const key=[id,kind,eye,mid,f,round(warm*20),round(night*20)].join('/');
+  const compatible=cached&&key===cached.key&&time>=cached.time&&time-cached.time<.1&&abs(travel-cached.x)<4;
+  const repeat=compatible&&cached.time===time&&cached.x===travel;
+  const lanes=compatible?min(8,max(2,floor(6/(.42+abs(travel-cached.x))))):1;
+  if(!compatible){rgba.fill(0);phase=0}
+  else if(!repeat)phase=(phase+1)&1023;
+  skyCache={time,key,x:travel};
+  const y0=baseY-span*.035,y1=baseY+span*1.045;
+  const inv=1/span,delta=1/scale,extinction=delta*.06;
+  lightRamp(night,warm);
+  const maxDepth=max(31500,eye*5.7+27800);
+  const width=w*.5,baseStep=max(delta*.41,eye*.026),seaDip=4*eye/diameter;
+  // The density sampled at the player drives the near mist and wing wake.
+  const layer=(eye-baseY)*inv;
+  const here=layer<-.04||layer>1.05?-1:density(travel,0,layer);
+  const immersion=smooth((here+.09)*3.04);
+  const fringe=max(layerMist,immersion,.64*smooth((here+.24)*4.6),
+    foggy?.52*(1-smooth(eye/560)):0);
+  for(let y=0;y<h;y++){
+   const m=(mid-y-.5)/f;
+   // Intersect with the curved upper boundary. Skip empty sky and ground.
+   const disc=m*m+4*(y1-eye)/diameter;
+   if(disc<0||m>=0&&eye>=y1)continue;
+   const start=eye>y1?2*(eye-y1)/(-m+sqrt(disc)):0;
+   const ground=m<0&&m*m>seaDip?2*eye/(-m+sqrt(m*m-seaDip)):far;
+   const end=min(far,ground,maxDepth,(sqrt(disc)-m)*diameter*.5);
+   if(start>=end)continue;
+   const lo=eye<y0?2*(y0-eye)/(m+sqrt(m*m+4*(y0-eye)/diameter)):0;
+   const first=max(0,start,lo);
+   if(first>=end)continue;
+   for(let x=0,i=y*w;x<w;x++,i++){
+    const slope=(x+.5-width)/f,curve=(1+slope*slope)/diameter;
+    const finish=min(end,depthLimit[i]);
+    if(compatible&&lastLimit[i]===depthLimit[i]&&(repeat||(x+3*y+phase)%lanes!==0))continue;
+    lastLimit[i]=depthLimit[i];rgba[i]=0;
+    if(first>=finish||coverage<=-1)continue;
+    let light=0,through=1,rangeSum=0;
+    let d=floor(first/baseStep)*baseStep;
+    while(d<finish){
+     const step=baseStep;
+     const segment=min(step,finish-d),D=d+step*.5;
+     const altitude=eye+D*(m+D*curve),a=(altitude-baseY)*inv;
+     if(a<-.035&&m+D*curve*2<0)break;
+     if(a>1.045&&m+D*curve*2>0)break;
+     const X=travel+D*slope;
+     const q=density(X,D,a);
+     if(q>0){
+      const depth=min(1,q*28);
+      const tau=depth*segment/extinction;
+      const take=through*(tau>3.4?1:1-1/(1+tau+tau*tau*.5));
+      const above=density(X-delta*.71,D-delta*.31,a+delta*inv*.24);
+      const direct=sat(.16+3.45*(q-above)-1.7*max(0,above));
+      const rim=sat(1-q*4);
+      const high=sat(a);
+      const detail=swirl((X+.07*D)*.018,(altitude-.23*D)*.021);
+      const under=damp*(1-smooth(high*4));
+      const roll=swirl((X+.24*D)*.00082,D*.00081);
+      const illumination=.16+.42*high+.51*direct+.065*rim-.19*damp+detail*.069+under*(.097+.19*roll);
+      light+=take*illumination;rangeSum+=take*D;
+      through-=take;
+      if(through<.028)break
+     }
+     d+=step
+    }
+    if(through>.997)continue;
+    const mass=1-through,range=rangeSum/mass;
+    const distance=smooth((range-5100)/(23200+eye*4));
+    const brightness=sat(light/mass);
+    const tone=brightness+(.51-.15*damp-brightness)*distance*.67;
+    const opacity=mass*(1-.96*distance)*(1-smooth((range-far*.54)/(far*.46)));
+    const level=tone+(0.254-tone)*immersion*.72;
+    const index=max(0,min(126,round(level*24)*5));
+    rgba[i]=palette[index]|(round(255*opacity)<<24)
+   }
+  }
+  thinLayers(w,h,mid,f,eye,travel,compatible,repeat,lanes);
+  return fringe
+ }
  function draw(g,w,h,z,s,id,time,wind,viewer=false){
   const extra=window.Horizons043?.[id],plains=id==='grass'&&window.Steppe,sav=id==='sav'&&window.Kilimanjaro,sea=id==='water',prov=id==='crop',city=id==='urban',canyon=id==='barren',enf=id==='enf'&&window.EvergreenForest?.ready();
   const near=sea?Maldives.close(z):prov&&window.Valleys?Valleys.close(z):city&&window.Tokio048?Tokio048.close(z):enf?EvergreenForest.close(z):0;
@@ -461,10 +548,17 @@ const WindClouds=(()=>{
   const mid=extra?h*extra.midAt(z):plains?h*plains.midAt(z):sav?h*sav.midAt(z):canyon?h*(canyonMid+canyonBlend*(.25-canyonMid)):h*(.25+(sea?.30:prov?.22:city?.17:enf?.21:0)*near);
   const eye=extra?extra.cameraEye(z):plains?plains.cameraEye(z):sav?sav.cameraEye(z):enf&&EvergreenForest.cameraEye?EvergreenForest.cameraEye(z,time,viewer):max(1.5,z+1.5),horizon=mid+focus*sqrt(eye/3185500);
   const kind=['clear','cloudy','overcast','rain','storm','fog','snow'].includes(s.kind)?s.kind:'clear';
-  const wet=s.cloud??s.cover??0,night=s.night||0,warm=max(s.dawn||0,s.dusk||0);
-  const base=v18611CloudBase(id,kind),dayBucket=round((1-night)*10),warmBucket=round(warm*7);
-  const travel=(sea||prov||city||canyon||sav||enf||extra||plains?time:elapsed)*100/3.6-(viewer?time*min(90,max(0,Number(wind)||0))*(-Math.sin((weather206?.direction??270)*Math.PI/180))/3.6:drift);
-  let fog=0;
+  const night=s.night||0,warm=max(s.dawn||0,s.dusk||0);
+  const base=v18611CloudBase(id,kind);
+  const clock=sea||prov||city||canyon||sav||enf||extra||plains?time:elapsed;
+  const windX=-min(90,max(0,Number(wind)||0))*sin((weather206?.direction??270)*Math.PI/180)/3.6;
+  if(!viewer){
+   if(prevBiome!==id||clock<=0||clock<prevClock||clock-prevClock>.35)drift=clock*windX;
+   else drift+=(clock-prevClock)*windX;
+   prevClock=clock;prevBiome=id
+  }
+  const travel=clock*100/3.6-(viewer?clock*windX:drift);
+
   g.save();g.imageSmoothingEnabled=false;
   const high=smooth((z-4200)/15000);
   if(high){
@@ -486,160 +580,59 @@ const WindClouds=(()=>{
     g.fillStyle=earth;if(prov||city||sea||canyon||id==='sav'||enf||extra||plains)g.globalAlpha=high*.14;g.fillRect(x,y,end-x,h-y);g.globalAlpha=high
    }
   }
-  const pathFloor=canyon?max(1620,base*.8):enf?max(660,base*.8):max(130,base*.8),wisps=[];
-  const marine=sea?smooth((110-z)/80):0;
-  const visibility=marine*(.46+.54*wet);
-  const arid=id==='sahara',moist=id==='pantanal';
-  const layers=cloudSpecs(arid&&['snow','storm','rain','fog'].includes(kind)?'cloudy':kind,id,base,pathFloor);
-  for(const L of layers){
-   if(arid)L.prob*=L.type==='cu'?.21:.50;
-   if(moist&&L.type==='cu')L.prob=min(1,L.prob*1.35);
-   if(L.type==='cu'||L.type==='sc'){
-    const gain=L.type==='sc'?1.26:moist?1.88:1.58;
-    L.hBase*=gain;L.hVar*=gain;
-   }
-  }
-  const items=[];
-  const pushLobe=(type,X,Z,r,b,A,lobeWet,alpha,seedLobe,nVar,thinIce)=>{
-   if(Z>sqrt(12742000*eye)+sqrt(12742000*(A+b)))return;
-   if(type!=='ci'&&type!=='cc'&&type!=='cs'){
-    const q=(X/r)**2+((z-A)/b)**2+(Z/(r*.94))**2;
-    const density=smooth((1.22-q)/.85)*smooth((z-pathFloor)/95)*(type==='cba'||type==='cbt'?.95:type==='st'?.82:1);
-    fog=max(fog,density);
-    if(density>.01)wisps.push({density,seed:seedLobe,u:X/r,v:(z-A)/b,type,wet:lobeWet});
-   }else{
-    const q=(X/r)**2+((z-A)/b)**2+(Z/(r*.94))**2;
-    const density=smooth((1.12-q)/.85)*.34;
-    fog=max(fog,density);
-    if(density>.01)wisps.push({density,seed:seedLobe,u:X/r,v:(z-A)/b,type,wet:lobeWet});
-   }
-   if(Z<220)return;
-   const scale=focus/Z,cx=w/2+X*scale,cy=mid+scale*(eye-A+Z*Z/12742000);
-   const view=(eye-A)/Z;
-   const rx=r*scale,ry=scale*Math.hypot(b,r*(thinIce?.45:.68)*min(.68,abs(view)));
-   if(abs(view)>h/focus+1.25)return;
-   if(cx+rx<0||cx-rx>w||cy+ry<0||cy-ry>h||ry<.35)return;
-   // Fade oversized close-up sprites smoothly into WindClouds.veil so pixels never blow up to huge blocks
-   const pixelSoft=1-smooth((max(rx,ry)-w*.22)/(w*.26));
-   const effAlpha=alpha*smooth((Z-240)/950)*min(1,ry/2)*pixelSoft;
-   if(effAlpha<.01)return;
-   items.push({type,wetBucket:round(sat(lobeWet)*7),view:round(3*Math.tanh(4*view)),Z,cx,cy,rx,ry,alpha:effAlpha,n:nVar});
-  };
-  for(const d of [155000,94000,59000,37000,23000,14300,8900,5500,3400,2100,1250,700,350]){
-   for(const L of layers){
-    if(d>L.maxDist)continue;
-    const step=max(L.minStep,d*.22),span=w*.5*d/focus+step*1.4;
-    const minAlt=L.alt-L.spreadY*.5,maxAlt=(L.topAlt??L.alt)+L.spreadY*.5+1200;
-    const vSpan=d*h/focus+step+1400;
-    if(z<minAlt-vSpan||z>maxAlt+vSpan)continue;
-    for(let i=floor((travel-span)/step);i<=(travel+span)/step;i++){
-     const seed=i*331+L.slot*31337+d*7,N=k=>noise(seed+k);
-     if(N(1)>L.prob)continue;
-     const x=(i+.12+.74*N(2))*step-travel,D=d*(.91+.18*N(3));
-     const radius=step*(L.rScale+N(4)*L.rVar),height=L.hBase+L.hVar*N(5);
-     const a=L.alt+(N(6)-.5)*L.spreadY;
-     const fade=(1-visibility*smooth((D-4200)/18500))*(1-smooth((D-11500)/165000))*L.alpha;
-     if((sea||prov||city||enf||plains)&&L.shadow>0&&z<7000&&D>1000&&night<.8){
-      const u=focus/D,y=mid+focus*(eye/D+D/12742000),rx=radius*u,ry=rx*eye/D*.48;
-      if(ry>1&&y+ry<h+ry*2&&y-ry>horizon){
-       g.fillStyle=sea?'#074761':city?'#172c4d':enf?'#163128':'#263b22';
-       g.globalAlpha=min(.30,(sea?.15:.12)*L.shadow*fade*(1-night)*(1-smooth((z-4200)/2800)));
-       for(let j=-1;j<=1;j+=.125){const dx=rx*sqrt(1-j*j);g.fillRect(round(w/2+(x+a*.17)*u-dx),round(y+ry*j),round(dx*2),max(1,round(ry*.125)))}
-      }
-     }
-     if(L.type==='cbTower'){
-      // Complete vertical Cumulonimbus cell: wide dark shelf base -> broad billowing cauliflower shaft -> wide flared top anvil
-      const baseAlt=max(pathFloor+height*.4,a);
-      const anvilAlt=L.topAlt+(N(7)-.5)*650;
-      const shaftSpan=max(2400,anvilAlt-baseAlt);
-      const cellR=max(2200,radius);
-      for(let k=0;k<5;k++){
-       const p=k*11+13,off=N(p)*2-1,side=N(p+1)*2-1;
-       const r=cellR*(.44+.26*N(p+2)),b=height*(.48+.42*N(p+3))*(1-.22*abs(off));
-       pushLobe('cb',x+off*cellR*.90,D+side*min(cellR*.55,1400),r,b,max(pathFloor+b,baseAlt+b*.55),1.0,fade,seed+p,k%5,false);
-      }
-      for(let tier=0;tier<6;tier++){
-       const f=(tier+.65)/6.4,altTier=baseAlt+shaftSpan*f;
-       for(let m=0;m<2;m++){
-        const p=100+tier*23+m*11,off=(m?1:-1)*(.26+.22*N(p))+(N(p+4)-.5)*.30,side=(N(p+1)-.5)*min(cellR*.50,1200);
-        const b=shaftSpan*.15*(.90+.28*N(p+3));
-        const r=max(b*1.05,cellR*(.42+.18*N(p+2))*(.82+.35*f));
-        pushLobe('cbt',x+off*cellR*.75,D+side,r,b,altTier,.46,fade*.96,seed+p,(tier+m+round(N(p+4)*4))%5,false);
-       }
-      }
-      for(let k=0;k<5;k++){
-       const p=200+k*13,off=N(p)*2-1,side=N(p+1)*2-1;
-       const b=(540+280*N(p+3))*(1-.26*abs(off));
-       const r=max(b*2.3,cellR*(.82+.52*N(p+2)));
-       pushLobe('cba',x+off*cellR*1.55,D+side*min(cellR*.65,1600),r,b,anvilAlt+(N(p+4)-.4)*300,.14,fade*.95,seed+p,k%5,true);
-      }
-      continue;
-     }
-     const ice=L.type==='ci'||L.type==='cc'||L.type==='cs';
-     for(let k=0;k<L.lobes;k++){
-      const p=k*11+13,off=N(p)*2-1,side=N(p+1)*2-1;
-      const X=x+off*radius*.78,Z=D+side*min(radius*.52,1400);
-      const b=height*(.36+.65*N(p+3))*(1-.45*abs(off));
-      const r=max(L.type==='cu'?b*1.2:0,radius*(ice?.26:.22+.26*N(p+2)));
-      const A=max(pathFloor+b,a-height*.38+b*.89);
-      pushLobe(L.type,X,Z,r,b,A,L.wet,fade,seed+p,k%5,ice);
-     }
+  const terrain=extra||plains||sav||(prov?window.Valleys:city?window.Tokio048:enf?window.EvergreenForest:null);
+  profile(id,kind,base,time);
+  strata(id,kind,base,eye,travel);
+  const far=min(430000,85000+9*eye);
+  const Hc=WindWorld.detail.quality<.66?132:180,Wc=max(1,min(480,round(Hc*w/h)));
+  prepare(Wc,Hc);
+  block(terrain,Wc,Hc,far);
+  const fy=focus*Hc/h,cy=mid*Hc/h;
+  const crossing=march(Wc,Hc,cy,fy,eye,travel,far,night,warm,id,kind,time);
+  screen.getContext('2d').putImageData(surface,0,0);
+  g.globalAlpha=1;
+  g.drawImage(screen,0,0,w,h);
+  // Wind-slanted distant precipitation belongs below the active cloud deck.
+  if((kind==='storm'||kind==='rain'||kind==='snow')&&id!=='sahara'&&eye<baseY+300){
+   const alpha=(1-smooth((eye-baseY+60)/360))*(kind==='storm'?.48:.32);
+   const lean=-sin((weather206?.direction??270)*Math.PI/180)*min(.57,(wind||0)*.009);
+   const Wm=mist.width,Hm=mist.height,buf=veilData.data;
+   const baseRow=(mid/h+(eye-baseY)*focus/(h*6100))*Hm;
+   const floorRow=(mid/h+eye*focus/(h*6100))*Hm;
+   buf.fill(0);
+   for(let j=max(0,floor(baseRow-9));j<min(Hm,floorRow+3);j++){
+    const end=smooth((j-baseRow+9)/10)*(1-smooth((j-floorRow+3)/6));
+    for(let i=0;i<Wm;i++){
+     if(depthLimit[min(Hc-1,j*2)*Wc+min(Wc-1,i*2)]<4800)continue;
+     const u=travel*.039+i-(j-floorRow)*lean;
+     const q=sat(.32+swirl(u*.034,3)+.27*swirl(u*.34,4+time*.25));
+     const p=(j*Wm+i)*4;
+     buf[p]=102*(1-night*.8);buf[p+1]=127*(1-night*.78);buf[p+2]=148*(1-night*.74);buf[p+3]=255*q*end*alpha
     }
    }
-  }
-  items.sort((a,b)=>b.Z-a.Z);
-  const terrain=extra||plains||sav|| (prov?window.Valleys:city?window.Tokio048:enf?window.EvergreenForest:null);
-  const relief=terrain?.cloudBand;
-  let activeBand=-1;
-  for(const c of items){
-   if(relief){
-    const band=relief(c.Z);
-    if(band!==activeBand){
-     if(activeBand>=0)g.restore();
-     if(band>=0){g.save();terrain.clipClouds(g,w,h,band)}
-     activeBand=band
-    }
-   }
-   g.globalAlpha=c.alpha;
-   g.drawImage(sprite([c.type,dayBucket,warmBucket,c.wetBucket,c.view],c.n),round(c.cx-c.rx),round(c.cy-c.ry),max(1,round(2*c.rx)),max(1,round(2*c.ry)))
-  }
-  if(activeBand>=0)g.restore();
-  // Atmospheric extinction at shallow viewing angles, behind the lagoon.
-  if(marine>0&&wet>0){
-   const edge=horizon-h*.025,top=horizon-h*.19;
-   const mist=g.createLinearGradient(0,top,0,edge);
-   const rgb=[127+warm*37,158,178-warm*32].map(v=>round(v*(1-.81*night)));
-   for(const [f,a] of [[0,0],[.34,.15],[.68,.8],[.9,1],[1,1]])
-    mist.addColorStop(f,'rgba('+rgb.join(',')+','+a+')');
-   g.fillStyle=mist;g.globalAlpha=marine*smooth(wet/.76);
-   g.fillRect(0,floor(top),w,Math.ceil(horizon)-floor(top)+1)
+   mist.getContext('2d').putImageData(veilData,0,0);g.drawImage(mist,0,0,w,h)
   }
   g.restore();
-  if(!viewer)front=fog;
-  crossing={wisps,dayBucket,warmBucket,travel,mid:mid/h,kind};
-  return fog
+  if(!viewer)front=crossing;
+  pass={travel,eye,damp,night,warm};
+  return crossing
  }
- let crossing=null;
  function veil(g,w,h,a=front){
-  if(!crossing||a<=0)return;
-  const {wisps,dayBucket,warmBucket,travel,mid}=crossing;
-  const topWisp=wisps.slice().sort((p,q)=>q.density-p.density)[0];
-  const wType=topWisp?.type||'cu',wWet=topWisp?.wet??.2;
-  const dark=wType==='cb'||wType==='cbt'||wType==='ns';
-  const hazeTint=dayBucket<4?'#546980':dark?'#607184':'#c6dae9';
-  g.save();g.imageSmoothingEnabled=false;
-  g.globalAlpha=(dark?.36:.31)*a;g.fillStyle=hazeTint;g.fillRect(0,0,w,h);
-  for(const part of wisps.slice(0,4)){
-   for(let j=0;j<5;j++){
-    const n=part.seed+j*97,phase=noise(n)-travel/(135+noise(n+1)*140);
-    const x=phase-floor(phase),width=.26+.53*noise(n+2);
-    const y=mid+part.v*.28+(noise(n+3)-.5)*.51;
-    const height=.07+.26*noise(n+4);
-    g.globalAlpha=part.density*.39*smooth(min(x,1-x)*6);
-    g.drawImage(sprite([part.type||'st',dayBucket,warmBucket,round(sat(part.wet??wWet)*7),0],j),round((x*1.8-.4-width*.5)*w),round((y-height*.5)*h),round(width*w),round(height*h))
-   }
+  if(!pass||a<=.003)return;
+  const {travel,eye,damp,night,warm}=pass;
+  const W=mist.width,H=mist.height,buf=veilData.data;
+  for(let j=0,o=0;j<H;j++)for(let i=0;i<W;i++,o+=4){
+   const u=i/W,v=j/H;
+   const n=swirl(3.7*u+travel*.011,v*4+eye*.005)
+    +.57*swirl(u*8.4+travel*.028,v*8+eye*.012)+.26*swirl(u*20+travel*.063,v*19);
+   const glow=round((n*.6+.4-v*.32)*17)*3;
+   buf[o]=(185-95*damp+glow+warm*26)*(1-night*.83);
+   buf[o+1]=(209-98*damp+glow)*(1-night*.79);
+   buf[o+2]=(226-93*damp+glow-warm*18)*(1-night*.72);
+   buf[o+3]=255*a*sat(.44+n*.48)
   }
-  g.restore()
+  mist.getContext('2d').putImageData(veilData,0,0);
+  g.save();g.imageSmoothingEnabled=false;g.drawImage(mist,0,0,w,h);g.restore()
  }
  return {draw,tick,veil,density:()=>front}
 })();
@@ -668,8 +661,18 @@ function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v1
 function v16PlaneEffects(t,x,y,dt,power){const k=Math.min(W*.0032,H*.0057),points=[[x+k*28,y],[x,y],[x-k*29,y-2],[x-k*13,y+k*8],[x+k*13,y-k*8]];const densities=points.map(([xx,yy])=>v164Density(xx,yy)),overlap=Math.max(...densities);v16Milk+=(overlap-v16Milk)*Math.min(1,dt*6);if(reduce)return;
  v16PuffClock+=dt;const lift=flightScore>0&&targetDepth>fromDepth&&diveDuration&&power>.1;if(v16PuffClock>(overlap>.16?.055:.085)&&(overlap>.16||lift)){v16PuffClock=0;for(let j=0;j<points.length;j++){const inCloud=densities[j]>.14;if(!inCloud&&!(lift&&j>=3))continue;const seed=Math.floor(t*1000)+j*17;v16Puffs.push({x:points[j][0],y:points[j][1]+(inCloud?0:5),life:0,ttl:.45+rand(seed)*.65,seed,cloud:inCloud});}}
  for(const p of v16Puffs){p.life+=dt;p.x-=W*(p.cloud?.28:.13)*dt;p.y+=(p.cloud?1:9)*dt;}v16Puffs=v16Puffs.filter(p=>p.life<p.ttl).slice(-90);}
-function v164DrawPuffs(){for(const p of v16Puffs){const f=p.life/p.ttl,size=4+f*11;cloud(p.x-size*.5,p.y+size*.3,size*1.8,size*.85,p.seed,(p.cloud?.70:.35)*Math.sin(Math.PI*f));}}
-// Brief, fragmented turbulence for invalid answers, no permanent ribbons.
+function v164DrawPuffs(){
+ // Wing condensation belongs to the same light as the surrounding cloud.
+ ctx.save();
+ const s=v16Scene,grey=s.kind==='storm'||s.kind==='rain';
+ ctx.fillStyle=s.night>.4?'#495773':grey?'#a4b4c2':'#e4eff4';
+ for(const p of v16Puffs){
+  const f=p.life/p.ttl,span=2+f*12;
+  ctx.globalAlpha=(p.cloud?.18:.23)*Math.sin(Math.PI*f);
+  for(let j=0;j<3;j++)ctx.fillRect(Math.round(p.x-span*(.4+.28*j)),Math.round(p.y+j-1),Math.max(1,Math.round(span*(1.4-j*.35))),1)
+ }
+ ctx.restore()
+}
 function v164AirEffects(t,x,y,dt,power,down,phase){if(reduce||power<.02)return;const k=Math.min(W*.0032,H*.0057),lift=flightScore>0&&targetDepth>fromDepth&&(diveDuration||aligning),gold=flightScore===100;
  if(!down&&!lift)return;
  if(lift){

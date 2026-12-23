@@ -978,5 +978,5 @@ function showFlight(out,time,w,h,s,alt,auto,windSpeed){
  plane(out,w*.5,h*(.25+.25*f-.048*rise),q,f,.012*sin(q)+.09*rise,.019*sin(q*1.65),.012*cos(q),.14+.48*rise,rise*(1-.83*f),rise,framing(f,false,0).zoom);
  if(typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,haze);
 }
-return {revision:'0.4.43',sky,scene,plane,cameraOffset,present,showFlight,close,midAt,cameraEye,framing,cloudBand,clipClouds,reset,update,get time(){return clock}};
+return {revision:'0.4.57',sky,scene,plane,cameraOffset,present,showFlight,close,midAt,cameraEye,framing,cloudBand,cloudEdge:b=>({line:silhouettes[b].edge,range:silhouettes[b].range,height:H}),clipClouds,reset,update,get time(){return clock}};
 })();

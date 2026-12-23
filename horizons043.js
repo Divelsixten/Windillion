@@ -1,4 +1,4 @@
-/* Windillion 0.4.46 • shared curved-world raster for the Erg and the Pantanal.
+/* Windillion 0.4.57 • shared curved-world raster for the Erg and the Pantanal.
    The camera follows x. d is depth across the flight path. All distances in m. */
 window.Horizons043=(()=>{
 'use strict';
@@ -23,7 +23,7 @@ function create(marsh){
  let w=0,h=0,img,pix,edge,clock=0,live=false,still=false,z=0,weather={},sky={},t=0,cam;
  const close=a=>WindWorld.camera.close(a),midAt=a=>.25+(marsh?.142:.17)*close(a),cameraEye=a=>a+(marsh?1.8:1.62);
  const cuts=[90,230,530,920,1350,1820,3200,6200,10600,18500,34000,72000,125000];
- let silhouettes=[];
+ let silhouettes=[],crownEdge;
  const month=new Date().getUTCMonth();
  const standardFlood=month>=10||month<=3;
  let flooded=standardFlood;
@@ -60,7 +60,7 @@ function create(marsh){
  function sample(row,i){
   const {d,dx,size,bend}=row,x=i*dx,p=i&1023,r=rand(i+R(d*43)*79);
   const a=n(x,d,310*size),b=n(x+83,d,77*size),fine=n(x,d,13*size);
-  let y=0,c=0,l=7,prop=0;
+  let y=0,c=0,l=7,prop=0,second=0,weight=0,tufts=0;
   if(!marsh){
    // Dune crests are fixed in metres. Each one has a windward apron,
    // a tapering slip face, and a pair of horns bent by the same wind.
@@ -130,9 +130,15 @@ function create(marsh){
    const bend=sin(d*.0025)+.5*sin(d*.0063+2);
    const channel=abs(x+430+268*bend+92*a+22*b);
    const deep=sm(5200,26000,d),broad=sm(29000,88000,d);
-   const scale=1+1.4*deep;
-   const pools=n(x+262,d-122,261*scale)+.39*n(x-40,d+76,114*scale)+.12*b+.056*fine;
-   const basin=n(x,d,1100*scale);
+   // Blend fixed spatial fields. Varying the noise wavelength with range
+   // used to stretch the floodplain into vertical streaks during climbs.
+   let pools=n(x+262,d-122,261)+.39*n(x-40,d+76,114);
+   let basin=n(x,d,1100);
+   if(deep>0){
+    pools+=(n(x+262,d-122,626)+.39*n(x-40,d+76,274)-pools)*deep;
+    basin+=(n(x,d,2640)-basin)*deep
+   }
+   pools+=.12*b+.056*fine;
    const river=abs(x-1730-730*sin(d*.00153)-370*a-80*b-16*fine-4100*deep*sin(d*.000223));
    let open=min((d-bank)/180, (channel-44-flood*22)/185,
      (river-69-flood*28-230*deep)/300,
@@ -166,10 +172,25 @@ function create(marsh){
     }else c=flood?b>0?4:7:a+b>.6?17:16;
     l=R(7+2.6*b+1.8*fine+2*a);
    }
-   if(d>18300&&open>.04){
+   // Reeds follow the actual shore distance on both sides of the bank.
+   if(d<1050&&open>-.115&&open<sandbar){
+    const patch=.62+.48*n(x,d,12)+.24*n(x,d,3.5);
+    tufts=R(255*sat(patch)*sm(-.115,-.05,open));
+    second=3;weight=sm(-.11,.025,open)*sat(patch)*.56
+   }
+   if(open>sandbar&&d<6500&&!grove){
+    const field=.47+.37*n(x+26,d,44)+.21*fine+.14*n(x,d,4.6)+.14*sm(.32,.065,open);
+    const strength=sat(field)*(1-sm(1800,6500,d));
+    tufts=R(255*strength);
+    // The small blades resolve into patches of the same colour as distance grows.
+    second=flood?(field>.6?3:5):(field>.57?4:27);weight=.54*strength;
+    l+=R((2.25*n(x,d,6.4)+1.3*n(x,d,1.3)+2.5*fine)*(1-sm(820,5100,d)));
+   }
+   if(d>8200&&open>.025){
     const plant=n(x,d,5500)+.47*n(x,d,2240)+.3*n(x,d,8700);
-    c=open<.19||plant<-.34?2:plant<.04?3:plant<.4?7:flood?4:17;
-    l=R(7+1.6*plant+2.2*n(x,d,1200)+b*.62);
+    second=open<.19||plant<-.34?2:plant<.04?3:plant<.4?7:flood?4:17;
+    weight=sm(8200,28400,d+2450*plant)*sm(.025,.11,open);
+    l=R(l+(7+1.6*plant+2.2*n(x,d,1200)+b*.62-l)*weight);
    }
    // Isolated wooded ridge on one margin, open marshes elsewhere.
    if(d>2700&&d<6600){
@@ -177,19 +198,20 @@ function create(marsh){
     const hill=sm(1,.12,sqrt(u*u+v*v)+.057*b+.13*a);
     if(hill>.009){
      y+=hill*(322-106*u+35*a+14*b);
-     c=hill>.62?6:8;prop=0;l=R(7+3*a+3*b+fine)
+     c=hill>.62?6:8;prop=tufts=weight=0;l=R(7+3*a+3*b+fine)
     }
    }
    if(d>30000){
     const fold=n(x+.21*d,d,22700)+.53*n(x,d,7830)+.13*b;
     const plateau=sm(.11,.71,fold)*broad;
-    if(plateau>.02){y+=plateau*(470+255*fold+85*b);c=fold>.65?8:6}
+    if(plateau>.02){y+=plateau*(470+255*fold+85*b);c=fold>.65?8:6;weight=0}
    }
   }
+  if(marsh){row.tint[p]=second;row.mix[p]=R(weight*32);row.tufts[p]=tufts}
   row.height[p]=y;row.peak=max(row.peak,y);row.mat[p]=c;row.tone[p]=max(0,min(15,l));row.prop[p]=prop
  }
  function load(r,lo,hi){
-  if(!r.height){r.height=new Float32Array(1024);r.mat=new Uint8Array(1024);r.tone=new Uint8Array(1024);r.prop=new Uint8Array(1024)}
+  if(!r.height){if(marsh){r.tint=new Uint8Array(1024);r.mix=new Uint8Array(1024);r.tufts=new Uint8Array(1024)}r.height=new Float32Array(1024);r.mat=new Uint8Array(1024);r.tone=new Uint8Array(1024);r.prop=new Uint8Array(1024)}
   if(hi<r.lo||lo>r.hi){r.lo=lo;r.hi=lo-1}
   for(let i=lo;i<r.lo;i++)sample(r,i);
   for(let i=r.hi+1;i<=hi;i++)sample(r,i);
@@ -258,11 +280,47 @@ function create(marsh){
   }
   return data
  }
+ // A clump has fixed roots in metres. Wind only changes the tips.
+ function meadow(row,k,start,step,base,lat,fog){
+  const {d,dx,tufts,height}=row;
+  const pitch=max(1,R((.25+d*.0018)/dx)),seed=R(37*d);
+  const gust=windX(),breeze=.04*gust,phase=t*(1.6+abs(gust)*.024)+d*.21;
+  const count=d<155?5:d<340?3:1;
+  for(let i=C((start-2)/pitch)*pitch;i<start+w*step+2;i+=pitch){
+   const p=i&1023,cover=tufts[p];if(!cover)continue;
+   const code=i*379+seed,rd=rand(code);
+   if(rd>cover/246*(1-sm(440,1060,d)))continue;
+   const root=R((i-start+(rd-.27)*pitch*.7)/step),y=R(base-height[p]*k+lat*(root-w/2)**2);
+   const reed=row.mat[p]===18||row.mat[p]===19||row.mat[p]===20;
+   const length=k*(.6+rand(code+34)*.8+(reed?.39:0));
+   if(y-length>h||y<=0)continue;
+   const lean=min(.84,max(-.84,breeze*.53+(.13+abs(breeze)*.18)*sin(phase+i*dx*.58)));
+   const tone=F(rand(code+11)*4)+5;
+   const soil=lut[fog+row.mat[p]*16+row.tone[p]],contrast=reed?.92:.23+.61*(1-sm(90,505,d));
+   const hi=lut[fog+(reed?27:flooded?5:27)*16+tone+3];
+   const lo=lut[fog+(flooded?3:4)*16+tone-2];
+   const stem=lut[fog+(flooded?4:16)*16+tone];
+   for(let a=0;a<count;a++){
+    const size=R(length*(.65+.35*rand(code+21+a)));
+    const delta=(a-count*.5)*.16;
+    for(let j=0;j<size;j++){
+     const x=root+R(j*(lean*j/size+delta)),v=y-j;
+     if(x<0||x>=w||v<0||v>=edge[x])continue;
+     const o=v*w+x;
+     if(!pix[o]){
+      pix[o]=mixInk(soil,j<size*.33?lo:j>=size*.74&&a%2===0?hi:stem,contrast);
+      if(reed)crownEdge[x]=min(crownEdge[x],v)
+     }
+    }
+   }
+  }
+ }
+
  function canopy(X,Y,k,seed,fog,d,isPalm,bloom){
   const a=isPalm?21+seed%10:seed%21,u=rand(seed+1);
   const H=R(k*(isPalm?10+u*3:5+u*5.4+sm(40,210,d)*(2+u*5)));
   if(H<2||Y-H>=h||Y<0||X<-H||X>=w+H)return;
-  if(d>66&&X>=0&&X<w&&Y-H>edge[X]+H*.14)return;
+  // Visibility is per canopy pixel, including trees rooted outside the frame.
   const sheet=atlas[a]||(atlas[a]=tree(a+1,isPalm));
   const W=R(H*(isPalm?1.17:.88+.66*rand(seed+44)));
   const push=(1-sm(0,13,z))*(1-sm(12,37,d))*sm(.58,.41,X/w)*sm(.05,.4,X/w);
@@ -276,7 +334,7 @@ function create(marsh){
     if(pix[p]||y>=edge[xx])continue;
     const c=sheet[off+F((xx-left)*scale)];if(!c)continue;
     const shade=H<10&&!bloom?(c<3?1:c<5?2:3):colors[c];
-    pix[p]=lut[fog+shade*16+tone]
+    crownEdge[xx]=min(y,crownEdge[xx]);pix[p]=lut[fog+shade*16+tone]
    }
   }
  }
@@ -308,34 +366,46 @@ function create(marsh){
   const W0=min(840,max(1,R(320*W/H)));
   if(W0!==w){
    w=buf.width=W0;h=buf.height=320;img=g.createImageData(w,h);pix=new Uint32Array(img.data.buffer);
-   edge=new Int32Array(w);silhouettes=cuts.map(()=>new Int32Array(w))
+   edge=new Int32Array(w);crownEdge=new Int32Array(w);silhouettes=cuts.map(()=>new Int32Array(w))
   }
-  paint();pix.fill(0);edge.fill(h);
+  paint();pix.fill(0);edge.fill(h);crownEdge.fill(h);
+  function capture(index){
+   const dst=silhouettes[index];
+   for(let i=0;i<w;i++)dst[i]=min(edge[i],crownEdge[i])
+  }
   const eye=cameraEye(z),mid=h*midAt(z),f=WindWorld.lens(w,h),X=t*cr;
   cam={eye,mid,f,X};const air=WindWorld.atmosphere(eye,s),limit=WindWorld.horizon(eye+3300);
   let cut=0,nextTree=15,bottom=h,bandIndex=0;
+  // The entire near corridor lies inside the channel, even in the dry season.
+  if(marsh){
+   const shore=min(h,R(mid+eye*f/43));
+   if(shore<h){pix.fill(lut[21*16+7],shore*w);edge.fill(shore);bottom=shore}
+  }
   for(const row of rows){
    const d=row.d;if(d>limit)break;
    const layer=d>=nextTree;
    if(layer)nextTree=d+5+min(13,d*.009);
+   if(marsh&&d<43)continue;
 
-   while(cut<cuts.length&&d>=cuts[cut])silhouettes[cut++].set(edge);
+   while(cut<cuts.length&&d>=cuts[cut])capture(cut++);
    if((bandIndex++&15)===0){
     bottom=0;
     for(let j=0;j<w;j++)bottom=max(bottom,edge[j]);
    }
    const k=f/d,base=mid+eye*k+f*d/diam,dx=row.dx,step=1/(dx*k),start=X/dx-w*.5*step;
-   const cap=marsh?(d<60?1:d<2700?42:d<6600?520:d<30000?72:1450):(d<500?102:d<2800?245:d<21000?720:3200);
+   const cap=marsh?(d<60?21:d<2700?42:d<6600?520:d<30000?72:1450):(d<500?102:d<2800?245:d<21000?720:3200);
    if(base-k*cap>bottom+2)continue;
 
-   load(row,F(start)-2,C(start+w*step)+2);
-   if(base-k*(row.peak+15)>bottom+1)continue;
+   // Include at least half a crown and its sway. Stay inside the 1024-sample ring.
+   const pad=marsh&&layer&&d<7100?min(155,C((d<136?12:16)/dx)+1):2;
+   load(row,F(start)-pad,C(start+w*step)+pad);
+   if(base-k*(row.peak+16)>bottom+1)continue;
    const fog=R(31*sat(air(d)+(marsh?.091*sm(69,470,d)+.21*sm(1500,5200,d):.25*sm(125,680,d)+.22*sm(680,5600,d))*(1-sm(600,7200,z))))<<9,lat=d/(diam*f);
    const ht=row.height;
    if(marsh&&d<7100&&layer||!marsh&&d>430&&d<21000){
 
     const stride=marsh?max(1,R((7.5+min(12,.009*d))/dx)):1;
-    for(let i=C(start/stride)*stride;i<start+w*step;i+=stride){
+    for(let i=C((start-pad)/stride)*stride;i<start+w*step+pad;i+=stride){
      const p=i&1023,prop=row.prop[p];if(!prop)continue;
      const x=R((i-start)/step),y=R(base-ht[p]*k+lat*(x-w/2)**2);
      const seed=(i*193+R(d*437))&65535;
@@ -344,6 +414,7 @@ function create(marsh){
      }else crown(x,y,k,seed,fog,prop,d)
     }
    }
+   if(marsh&&d<1060&&d>42)meadow(row,k,start,step,base,lat,fog);
    for(let x=0;x<w;x++){
     const end=edge[x];if(!end)continue;
     const q=start+x*step,i=F(q),a=q-i,p=R(q)&1023;
@@ -352,6 +423,7 @@ function create(marsh){
     const slope=(ht[(p+1)&1023]-ht[(p-1)&1023])/(2*dx),m=row.mat[p];
     const level=min(15,max(0,row.tone[p]+R((d>3300?7:marsh?5:3)*slope/(.41+abs(slope)))));
     let ink=lut[fog+m*16+level];
+    if(marsh&&row.mix[p])ink=mixInk(ink,lut[fog+row.tint[p]*16+level],row.mix[p]/32);
     if(!marsh&&d>48&&m<7&&d<23000){
      const mat=m===6&&d>300?1:m;
      ink=lut[fog+mat*16+min(15,max(0,level))];
@@ -362,7 +434,7 @@ function create(marsh){
     edge[x]=top;
    }
   }
-  while(cut<cuts.length)silhouettes[cut++].set(edge);
+  while(cut<cuts.length)capture(cut++);
   if(marsh&&z<96)water();
   g.putImageData(img,0,0);
   if(marsh)wetShore();else desert();
@@ -481,21 +553,8 @@ function create(marsh){
  }
  function wetShore(){
   if(z>51)return;
-  const {mid,f,eye,X}=cam;
-  g.save();g.globalAlpha=dayInk()*(1-sm(14,51,z));
-  const d=flooded?77:58,k=f/d;
-  for(let i=F((X-w/k*.55)/.29);i<(X+w/k*.55)/.29;i++){
-   const u=i*.29,density=n(u,d,8)+.3*n(u,d,2);
-   if(density<-.26)continue;
-   const reedDepth=d+6*n(u,d,12)+2.6*density;
-   const x=w/2+(u-X)*f/reedDepth,base=mid+(eye+.15+.39*density)*f/reedDepth;
-   const lean=R((sin(t*2+i*.05)+windX()*.06)*1.4);
-   const length=(.51+rand(i+123)*.88+density+.17*sin(u*1.4))*k;
-   stroke(x,base+1,x-lean,base+length*.53,2,'#2a4944');
-   stroke(x,base,x+lean,base-length,2,'#44501e');
-   stroke(x-1,base-2,x+lean-2,base-length,1,rand(i+82)<.3?'#ceb548':'#85932b');
-   box(x-2,base,4,2,'#283f29')
-  }
+  const {mid}=cam;
+  g.save();
   if(sky.kind==='fog'||sky.dawn>.25){
    for(let j=0;j<14;j++){
     g.globalAlpha=.05*(1-sm(5,34,z));oval((rand(j+421)*w+t*3)%w,mid+7+rand(j+113)*15,w*.25,4,'#fff9db')
@@ -622,6 +681,81 @@ function create(marsh){
   patch([hx+3,hy-2,hx+6,hy-1,hx+8,hy+2,hx+7,hy+5,hx+6,hy+3,hx+3,hy+2],'#111627');
   if(!mirror)box(x+(hx+4)*s,y+(hy-1)*s,2*s,1,'#536379')
  }
+ // Toco toucans travel in loose parties. The tail tilts during the glide
+ // and the outer primaries lag the elbow on each downstroke.
+ function toucan(x,y,s,phase,glide,bank){
+  const strokePhase=sin(phase),lift=strokePhase*(1-glide)+.23*glide;
+  const angle=bank*.095-.05*lift;
+  const p=(v,c)=>shape(x,y,s,v,c,1,angle);
+  const dot=(a,b,r,hue,col)=>oval(x+s*a,y+s*(b+angle*a),s*r,s*hue,col);
+  function wing(far){
+   const up=far?lift*.62+.28:lift;
+   const shoulder=far?0:-1,elbow=-3-up*11;
+   const tip=elbow+(-12*up+cos(phase)*3.2*(1-glide)+glide*3);
+   const end=far?3+up*2:-16+up*5;
+   p([shoulder,1,-7,0,-9,elbow,end,tip,end+4,tip+2,5,elbow+1,4,-1],far?'#222c43':'#101730');
+   for(let j=0;j<6;j++){
+    const dx=end+4-j*2.36,dy=tip+(j-2)*(j-2)*up*.43;
+    p([2-j*1.67,-1,3-j*1.7,elbow,dx,dy,dx-2,dy+2,-1-j*1.7,1],
+     far?'#26354a':j%2?'#121b31':'#1c2b40')
+   }
+   if(!far){
+    p([-7,0,-8,elbow+1,-4,elbow-1,2,elbow+1,4,0],'#253951');
+    p([-6,0,-6,elbow*.6,-3,elbow*.8,2,-1],'#314967')
+   }
+  }
+  p([-5,0,-17,3+bank,-22,6+bank,-20,7+bank,-9,6,-3,2],'#0b142a');
+  p([-6,0,-19,4+bank,-21,4+bank,-10,0],'#243b50');
+  p([-6,1,-13,4,-8,5,-3,3],'#ed3f26');
+  p([-8,-1,-13,1,-10,2,-6,1],'#f1e5cb');
+  wing(true);
+  dot(-1,0,8,5,'#0b1424');
+  dot(4,-4,5.8,5.8,'#0d1729');
+  p([1,-5,6,-7,9,-6,9,-1,6,4,3,5,-1,3],'#d2dce2');
+  p([2,-5,6,-6,9,-5,7,0,5,2,1,2],'#fff8dc');
+  p([0,2,5,4,4,5,1,5],'#d74126');
+  wing(false);
+  p([7,-8,12,-9,21,-9,25,-7,27,-4,26,0,24,1,23,-1,11,-1,7,-3],'#381f28');
+  p([8,-8,20,-9,24,-7,25,-4,22,-2,10,-2,8,-3],'#ff8c16');
+  p([8,-8,19,-9,22,-7,14,-6,8,-4],'#ffc731');
+  p([9,-8,18,-9,20,-8,10,-7],'#fff29d');
+  p([9,-3,22,-4,19,-2,11,-1],'#d94b1c');
+  p([23,-7,26,-6,27,-3,26,0,24,1,24,-2,22,-3],'#161728');
+  dot(4.7,-5.3,2.65,2.65,'#feb321');dot(4.7,-5.3,1.8,1.8,'#4798be');
+  dot(5,-5,1,1,'#0b1023');
+  if(s>1.1)box(x+5*s,y-6*s,1,1,'#faffff')
+ }
+ function toucans(frontPass){
+  if(z>=12)return;
+  const {mid,eye,f}=cam,period=518/cr,cycle=R((t-10.8)/period);
+  const age=t-10.8-cycle*period;
+  if(abs(age)>4.5)return;
+  const ink=dayInk()*(1-sm(4,12,z));
+  g.save();
+  for(let j=0;j<7;j++){
+   const seed=cycle*497+j*13;
+   const a=age+(j-3)*.146+.08*(rand(seed)-.5);
+   const d=[38,31,26,22,14,10,7][j]+.53*sin(a*1.8+j);
+   const k=f/d,s=k*(.013+.002*rand(seed+7));
+   const x=w/2-a*(10.9+rand(seed+2)*2.7)*k;
+   if(x+34*s<0||x-34*s>w)continue;
+   const q=age+rand(seed+5)*5,phase=q*19,bank=sin(q*4);
+   const glide=sm(.16,.72,cos(q*2.57));
+   const high=[4.3,5.64,3.14,4.18,2.67,3.11,2.31][j]+bank*.21+.053*sin(phase)*(1-glide);
+   const y=mid+(eye-high)*k;
+   if(y-30*s>h||y+30*s<0)continue;
+   if(!frontPass&&mid+(eye+high)*k<h+29*s){
+    g.save();g.globalAlpha=ink*.23;
+    g.translate(R(1.6*sin(t*9+j)),R(2*(mid+eye*k)));g.scale(1,-1);
+    toucan(x,y,s,phase,glide,bank);g.restore()
+   }
+   if((d<17)===frontPass){
+    g.globalAlpha=ink;toucan(x,y,s,phase,glide,bank)
+   }
+  }
+  g.restore()
+ }
+
  function macaws(frontPass){
   if(z>=12)return;
   const {X,eye,mid,f}=cam;
@@ -962,17 +1096,17 @@ function create(marsh){
    }else sandWake(px,ground,low)
   }
   g.restore();
-  if(marsh){animals();macaws(false);pads()}
+  if(marsh){animals();macaws(false);toucans(false);pads()}
   c.drawImage(foreground,0,0,W,H);
   c.drawImage(aircraft,0,0);
   if(marsh&&z<12){
-   g=front.getContext("2d");g.clearRect(0,0,w,h);macaws(true);c.drawImage(front,0,0,W,H)
+   g=front.getContext("2d");g.clearRect(0,0,w,h);macaws(true);toucans(true);c.drawImage(front,0,0,W,H)
   }
   g=back;c.restore()
  }
  const ownerId=marsh?'pantanal':'sahara';
  function update(on,playing,dt,paused){if(!on||!playing)WindWorld.camera.reset(ownerId);if(on&&(!live||playing&&!wasPlaying))clock=0;else if(on&&!paused)clock+=dt;live=on;wasPlaying=on&&playing;still=paused}
- return {season,get flooded(){return flooded},update,close,midAt,cameraEye,cloudBand,clipClouds,scene,plane,get time(){return clock},framing:(f,playing,dt)=>WindWorld.camera.framing(f,playing,dt,ownerId)}
+ return {season,get flooded(){return flooded},update,close,midAt,cameraEye,cloudBand,cloudEdge:b=>({line:silhouettes[b],range:cuts[b],height:h}),clipClouds,scene,plane,get time(){return clock},framing:(f,playing,dt)=>WindWorld.camera.framing(f,playing,dt,ownerId)}
 }
 // A distant rolling front hides the sky and erases the horizon. The much
 // faster sheet of ground drift crosses the glider in a separate pass.
@@ -1043,5 +1177,5 @@ function sand(s,w,z){
  const gust=max(w.wind||0,w.gust||0);
  return (1-sm(400,3500,z))*sat((s.kind==='storm'?.92:s.kind==='rain'||s.kind==='snow'?.46:s.kind==='fog'?.27:0)+sm(26,83,gust)*.63)
 }
-return {storm,blow,sahara:create(false),pantanal:create(true),sand}
+return {revision:'0.4.57',storm,blow,sahara:create(false),pantanal:create(true),sand}
 })();

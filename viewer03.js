@@ -35,7 +35,7 @@
   #viewer03 #ovbuild{margin:0 0 8px;font-size:12px;color:#9de8c4}
  </style>
  <div class="ov-top">
-  <div><h1>Object & Map Viewer · V0.4.46</h1><p class="ov-sub">Live-Katalog direkt aus den Spiel-Renderern · aktualisiert sich automatisch mit neuen Maps</p></div>
+  <div><h1>Object & Map Viewer · V0.4.57</h1><p class="ov-sub">Live-Katalog direkt aus den Spiel-Renderern · aktualisiert sich automatisch mit neuen Maps</p></div>
   <div style="display:flex;gap:8px;align-items:center"><button id="ovwide" type="button">Vollbreite</button><a class="ov-back" href="index.html">← Spiel</a></div>
  </div>
  <p id="ovbuild" role="status"></p>
@@ -86,8 +86,8 @@
  const $v=id=>document.getElementById(id),canvas=$v('ovcanvas'),vc=canvas.getContext('2d');
  const options={dir:1,elev:0,roll:0,humid:85,height:0,wind:15};
  const stamp=$v('ovbuild');
- const current=typeof Objects03!=='undefined'&&Objects03.version==='0.4.2.1'&&Objects03.revision==='0.4.11'&&typeof Aircraft040!=='undefined'&&Aircraft040.version==='0.4.0'&&typeof Special042!=='undefined'&&Special042.version==='0.4.2.1'&&Special042.revision==='0.4.11'&&window.Tokio048?.version==='0.4.8'&&window.Tokio048?.revision==='0.4.42'&&window.SumidaPixels?.version==='0.4.8'&&typeof sceneryBuild2067!=='undefined'&&sceneryBuild2067==='0.4.49'&&window.Steppe?.revision==='0.4.43'&&window.Maldives?.revision==='0.4.42'&&window.Valleys?.revision==='0.4.42'&&window.EvergreenForest?.revision==='0.4.43'&&window.Kilimanjaro?.revision==='0.4.43'&&window.GrandCanyon?.revision==='0.4.43';
- stamp.textContent=current?'V0.4.46 · alle Renderer synchron · Live-Katalog aktiv':'Hinweis: Einzelne Renderer-Versionen weichen ab – Anzeige läuft mit vorhandenen Modulen.';
+ const current=typeof Objects03!=='undefined'&&Objects03.version==='0.4.2.1'&&Objects03.revision==='0.4.11'&&typeof Aircraft040!=='undefined'&&Aircraft040.version==='0.4.0'&&typeof Special042!=='undefined'&&Special042.version==='0.4.2.1'&&Special042.revision==='0.4.11'&&window.Tokio048?.version==='0.4.8'&&window.Tokio048?.revision==='0.4.57'&&window.SumidaPixels?.version==='0.4.8'&&typeof sceneryBuild2067!=='undefined'&&sceneryBuild2067==='0.4.57'&&window.Horizons043?.revision==='0.4.57'&&window.Antarctica?.revision==='0.4.57'&&window.Steppe?.revision==='0.4.57'&&window.Maldives?.revision==='0.4.42'&&window.Valleys?.revision==='0.4.57'&&window.EvergreenForest?.revision==='0.4.57'&&window.Kilimanjaro?.revision==='0.4.57'&&window.GrandCanyon?.revision==='0.4.43';
+ stamp.textContent=current?'V0.4.57 · alle Renderer synchron · Live-Katalog aktiv':'Hinweis: Einzelne Renderer-Versionen weichen ab – Anzeige läuft mit vorhandenen Modulen.';
  if(!current)stamp.style.color='#ffbd92';
 
  // Non-linear altitude slider mapping: plenty of precision from 0–500 m, smoothly reaching 32,000 m.
@@ -117,7 +117,7 @@
      cat:'Alle Biome (Live-Spiel)',
      id:'biome-'+b.id,
      name:b.label+' ('+b.id+')',
-     info:b.id==='grass'?'Gras, Pferde und Wasserstellen im Tiefflug · Freie Höhenwahl bis 32’000 m':'Echter Spiel-Renderer · '+b.tag+' · nutzt echte Auslöser (z. B. Klippe ab 28 m)',
+     info:b.id==='pantanal'?'Hyazintharas und Tukane im Tiefflug · Jahreszeit und Flughöhe frei wählen':b.id==='snow'?'Antarktis · Polarsommer und Polarwinter':b.id==='grass'?'Gras, Pferde und Wasserstellen im Tiefflug · Freie Höhenwahl bis 32’000 m':'Echter Spiel-Renderer · '+b.tag,
      scale:0,
      biome:b,
      fn:(c,t,dt)=>{
@@ -301,7 +301,7 @@
    Horizons043.snow?.season($v('ovseason').value);
   }
   const ciness={clear:0,cloudy:.35,overcast:.9,rain:1,storm:1,fog:.82,snow:.86}[wkind]||0;
-  const prof=typeof v17AtmosProfile==='function'?v17AtmosProfile(depth,wkind,'mix'):{cover:1};
+  const prof=typeof v17AtmosProfile==='function'?v17AtmosProfile(depth,wkind,a.biome?.id||'mix'):{cover:1};
   const wcover=ciness*prof.cover*(wkind==='fog'?1-Math.max(0,Math.min(1,depth/2200)):1);
   const night=$v('ovlight').value==='night'?1:0,dusk=$v('ovlight').value==='dusk'?1:0;
   const day=night?0:dusk?.35:1,warm=1-wcover*.94;

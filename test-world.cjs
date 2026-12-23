@@ -71,7 +71,7 @@ assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
  for(const name of ['horizons043','antarctica','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives','graphics035']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const versions={'steppe-horses':'0.4.39',graphics035:'0.4.36',valleys:'0.4.42',tokio:'0.4.43',kilimanjaro:'0.4.45',maldives:'0.4.46',enf:'0.4.44',canyon:'0.4.44',horizons043:'0.4.48',viewer03:'0.4.51',scenery:'0.4.53',antarctica:'0.4.53'};
+  const versions={steppe:'0.4.57','steppe-horses':'0.4.39',graphics035:'0.4.36',valleys:'0.4.57',tokio:'0.4.57',kilimanjaro:'0.4.57',maldives:'0.4.46',enf:'0.4.57',canyon:'0.4.44',horizons043:'0.4.57',viewer03:'0.4.57',scenery:'0.4.57',antarctica:'0.4.57'};
   const version=versions[name]||'0.4.43';
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }
@@ -85,7 +85,7 @@ const root={document:{createElement:()=>({getContext:()=>forestContext})},WindWo
 root.window=root;
 vm.runInNewContext(load('enf.js'),root);
 const forest=root.EvergreenForest;
-assert.equal(forest.revision,'0.4.43');
+assert.equal(forest.revision,'0.4.57');
 for(const file of ['index.html','solo.html','viewer03.js']){
  assert(load(file).replaceAll("'",'"').includes('EvergreenForest?.revision==="'+forest.revision+'"'));
 }
@@ -449,3 +449,54 @@ console.log('OK · hot air balloon, airliners and C-130 removed (Blue Angels pre
 
 
 
+
+// Check the same renderer entry points as the live map viewer, with no DOM.
+{
+ const original={};
+ let seen,drawTarget;
+ root.ctx=original;
+ root.glider=(...args)=>{seen=args;drawTarget=root.ctx};
+ root.Tokio048.plane(forestContext,160,90,3,1,0,0,0,.14,0,0,1.7);
+ assert.equal(drawTarget,forestContext);
+ assert.equal(seen[9],false,'Tokyo should use the standard paint pass');
+ assert.equal(root.ctx,original);
+ for(const mod of [forest,steppe,sav,root.Valleys,root.Tokio048,snowMap,maps43.pantanal,maps43.sahara]){
+  assert.equal(typeof mod.cloudEdge,'function');
+  assert(Number.isFinite(mod.cloudBand(10000)));
+ }
+ const sky=load('scenery.js');
+ const testSky={WindWorld:w,weather206:{wind:10,direction:270},window:{},document:root.document,ease:x=>Math.max(0,Math.min(1,x))};
+ vm.runInNewContext(sky.slice(sky.indexOf('function v18611CloudBase('),sky.indexOf('function v164CloudFront()'))+';this.cloud=WindClouds',testSky);
+ function cloud(z,kind){
+  const image={save(){},restore(){},fillRect(){},drawImage(){},createLinearGradient(){return {addColorStop(){}}}};
+  const c=testSky.cloud;
+  c.draw(image,64,64,z,{night:0,kind},'pantanal',4,10);
+  return c.density()
+ }
+ assert.equal(cloud(0,'clear'),0);
+ assert(cloud(2500,'storm')>.6,'missing storm core');
+ assert.equal(cloud(20000,'storm'),0,'cloud veil stuck above the storm');
+ assert.equal(cloud(0,'clear'),0);
+ console.log('OK · standard Tokyo aircraft, cloud masks and storm entry/exit');
+}
+
+// Test the flock independently from other animals, using the actual map clock.
+{
+ const pixels=[];
+ const pen={...forestContext,fillRect(...args){pixels.push([this.fillStyle,...args])}};
+ const stage={document:{createElement:()=>({getContext:()=>pen})},WindWorld:w};stage.window=stage;
+ const hook='return {probe(t0,z0){t=t0;z=z0;w=569;h=320;cam={mid:125,eye:1.8+z,f:540};toucans(false);toucans(true)},season,get flooded()';
+ vm.runInNewContext(load('horizons043.js').replace('return {season,get flooded()',hook),stage);
+ function frame(t,z=0){
+  pixels.length=0;stage.Horizons043.pantanal.probe(t,z);
+  return JSON.stringify(pixels);
+ }
+ const pass=frame(10.55);
+ assert(pass.includes('#ff8c16'));
+ assert.notEqual(pass,frame(10.66));
+ assert.equal(pass,frame(10.55));
+ assert.equal(frame(4),'[]');
+ assert.equal(frame(10.55,12),'[]');
+ assert(frame(10.55+518*3.6/100).includes('#ff8c16'));
+ console.log('OK · recurring Pantanal toucans, animation and altitude cutoff');
+}

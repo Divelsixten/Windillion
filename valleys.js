@@ -847,5 +847,5 @@ function show(out,time,w,h,s,id,alt,auto,windSpeed){
  Kilimanjaro.plane(out,w*.48,h*(.25+.25*f-.05*pulse),time,f,.016*sin(time)+.1*pulse,.034*sin(time*2),.014*cos(time),.13+.48*pulse,pulse*(1-.83*f),pulse,1+.70*f);
  if(!isCap&&typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,haze);
 }
-return {cloudBand,clipClouds,pose:a=>attitude=a,revision:'0.4.42',sky,scene,show,close,update,get time(){return clock},plane:(...a)=>Kilimanjaro.plane(...a),framing:(f,on,dt)=>WindWorld.camera.framing(f,on,dt,'crop')}
+return {cloudBand,cloudEdge:b=>({line:silhouettes[b].edge,range:silhouettes[b].range,height:H}),clipClouds,pose:a=>attitude=a,revision:'0.4.57',sky,scene,show,close,update,get time(){return clock},plane:(...a)=>Kilimanjaro.plane(...a),framing:(f,on,dt)=>WindWorld.camera.framing(f,on,dt,'crop')}
 })();

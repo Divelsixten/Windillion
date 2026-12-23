@@ -6,7 +6,7 @@
  */
 window.Tokio048 = (() => {
   'use strict';
-  const version = '0.4.8', revision = '0.4.42', base = 2.4, R2 = WindWorld.diameter;
+  const version = '0.4.8', revision = '0.4.57', base = 2.4, R2 = WindWorld.diameter;
   const {min,max,sin,cos,abs,round,floor,ceil,exp,sqrt,PI} = Math;
   const mod = (x,n) => ((x%n)+n)%n;
   const sat = x => min(1,max(0,x));
@@ -1956,30 +1956,16 @@ window.Tokio048 = (() => {
     return render(c,w,h,alt,t,s,false,wind,true);
   }
 
-  const planeCanvas=document.createElement('canvas'),edgeCanvas=document.createElement('canvas');
-  const pc=planeCanvas.getContext('2d'),ec=edgeCanvas.getContext('2d');
   function plane(c,x,y,t,near,pitch,roll,yaw,force,profile,pulse,zoom=1+1.03*near){
     const localProfile=1-(1-profile)*(1-.92*near);
     const bank=roll*(1-.85*near);
     const nose=pitch*(1-.78*near)+near*(.014+.09*pulse);
     const angle=yaw*(1-.90*near)*(1-profile*.85);
-    if(planeCanvas.width!==W||planeCanvas.height!==H){
-      planeCanvas.width=edgeCanvas.width=W;planeCanvas.height=edgeCanvas.height=H;
-      pc.imageSmoothingEnabled=ec.imageSmoothingEnabled=false;
-    }
     const saved=ctx;
-    pc.clearRect(0,0,W,H);pc.save();
     try{
-      ctx=pc;
-      glider(round(x),round(y),t,nose,bank,angle,force,localProfile,zoom,true);
-    }finally{ctx=saved;pc.restore()}
-    ec.clearRect(0,0,W,H);ec.drawImage(planeCanvas,0,0);
-    ec.globalCompositeOperation='source-in';ec.fillStyle='#13283b';ec.fillRect(0,0,W,H);
-    ec.globalCompositeOperation='source-over';
-    c.save();c.imageSmoothingEnabled=false;c.globalAlpha=.84;
-    c.drawImage(edgeCanvas,-1,0);c.drawImage(edgeCanvas,1,0);
-    c.drawImage(edgeCanvas,0,-1);c.drawImage(edgeCanvas,0,1);
-    c.globalAlpha=1;c.drawImage(planeCanvas,0,0);c.restore();
+      ctx=c;
+      glider(round(x),round(y),t,nose,bank,angle,force,localProfile,zoom,false)
+    }finally{ctx=saved}
   }
   // The viewer drives the same flight renderer from Sumida low-flight up to 8,000 m.
   function showFlight(c,t,w,h,s,alt,auto,wind=10){
@@ -1998,5 +1984,5 @@ window.Tokio048 = (() => {
     if(yMin>=h-4)return null;
     return {mid:horizon*sy,eye:Y,f:F*sy,X,dMin:max(5,D-14),dMax:D+19,yMin,fade:1-smooth(0,68,altCur)};
   }
-  return {cloudBand,clipClouds,version,revision,update,scene,render,preview,close,framing,ready,sky,plane,showFlight,waterSurface,get time(){return tick}};
+  return {cloudBand,cloudEdge:b=>({line:outlines[b],range:bands[b],height}),clipClouds,version,revision,update,scene,render,preview,close,framing,ready,sky,plane,showFlight,waterSurface,get time(){return tick}};
 })();

@@ -1198,7 +1198,7 @@ window.Kilimanjaro = (() => {
   scene(out,w,h,z,t,s,false,windSpeed);
   plane(out,w*.5,h*(.25*(1-f)+.50*f-.04*rise),t,f,.021*sin(1.36*t)+.11*rise,.029*sin(2.21*t),.02*cos(t),.13+.5*rise,rise*(1-.83*f),rise,1+.70*f);WindClouds.veil(out,w,h,mist)
  }
- return {clipClouds,cloudBand,midAt,cameraEye,revision:'0.4.43',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
+ return {cloudEdge:b=>({line:edges[b],range:bands[b],height:view.height}),clipClouds,cloudBand,midAt,cameraEye,revision:'0.4.57',sky,backdrop,scene,close,framing,plane,showFlight,update,reset,
   get time(){return tick},get airborne(){return flocks.size},
   jeep,acacia,bird,walker,cheetah,tuft,savannaProp}
 })();

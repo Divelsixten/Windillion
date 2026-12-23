@@ -6,7 +6,7 @@
 
 **Think beyond the obvious. Fly beyond the ordinary.**
 
-![Version](https://img.shields.io/badge/version-0.4.46-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.4.57-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
 
 [**START FLYING**](https://divelsixten.github.io/Windillion/) · [Solo](https://divelsixten.github.io/Windillion/solo.html?mode=solo) · [Local multiplayer](https://divelsixten.github.io/Windillion/solo.html?mode=local)
 
@@ -16,7 +16,7 @@ Windillion is a trivia game with a different objective: give a correct answer th
 
 | Answer time | Landscapes | Altitude ceiling | Maximum answer score |
 | :---: | :---: | :---: | :---: |
-| 10–30 seconds | 17 | 32,000 m | 100 |
+| 10–30 seconds | 10 | 32,000 m | 100 |
 
 ## Your first flight
 
@@ -33,6 +33,12 @@ A door is a natural first thought. But a piano lid, a folding spectacle arm or a
 | 01 · Think | 02 · Answer | 03 · Climb |
 | :--- | :--- | :--- |
 | Read a question with many possible answers. | Submit one answer before the timer expires. | Correct answers gain altitude according to their rarity. |
+
+## Pantanal, Tokyo and clouds 0.4.57
+
+Start the [Pantanal viewer](solo.html?viewer=1&object=biome-pantanal) at 0 m and normal speed. Watch for macaws around four seconds and a flock of seven toco toucans around ten seconds. Reeds mark the shallow water. Wind bends the grass on the floodplain. Moving above the trees reveals the river network in both seasons.
+
+[Tokyo](solo.html?viewer=1&object=biome-urban) uses the standard glider. Account liveries and the golden reward still work. In the [evergreen forest](solo.html?viewer=1&object=biome-enf), choose a thunderstorm and climb from 0 m to 17,600 m to see the cloud base, interior and tops. The sky shares one lighting model across ten landscapes, including [Antarctica](solo.html?viewer=1&object=biome-snow). The Sahara keeps blowing dust. See ANLEITUNG.txt for installation and tests.
 
 ## Pantanal and Sahara 0.4.46
 
@@ -116,11 +122,11 @@ Two 50-point answers gain 1,600 m. A single 100-point answer gains 3,200 m. Ten 
 <tr><td><img src="assets/mixed-forest.png" alt="Mixed forest artwork"><br><b>Mixed woodland</b></td><td><img src="assets/night.png" alt="Night flight artwork"><br><b>After dark</b></td></tr>
 </table>
 
-*Original landscape artwork from the repository.*
+*Archive of early concept art. For the current landscapes, open the linked map viewer.*
 
 **New in 0.4.8: Tokyo – Sumida.** The urban landscape features pixel-art city scenery and a low-altitude flight sequence with a dynamic climb.
 
-Explore forests, savannas, wetlands, farmland, water, snow and ice, and more. Changing light, weather, clouds and ambient air traffic accompany the flight.
+Explore forests, savannas, wetlands, farmland, water, snow and ice, and more. Light, clouds and weather change along the flight path.
 
 ## Choose how to play
 
@@ -161,6 +167,7 @@ The deployed backend configuration can differ from the worker source included in
 
 | Build | Changes |
 | :--- | :--- |
+| 0.4.57 | Standard Tokyo glider, Pantanal flocks and shore vegetation, cloud volumes and terrain occlusion. |
 | 0.4.42 | Forest camera and water, dry terrain and canyon visibility. |
 | 0.4.41 | Adaptive distant scenery for seven maps. |
 | 0.4.40 | Evergreen forest, free-falling river, lake reflections and freight railway. |

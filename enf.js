@@ -18,7 +18,7 @@ const packRGB=(r,g,b)=>(0xff000000|(min(255,max(0,b|0))<<16)|(min(255,max(0,g|0)
 const R2=12742000;
 const CRUISE=100/3.6;
 const PLATEAU_Y=200;
-const REVISION='0.4.43';
+const REVISION='0.4.57';
 const BAND_SIZE=2048,MASK=BAND_SIZE-1;
 const CLIFF_DISSOLVE_MAX=3600;
 
@@ -2575,7 +2575,7 @@ return {
  revision:REVISION,
  ready:()=>true,
  cloudBand,
- clipClouds,
+ cloudEdge:b=>({line:silhouettes[b].edge,range:silhouettes[b].range,height:H}),clipClouds,
  cameraEye,
  pose:a=>{attitude=a},
  sky,
