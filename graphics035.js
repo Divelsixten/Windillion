@@ -979,5 +979,4 @@ function airframeWeather206(cx,cy,t,k,pitch,roll,force,project,camera,flex206,ge
  }
 }
 // Ambient airflow, flowing from the nose towards the tail; no directional arrows.
-let airflow206=0,airflowLast206=0;
 paint195.tokio048=true;

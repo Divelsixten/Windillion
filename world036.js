@@ -233,14 +233,15 @@ window.WindWorld=(()=>{
    const panel=document.getElementById('game'),w=panel.clientWidth,h=panel.clientHeight;
    const form=document.getElementById('answer-form')?.getBoundingClientRect();
    const end=Math.min(form?.height?form.top:h-90,window.visualViewport?.height||h);
-   const sig=[w,h,end,card.textContent,document.fonts?.status].join('|');
+   const hudBottom=Math.max(0,...['#depth-hud','#game .hud-score','#round-label','#segments'].map(q=>document.querySelector(q)?.getBoundingClientRect().bottom||0));
+   const sig=[w,h,end,hudBottom,card.textContent,document.fonts?.status].join('|');
    const set=(el,key,v)=>el.style.setProperty(key,v,'important');
    if(sig!==signature){
     signature=sig;slot='';
     const short=h<540,narrow=w<640;
-    upper=short?42:Math.min(92,Math.round(.11*h));
+    upper=Math.ceil(Math.max(hudBottom+(short?7:16),h*(short?.11:.14)));
     lower=end-(short?6:16);
-    height=Math.max(60,Math.min(narrow?176:150,Math.floor((lower-upper)/2-h*.093-(short?8:24))));
+    height=Math.max(60,Math.min(narrow?166:140,Math.floor((lower-upper)/2-h*.093-(short?8:24))));
     const compact=height<115;
     const width=Math.min(640,w-(narrow?32:96));
     for(const [k,v] of Object.entries({width:width+'px',height:height+'px','max-height':'none','max-width':'calc(100vw - 32px)',
@@ -263,10 +264,11 @@ window.WindWorld=(()=>{
    if(!slot)next=above>=0||above>below?'top':'bottom';
    else if(slot==='top'&&above<0&&below>above+4)next='bottom';
    else if(slot==='bottom'&&below<0&&above>below+4)next='top';
-   if(next!==slot){
-    slot=next;
-    set(card,'top',(slot==='top'?upper:lower-height)+'px');
-   }
+   const centre=Math.round((h-height)/2);
+   const bottomTop=Math.min(lower-height,Math.max(upper,centre,Math.ceil(y+extent+gap)));
+   const top=next==='top'?upper:bottomTop;
+   if(next!==slot||card.style.top!==top+'px')set(card,'top',top+'px');
+   slot=next;
   }
   return Object.freeze({
    START_CENTRE,
