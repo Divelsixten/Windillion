@@ -216,32 +216,30 @@ window.WindWorld=(()=>{
   function framing(near){
    return {zoom:1+(START_ZOOM-1)*sat(near),centre:START_CENTRE};
   }
-  let card,signature='',slot='',upper,lower,height;
-  let lastPose;
+  let card,signature='',upper,height;
+  let questionActive;
   function resizeQuestion(){
-   if(lastPose&&document.body.dataset.screen==='game')placeQuestion(true,...lastPose);
+   if(questionActive&&document.body.dataset.screen==='game')placeQuestion(true);
   }
   if(typeof window!=='undefined'&&window.addEventListener){
    window.addEventListener('resize',resizeQuestion);
    window.visualViewport?.addEventListener('resize',resizeQuestion);
   }
-  function placeQuestion(playing,py,length,pitch,roll,H){
-   lastPose=playing?[py,length,pitch,roll,H]:null;
-   if(!playing){slot='';signature='';return}
+  function placeQuestion(playing){
+   questionActive=playing;
+   if(!playing){signature='';return}
    if(!card?.isConnected)card=document.querySelector('#game .question-card');
-   if(!card||!card.getClientRects().length){slot='';signature='';return}
+   if(!card||!card.getClientRects().length){signature='';return}
    const panel=document.getElementById('game'),w=panel.clientWidth,h=panel.clientHeight;
-   const form=document.getElementById('answer-form')?.getBoundingClientRect();
-   const end=Math.min(form?.height?form.top:h-90,window.visualViewport?.height||h);
    const hudBottom=Math.max(0,...['#depth-hud','#game .hud-score','#round-label','#segments'].map(q=>document.querySelector(q)?.getBoundingClientRect().bottom||0));
-   const sig=[w,h,end,hudBottom,card.textContent,document.fonts?.status].join('|');
+   const sig=[w,h,hudBottom,card.textContent,document.fonts?.status].join('|');
    const set=(el,key,v)=>el.style.setProperty(key,v,'important');
    if(sig!==signature){
-    signature=sig;slot='';
+    signature=sig;
     const short=h<540,narrow=w<640;
     upper=Math.ceil(Math.max(hudBottom+(short?7:16),h*(short?.11:.14)));
-    lower=end-(short?6:16);
-    height=Math.max(60,Math.min(narrow?166:140,Math.floor((lower-upper)/2-h*.093-(short?8:24))));
+
+    height=Math.max(60,Math.min(narrow?166:140,Math.floor(h*.39-upper-(short?8:24))));
     const compact=height<115;
     const width=Math.min(640,w-(narrow?32:96));
     for(const [k,v] of Object.entries({width:width+'px',height:height+'px','max-height':'none','max-width':'calc(100vw - 32px)',
@@ -256,19 +254,7 @@ window.WindWorld=(()=>{
     do{set(text,'font-size',size+'px')}while(card.scrollHeight>card.clientHeight&&--size>=14);
     card.scrollTop=0;
    }
-   // Conservative silhouette including tail, bank and camera shake.
-   const y=py*h/H,extent=length*h/H*(.19+.5*Math.abs(Math.sin(pitch))+.95*Math.abs(Math.sin(roll)));
-   const gap=h<540?8:24;
-   const above=y-extent-gap-upper-height,below=lower-height-y-extent-gap;
-   let next=slot;
-   if(!slot)next=above>=0||above>below?'top':'bottom';
-   else if(slot==='top'&&above<0&&below>above+4)next='bottom';
-   else if(slot==='bottom'&&below<0&&above>below+4)next='top';
-   const centre=Math.round((h-height)/2);
-   const bottomTop=Math.min(lower-height,Math.max(upper,centre,Math.ceil(y+extent+gap)));
-   const top=next==='top'?upper:bottomTop;
-   if(next!==slot||card.style.top!==top+'px')set(card,'top',top+'px');
-   slot=next;
+   if(card.style.top!==upper+'px')set(card,'top',upper+'px');
   }
   return Object.freeze({
    START_CENTRE,
