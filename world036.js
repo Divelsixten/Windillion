@@ -252,20 +252,22 @@ window.WindWorld=(()=>{
    }
    const cardH=card.offsetHeight||card.clientHeight||0;
    const bottom=top+cardH;
-   cardTop=Math.round(top);
-   minCentre=Math.max(START_CENTRE,Math.min(.58,bottom/h+Math.min(w/h*.0032,.0057)*START_ZOOM*13+.02));
+   cardTop=100*(top+.5*cardH)/h;
+   minCentre=Math.max(START_CENTRE,Math.min(.58,bottom/h+Math.min(w/h*.0032,.0057)*START_ZOOM*13+.015));
   }
   function framing(near,isPlaying,dt,owner='std'){
    const f=sat(near);
-   if(isPlaying&&typeof document!=='undefined'&&typeof document.querySelector==='function'){
+   if(isPlaying&&f>.01&&typeof document!=='undefined'&&typeof document.querySelector==='function'){
     if(activeOwner&&activeOwner!==owner)signature='';
     activeOwner=owner;
     if(!card||!card.isConnected)card=document.querySelector('#game .question-card');
     if(card&&card.getClientRects&&card.getClientRects().length){
      layoutCard();
-     card.style.setProperty('--lagoon-y',cardTop+'px');
+     const ih=typeof innerHeight==='number'?innerHeight:720;
+     const normal=ih<=550?52:58;
+     card.style.setProperty('--lagoon-y',(normal+(cardTop-normal)*smooth(0,1,f)).toFixed(2)+'%');
     }
-   }else if(activeOwner===owner&&!isPlaying){
+   }else if(activeOwner===owner&&(!isPlaying||f<=.01)){
     reset(owner);
    }
    const visible=!!(isPlaying&&card&&card.getClientRects&&card.getClientRects().length);
