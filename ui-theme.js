@@ -284,7 +284,7 @@ body[data-screen=game] #depth-hud strong{
  text-shadow:0 1px 4px rgba(8,20,32,0.85),0 0 10px rgba(8,20,32,0.42)!important;
 }
 #game .question-card,#game #result{
- top:50%!important;
+ top:var(--lagoon-y, 38%)!important;
  left:50%!important;
  transform:translate(-50%,-50%)!important;
  border-radius:0!important;
