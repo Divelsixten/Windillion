@@ -8,25 +8,67 @@ const PROFILE_COLORS=['#9ad7ef','#f0b97e','#b4bcf8','#f29ab4','#98dfbc','#7fc4f5
 const DL_SVG='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2v8M4.5 7L8 10.5 11.5 7M2.5 13h11"/></svg>';
 const CHEV_SVG='<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 4.2 6 7.7l3.5-3.5"/></svg>';
 
+function statusInfo(status){
+ if(status==='done'||status==='submitted')return {cls:'ready',label:tr('Abgegeben','Ready')};
+ if(status==='verifying'||status==='checking')return {cls:'check',label:tr('Wird geprüft …','Checking …')};
+ if(status==='batch-error')return {cls:'err',label:tr('Fehler bei Prüfung','Check error')};
+ if(status==='answering')return {cls:'think',label:tr('Antwortet …','Answering …')};
+ return null;
+}
+
 function live(ps,own,kick){
  const box=el('live01'),list=el('live01-list');
  if(!box||!list)return;
+ const summaryEl=box.querySelector('summary');
  const sorted=ps.map((p,i)=>({...p,liveKey:String(i)})).sort((a,b)=>height(b)-height(a));
- const sig=JSON.stringify([own,!!kick,sorted.map(p=>[p.liveKey,p.name,height(p),p.status])]);
+ const leadH=sorted.length?height(sorted[0]):0;
+ const isSelf=p=>(typeof own==='number'?p.liveKey===String(own):p.name===own);
+ const selfLeading=sorted.some(p=>isSelf(p)&&height(p)===leadH&&leadH>0);
+ box.classList.toggle('self-lead',selfLeading);
+ if(summaryEl){
+  const headSig=JSON.stringify([en(),sorted.length]);
+  if(summaryEl.dataset.sig!==headSig){
+   summaryEl.dataset.sig=headSig;
+   const title=document.createElement('span');title.className='live01-title';
+   title.textContent=tr('RANGLISTE','LEADERBOARD');
+   const count=document.createElement('span');count.className='live01-count';
+   count.textContent=String(sorted.length);
+   summaryEl.replaceChildren(title,count);
+  }
+ }
+ const sig=JSON.stringify([en(),own,!!kick,sorted.map(p=>[p.liveKey,p.name,height(p),p.status])]);
  if(list.dataset.sig===sig)return;
  list.dataset.sig=sig;
  const before=new Map(Array.from(list.children,n=>[n.dataset.name,n]));
  const oldY=new Map(Array.from(before,([k,n])=>[k,n.getBoundingClientRect().top]));
  const frag=document.createDocumentFragment();
  sorted.forEach(p=>{
+  const self=isSelf(p),lead=height(p)===leadH;
   const row=before.get(p.liveKey)||document.createElement('div');
   row.dataset.name=p.liveKey;
-  row.className='live01-row'+((typeof own==='number'?p.liveKey===String(own):p.name===own)?' self':'')+(height(p)===height(sorted[0])?' lead':'');
-  const r=document.createElement('span'),name=document.createElement('span'),h=document.createElement('span');
+  row.className='live01-row'+(self?' self':'')+(lead?' lead':'');
+  const r=document.createElement('span');
+  r.className='live01-rank';
   r.textContent=(sorted.findIndex(q=>height(q)===height(p))+1)+'.';
-  name.className='live01-name';name.textContent=p.name;name.title=p.name+(p.status?' · '+p.status:'');
+  const nameWrap=document.createElement('span');
+  nameWrap.className='live01-name-wrap';
+  const st=statusInfo(p.status);
+  if(st){
+   const dot=document.createElement('span');
+   dot.className='live01-dot '+st.cls;
+   dot.title=st.label;
+   dot.setAttribute('aria-hidden','true');
+   nameWrap.append(dot);
+  }
+  const name=document.createElement('span');
+  name.className='live01-name';
+  name.textContent=p.name;
+  nameWrap.title=p.name+(st?' · '+st.label:'');
+  nameWrap.append(name);
+  const h=document.createElement('span');
+  h.className='live01-alt';
   h.textContent=fmt(height(p))+' m';
-  row.replaceChildren(r,name,h);
+  row.replaceChildren(r,nameWrap,h);
   if(kick&&p.name!==own){
    const b=document.createElement('button');b.type='button';b.className='live01-kick';b.textContent='×';
    b.title=tr('Spieler entfernen','Remove player');b.setAttribute('aria-label',b.title+': '+p.name);
