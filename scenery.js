@@ -1,4 +1,4 @@
-const sceneryBuild2067="0.4.59";
+const sceneryBuild2067="0.4.60";
 const rarityColors=['#657080','#C5D2DE','#50F5B0','#57B9FF','#FF4055','#A58AFF','#FFD45C'];
 function rarityHUD(value){
  const el=document.getElementById('total');
@@ -425,6 +425,28 @@ const WindClouds=(()=>{
  // Find the nearest blocking ridge for each ray. Terrain snapshots include
  // tree tops and roofs. They use the dimensions of the map, not of the overlay.
  let clipTop;
+ // Send cumulative terrain silhouettes instead of a full depth image.
+ // The first ridge above a pixel is its nearest occluder.
+ let ridges,nearRidge,ridgeCount;
+ function packRidges(terrain,w,h,far){
+  const last=terrain?.cloudEdge?terrain.cloudBand(far):-1;
+  if(!ridges||ridges.length<w*Math.max(1,last+1)*2)ridges=new Float32Array(w*Math.max(1,last+1)*2);
+  if(!nearRidge||nearRidge.length!==w)nearRidge=new Int32Array(w);
+  nearRidge.fill(h);ridgeCount=0;
+  for(let b=0;b<=last;b++){
+   const slice=terrain.cloudEdge(b);
+   if(!slice?.line)continue;
+   const {line,height,range}=slice,ratio=line.length/w,sy=h/height;
+   for(let x=0;x<w;x++){
+    const i=(ridgeCount*w+x)*2;
+    const top=max(0,floor(line[floor((x+.5)*ratio)]*sy));
+    ridges[i]=min(ridgeCount?ridges[i-2*w]:h,top);
+    ridges[i+1]=range;
+    if(range<4800)nearRidge[x]=ridges[i];
+   }
+   ridgeCount++;
+  }
+ }
  function block(terrain,w,h,far){
   depthLimit.fill(Infinity);
   if(!terrain?.cloudEdge)return;
@@ -489,6 +511,7 @@ const WindClouds=(()=>{
   precision highp int;
   uniform highp sampler3D field;
   uniform highp sampler2D limits,noiseTex,ramp;
+  uniform int ridgesN;
   uniform vec4 cam,weather,air,layer[8];
   uniform vec2 pos;
   uniform int count;
@@ -551,7 +574,15 @@ const WindClouds=(()=>{
   void main(){
    vec2 xy=vec2(gl_FragCoord.x,cam.y-gl_FragCoord.y);
    float m=(cam.z-xy.y)/cam.w,s=(xy.x-cam.x*.5)/cam.w;
-   float limit=min(texelFetch(limits,ivec2(xy),0).r,85000.+9.*pos.x);
+   int lo=0,hi=ridgesN;
+   ivec2 cell=ivec2(xy);
+   while(lo<hi){
+    int mid=(lo+hi)/2;
+    if(texelFetch(limits,ivec2(cell.x,mid),0).r<=float(cell.y))hi=mid;
+    else lo=mid+1;
+   }
+   float limit=85000.+9.*pos.x;
+   if(lo<ridgesN)limit=min(limit,texelFetch(limits,ivec2(cell.x,lo),0).g);
    vec4 result=volume(m,s,limit);
    vec2 fore=vec2(0.),back=vec2(0.);
    for(int i=0;i<4;i++){
@@ -587,6 +618,7 @@ const WindClouds=(()=>{
    for(const param of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(target,param,n===0?gl.LINEAR:gl.NEAREST);
    gl.uniform1i(loc(name),n)
   }
+  const ridgeLoc=loc('ridgesN');
   const vox=new Uint8Array(64**3);
   for(let i=0;i<vox.length;i++)vox[i]=round((body[(i&63)+65*((i>>6)&63)+4225*(i>>12)]+1.25)*127.5);
   texture(0,'field',gl.TEXTURE_3D);
@@ -594,11 +626,29 @@ const WindClouds=(()=>{
   texture(1,'noiseTex');gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,256,256,0,gl.RED,gl.FLOAT,turbulence);
   texture(2,'ramp');texture(3,'limits');
   const u=['cam','weather','air','pos','count','layer[0]'].map(loc),data=new Float32Array(32);
-  return function render(w,h,mid,f,eye,travel,immersion){
+  // Keep the backing store large enough for both passes without reallocating every frame.
+  function viewport(w,h){
+   if(canvas.width<w)canvas.width=w;
+   if(canvas.height<h)canvas.height=h;
+   gl.viewport(0,0,w,h)
+  }
+  const passes=new Map();
+  render.terrain=(factory,w,h,...args)=>{
    if(gl.isContextLost())throw Error('context lost');
-   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
+   viewport(w,h);
+   try{
+    if(!passes.has(factory))passes.set(factory,factory(gl,canvas));
+    passes.get(factory)(w,h,...args);
+    return true
+   }finally{gl.useProgram(program)}
+  };
+  return render;
+  function render(w,h,mid,f,eye,travel,immersion){
+   if(gl.isContextLost())throw Error('context lost');
+   viewport(w,h);gl.useProgram(program)
    gl.activeTexture(gl.TEXTURE2);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,128,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(palette.buffer));
-   gl.activeTexture(gl.TEXTURE3);gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,w,h,0,gl.RED,gl.FLOAT,depthLimit);
+   gl.activeTexture(gl.TEXTURE3);gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32F,w,max(1,ridgeCount),0,gl.RG,gl.FLOAT,ridges);
+   gl.uniform1i(ridgeLoc,ridgeCount);
    gl.uniform4f(u[0],w,h,mid,f);gl.uniform4f(u[1],baseY,span,scale,coverage);
    gl.uniform4f(u[2],+storm,windPhase,damp,immersion);gl.uniform2f(u[3],eye,travel);
    let n=0;
@@ -761,7 +811,7 @@ const WindClouds=(()=>{
 
   const Hc=180,Wc=max(1,min(480,round(Hc*w/h)));
   prepare(Wc,Hc);
-  block(terrain,Wc,Hc,far);
+  let packed=false;
   const fy=focus*Hc/h,cy=mid*Hc/h;
   let crossing;
   g.globalAlpha=1;
@@ -775,13 +825,16 @@ const WindClouds=(()=>{
      lightRamp(night,warm);
      const a=(eye-baseY)/span,here=a<-.04||a>1.05?-1:density(travel,0,a);
      const immersion=smooth((here+.09)*3.04);
+     packRidges(terrain,Wc,Hc,far);
      const image=gpu(Wc,Hc,cy,fy,eye,travel,immersion);
-     g.drawImage(image,0,0,w,h);
+     g.drawImage(image,0,image.height-Hc,Wc,Hc,0,0,w,h);
+     packed=true;
      crossing=max(layerMist,immersion,.64*smooth((here+.24)*4.6),foggy?.52*(1-smooth(eye/560)):0)
     }
    }catch(error){disableGPU(error)}
   }
   if(crossing===undefined){
+   block(terrain,Wc,Hc,far);
    crossing=march(Wc,Hc,cy,fy,eye,travel,far,night,warm,id,kind,time);
    screen.getContext('2d').putImageData(surface,0,0);
    g.drawImage(screen,0,0,w,h)
@@ -797,7 +850,7 @@ const WindClouds=(()=>{
    for(let j=max(0,floor(baseRow-9));j<min(Hm,floorRow+3);j++){
     const end=smooth((j-baseRow+9)/10)*(1-smooth((j-floorRow+3)/6));
     for(let i=0;i<Wm;i++){
-     if(depthLimit[min(Hc-1,j*2)*Wc+min(Wc-1,i*2)]<4800)continue;
+     if(packed?min(Hc-1,j*2)>=nearRidge[min(Wc-1,i*2)]:depthLimit[min(Hc-1,j*2)*Wc+min(Wc-1,i*2)]<4800)continue;
      const u=travel*.039+i-(j-floorRow)*lean;
      const q=sat(.32+swirl(u*.034,3)+.27*swirl(u*.34,4+time*.25));
      const p=(j*Wm+i)*4;
@@ -828,7 +881,17 @@ const WindClouds=(()=>{
   mist.getContext('2d').putImageData(veilData,0,0);
   g.save();g.imageSmoothingEnabled=false;g.drawImage(mist,0,0,w,h);g.restore()
  }
- return {draw,tick,veil,density:()=>front,get backend(){return backend}}
+ let terrainDisabled=false;
+ function terrain(...args){
+  if(!gpu||terrainDisabled)return false;
+  try{return gpu.terrain(...args)}
+  catch(err){
+   terrainDisabled=true;
+   console.warn('Terrain: Canvas fallback',err);
+   return false
+  }
+ }
+ return {draw,tick,veil,terrain,density:()=>front,get backend(){return backend}}
 })();
 function v164CloudFront(){WindClouds.veil(ctx,W,H)}
 function v164Density(){return WindClouds.density()}

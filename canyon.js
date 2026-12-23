@@ -181,6 +181,102 @@ window.GrandCanyon=(()=>{
   return 6*side/(50+abs(side))
  }
  function noiseChip(a,b){return hash(a+971*b)}
+ // Cached height and biome textures. The CPU still owns nearby vegetation
+ // and hands over the first unoccupied scanline in every column.
+ function createRim(gl,layer){
+  const program=gl.createProgram();
+  function attach(kind,source){
+   const shader=gl.createShader(kind);
+   gl.shaderSource(shader,source);gl.compileShader(shader);
+   gl.attachShader(program,shader);gl.deleteShader(shader);
+  }
+  attach(gl.VERTEX_SHADER,`#version 300 es
+  void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}`);
+  attach(gl.FRAGMENT_SHADER,`#version 300 es
+  precision highp float;
+  precision highp int;
+  uniform highp usampler2D heights,biomes;
+  uniform sampler2D colours,rows,edges;
+  uniform vec4 camera;
+  uniform float origin;
+  uniform int first,last;
+  out vec4 result;
+  float elev(int i,int j){return float(texelFetch(heights,ivec2(i&4095,j),0).r);}
+  float chip(uint i){
+   i=(i^(i>>16u))*0x7feb352du;
+   i=(i^(i>>15u))*0x846ca68bu;
+   return float(i^(i>>16u))/4294967296.;
+  }
+  void main(){
+   result=vec4(0.);
+   int x=int(gl_FragCoord.x);
+   float dx=float(x)-camera.x*.5,p=camera.y-1.-floor(gl_FragCoord.y);
+   float stop=texelFetch(edges,ivec2(x,0),0).r;
+   if(p>=stop||p<camera.z-1.||stop<=camera.z)return;
+   for(int j=first;j<last;j++){
+    vec4 row=texelFetch(rows,ivec2(j,0),0);
+    float d=row.x,k=row.y,q=origin+dx*.01/k;
+    float base=row.z+dx*dx*d/(12742000.*camera.w);
+    if(base-1640.*k>p+3.5)continue;
+    int i=int(floor(q)),idx=int(floor(q+.5))&4095;
+    float l=elev(i,j),r=elev(i+1,j),e=mix(l,r,fract(q));
+    float y=floor(base-e*k+.5);
+    if(y>p){stop=min(stop,y);continue;}
+    float slope=r-l,side=(e-elev(i,j-1))*11000./d;
+    bool cliff=abs(side)>53.&&stop-y>2.;
+    float grain=chip(uint((idx>>1)+971*j*7));
+    float shade=floor(17.5+7.*slope/(30.+abs(slope))-7.*side/(28.+abs(side))+4.*smoothstep(980.,1320.,e));
+    float tone=clamp(shade-(cliff&&p>y?5.:0.)+floor(grain*3.-1.),0.,31.);
+    float h=e-(cliff?(p-y)/k:0.);
+    vec3 col=texelFetch(colours,ivec2(clamp(floor(h+.5),0.,1599.),tone),0).rgb*255.;
+    uint m=texelFetch(biomes,ivec2(idx,j),0).r;
+    if(m!=1u&&(abs(slope)>=52.||(cliff&&p>y)))m=0u;
+    float strata=mod(h+12.*sin(h*.021),210.);
+    float ledge=cliff?(strata<42.?13.:strata<101.?-8.:0.):0.;
+    float light=(tone-17.)*2.7+(grain-.5)*(m==2u?17.:9.)+ledge;
+    vec3 sw=m==1u?vec3(42,92,98):m==2u?vec3(106,92,65):m==3u?vec3(158,117,81):m==4u?vec3(191,137,95):
+     h>1160.?vec3(201,166,130):h>810.?vec3(182,120,91):h>510.?vec3(157,87,69):h>245.?vec3(125,89,84):vec3(78,62,67);
+    col=mix(col,sw+light*vec3(1,1,.87),m==1u?.98:m>0u?.76:.66);
+    result=vec4(mix(col,vec3(166,192,208),row.w)/255.,1.);
+    return;
+   }
+  }`);
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const loc=n=>gl.getUniformLocation(program,n);
+  function tex(unit,name,format,w,h,layout,type,data){
+   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+   for(const param of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,param,gl.NEAREST);
+   gl.texImage2D(gl.TEXTURE_2D,0,format,w,h,0,layout,type,data);
+   gl.uniform1i(loc(name),unit);
+  }
+  tex(4,'heights',gl.R16UI,L,world.rows,gl.RED_INTEGER,gl.UNSIGNED_SHORT,world.far);
+  tex(5,'biomes',gl.R8UI,L,world.rows,gl.RED_INTEGER,gl.UNSIGNED_BYTE,world.biome);
+  tex(6,'colours',gl.RGBA8,1600,32,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(world.palette.buffer,0,1600*32*4));
+  tex(7,'rows',gl.RGBA32F,world.rows,1,gl.RGBA,gl.FLOAT,null);
+  tex(8,'edges',gl.R32F,512,1,gl.RED,gl.FLOAT,null);
+  const data=new Float32Array(world.rows*4),edges=new Float32Array(512);
+  const u=['camera','origin','first','last'].map(loc);
+  return function draw(w,h,centre,focal,x0,first,airAt){
+   let last=first;
+   const horizon=WindWorld.horizon(z+1550);
+   for(;last<world.rows;last++){
+    const d=3200*Math.exp(last*.0116),k=focal/d;
+    if(d>horizon)break;
+    const i=4*last;
+    data[i]=d;data[i+1]=k;data[i+2]=centre+k*(z+d*d/WindWorld.diameter);data[i+3]=airAt(d);
+   }
+   edges.set(limit);
+   gl.useProgram(program);
+   gl.activeTexture(gl.TEXTURE7);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,world.rows,1,gl.RGBA,gl.FLOAT,data);
+   gl.activeTexture(gl.TEXTURE8);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,w,1,gl.RED,gl.FLOAT,edges);
+   gl.uniform4f(u[0],w,h,centre,focal);gl.uniform1f(u[1],mod(x0,L));gl.uniform1i(u[2],first);gl.uniform1i(u[3],last);
+   gl.drawArrays(gl.TRIANGLES,0,3);
+   if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('terrain draw failed');
+   c.drawImage(layer,0,layer.height-h,w,h,0,0,canvas.width,canvas.height);
+  }
+ }
  function terrain(s){
   if(!world)warm();
   const {h,light,scale,palette}=world;
@@ -286,6 +382,7 @@ window.GrandCanyon=(()=>{
    const D=3200*Math.exp(j*.0116),k=focal/D;
    if(D>WindWorld.horizon(z+1550))break;
    const at=centre+k*(z+D*D/R2);
+   if(D>=25000&&typeof WindClouds!=='undefined'&&WindClouds.terrain?.(createRim,W,H,centre,focal,x0,j,airAt))break;
    if(at-1600*k>=H+1)continue;
    const step=.01/k,row=j*L;
    const mist=airAt(D),clear=1-mist,regional=sm(4300,16700,D);

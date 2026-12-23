@@ -211,73 +211,68 @@ window.WindWorld=(()=>{
  // (Kilimanjaro keeps its own framing until redesigned separately).
  const camera=(()=>{
   const START_CENTRE=.50,START_ZOOM=1.70;
-  let card=null,signature='',cardTop=23,minCentre=START_CENTRE,activeOwner=null;
-  function reset(owner){
-   if(owner&&activeOwner&&activeOwner!==owner)return;
-   if(card){
-    card.removeAttribute('data-lagoon');
-    card.removeAttribute('data-steppe');
-    for(const key of ['--lagoon-y','--lagoon-font','--lagoon-width','--lagoon-height'])card.style.removeProperty(key);
-   }
-   card=null;signature='';activeOwner=null;cardTop=23;minCentre=START_CENTRE;
+  // Map changes must never move the aircraft to accommodate text.
+  function reset(){}
+  function framing(near){
+   return {zoom:1+(START_ZOOM-1)*sat(near),centre:START_CENTRE};
   }
-  function layoutCard(){
-   if(!card||typeof document==='undefined'||typeof document.getElementById!=='function')return;
-   const panel=document.getElementById('game');
-   if(!panel||!card.getClientRects().length)return;
-   const iw=typeof innerWidth==='number'?innerWidth:1280,ih=typeof innerHeight==='number'?innerHeight:720;
-   const w=panel.clientWidth||iw,h=panel.clientHeight||ih;
-   if(!w||!h)return;
-   const sig=[w,h,card.textContent,document.fonts?.status].join('|');
-   if(sig===signature)return;
-   signature=sig;
-   const narrow=w<720,short=h<540;
-   const pad=narrow?112:short?126:190;
-   const widest=Math.max(180,Math.min(960,w-pad));
-   const top=short?Math.min(.20*h,84):Math.min(.145*h,narrow?108:96);
-   const room=Math.max(74,Math.floor(h*.38-top));
-   const apply=(key,value)=>card.style.setProperty('--lagoon-'+key,value+'px');
-   card.setAttribute('data-lagoon','normal');
-   apply('height',room);
-   let size=short?19:narrow?20:Math.min(32,Math.max(22,Math.round(w*.024)));
-   apply('font',size);apply('width',Math.min(widest,620));
-   const full=()=>card.scrollHeight>card.clientHeight;
-   if(full())apply('width',widest);
-   if(full())card.setAttribute('data-lagoon','compact');
-   while(full()&&size>16)apply('font',--size);
-   if(full()){
-    card.setAttribute('data-lagoon','tight');
-    apply('height',Math.max(room,Math.floor(h*.42-top)));
-    while(full()&&size>14)apply('font',--size);
-   }
-   const cardH=card.offsetHeight||card.clientHeight||0;
-   const bottom=top+cardH;
-   cardTop=100*(top+.5*cardH)/h;
-   minCentre=Math.max(START_CENTRE,Math.min(.58,bottom/h+Math.min(w/h*.0032,.0057)*START_ZOOM*13+.015));
+  let card,signature='',slot='',upper,lower,height;
+  let lastPose;
+  function resizeQuestion(){
+   if(lastPose&&document.body.dataset.screen==='game')placeQuestion(true,...lastPose);
   }
-  function framing(near,isPlaying,dt,owner='std'){
-   const f=sat(near);
-   if(isPlaying&&f>.01&&typeof document!=='undefined'&&typeof document.querySelector==='function'){
-    if(activeOwner&&activeOwner!==owner)signature='';
-    activeOwner=owner;
-    if(!card||!card.isConnected)card=document.querySelector('#game .question-card');
-    if(card&&card.getClientRects&&card.getClientRects().length){
-     layoutCard();
-     const ih=typeof innerHeight==='number'?innerHeight:720;
-     const normal=ih<=550?52:58;
-     card.style.setProperty('--lagoon-y',(normal+(cardTop-normal)*smooth(0,1,f)).toFixed(2)+'%');
-    }
-   }else if(activeOwner===owner&&(!isPlaying||f<=.01)){
-    reset(owner);
+  if(typeof window!=='undefined'&&window.addEventListener){
+   window.addEventListener('resize',resizeQuestion);
+   window.visualViewport?.addEventListener('resize',resizeQuestion);
+  }
+  function placeQuestion(playing,py,length,pitch,roll,H){
+   lastPose=playing?[py,length,pitch,roll,H]:null;
+   if(!playing){slot='';signature='';return}
+   if(!card?.isConnected)card=document.querySelector('#game .question-card');
+   if(!card||!card.getClientRects().length){slot='';signature='';return}
+   const panel=document.getElementById('game'),w=panel.clientWidth,h=panel.clientHeight;
+   const form=document.getElementById('answer-form')?.getBoundingClientRect();
+   const end=Math.min(form?.height?form.top:h-90,window.visualViewport?.height||h);
+   const sig=[w,h,end,card.textContent,document.fonts?.status].join('|');
+   const set=(el,key,v)=>el.style.setProperty(key,v,'important');
+   if(sig!==signature){
+    signature=sig;slot='';
+    const short=h<540,narrow=w<640;
+    upper=short?42:Math.min(92,Math.round(.11*h));
+    lower=end-(short?6:16);
+    height=Math.max(60,Math.min(narrow?176:150,Math.floor((lower-upper)/2-h*.093-(short?8:24))));
+    const compact=height<115;
+    const width=Math.min(640,w-(narrow?32:96));
+    for(const [k,v] of Object.entries({width:width+'px',height:height+'px','max-height':'none','max-width':'calc(100vw - 32px)',
+     'box-sizing':'border-box',padding:compact?'4px 10px':'10px 16px',overflow:'auto',
+     transform:'translateX(-50%)',left:'50%',transition:'none'}))set(card,k,v);
+    const label=card.querySelector('.eyebrow'),text=card.querySelector('.category');
+    set(card.querySelector('.muted'),'display','none');
+    set(label,'font-size',compact?'10px':'11px');set(label,'line-height','1.1');
+    set(label,'margin','0 0 4px');set(label,'padding-bottom',compact?'1px':'5px');
+    set(text,'margin','0');set(text,'line-height','1.16');set(text,'overflow-wrap','anywhere');
+    let size=compact?18:narrow?21:26;
+    do{set(text,'font-size',size+'px')}while(card.scrollHeight>card.clientHeight&&--size>=14);
+    card.scrollTop=0;
    }
-   const visible=!!(isPlaying&&card&&card.getClientRects&&card.getClientRects().length);
-   return {zoom:1+(START_ZOOM-1)*f,centre:visible?minCentre:START_CENTRE};
+   // Conservative silhouette including tail, bank and camera shake.
+   const y=py*h/H,extent=length*h/H*(.19+.5*Math.abs(Math.sin(pitch))+.95*Math.abs(Math.sin(roll)));
+   const gap=h<540?8:24;
+   const above=y-extent-gap-upper-height,below=lower-height-y-extent-gap;
+   let next=slot;
+   if(!slot)next=above>=0||above>below?'top':'bottom';
+   else if(slot==='top'&&above<0&&below>above+4)next='bottom';
+   else if(slot==='bottom'&&below<0&&above>below+4)next='top';
+   if(next!==slot){
+    slot=next;
+    set(card,'top',(slot==='top'?upper:lower-height)+'px');
+   }
   }
   return Object.freeze({
    START_CENTRE,
    START_ZOOM,
    close:alt=>1-smooth(0,650,alt),
-   framing,
+   framing,placeQuestion,
    reset
   });
  })();
