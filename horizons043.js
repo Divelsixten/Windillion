@@ -1075,25 +1075,45 @@ function create(marsh){
   if(!foreground){foreground=document.createElement("canvas");front=document.createElement("canvas")}
   if(foreground.width!==w||foreground.height!==h){foreground.width=front.width=w;foreground.height=front.height=h}
   g=foreground.getContext("2d");g.clearRect(0,0,w,h);g.save();g.imageSmoothingEnabled=false;
-  if(low>0){
-   const shadow=low*(1-(sky.cover||0)*.88)*(1-(sky.night||0));
-   g.globalAlpha=shadow*(marsh?.32:.46);
-   shape(px-9,ground,1,[-w*.17,-2,0,-1,7,-16,12,-16,6,-1,w*.16,1,w*.17,3,6,4,-1,18,-6,18,-2,4,-w*.17,1],marsh?'#092635':'#7c4027');
-   g.globalAlpha=1;
-   if(marsh){
-    const axis=2*ground-py,wave=.75+min(3,(weather.wind||0)/17);
-    for(let j=-46;j<43;j++){
-     const src=R((py-j)*H/h),sy=axis+j;
-     if(src<0||src>=H||sy<0||sy>=h)continue;
-     g.globalAlpha=low*(.37+.13*sin(j*8+t*2))*(1-.49*(weather.rain||0));
-     g.drawImage(aircraft,0,src,W,max(1,C(H/h)),R(wave*(sin(.67*j+t*4)+sin(.22*j+t*2))),R(sy),w,1)
+  const [pitch=0,roll=0,yaw=0,force=0,profile=0,pulse=0,zoom=1]=args;
+  const k=min(w*.0032,h*.0057)*zoom;
+  const clipTop=max(0,C(cam.mid)+1);
+  const surfCam={focal:cam.f,horizon:cam.mid,clipTop,width:w,height:h};
+  if(marsh){
+   if(z<=WindWorld.surface.CURVES.shadowMaxAlt){
+    const surfEnv={night:sky.night||0,cover:sky.cover||0,dusk:max(sky.dusk||0,sky.dawn||0),wind:weather.wind||0,rain:weather.rain||0};
+    if(flooded){
+     WindWorld.surface.reflection(g,aircraft,{
+      x:px,surfaceY:ground,aircraftY:py,alt:z,scale:k,time:t,env:surfEnv,...surfCam
+     });
+     WindWorld.surface.shadow(g,{
+      material:'water',x:px,surfaceY:ground,aircraftY:py,alt:z,scale:k,
+      time,f,pitch,roll,yaw,force,profile,pulse,env:surfEnv,...surfCam
+     });
+     WindWorld.surface.waterWake(g,{
+      x:px,surfaceY:ground,alt:z,scale:k,time:t,env:surfEnv,palette:'marsh',...surfCam
+     });
+    }else{
+     WindWorld.surface.shadow(g,{
+      material:'dust',x:px,surfaceY:ground,aircraftY:py,alt:z,scale:k,
+      time,f,pitch,roll,yaw,force,profile,pulse,env:surfEnv,...surfCam
+     });
+     WindWorld.surface.particleWake(g,{
+      material:'dust',palette:'dust',x:px,surfaceY:ground,alt:z,scale:k,
+      time:t,env:surfEnv,...surfCam
+     });
     }
-    for(let i=0;i<45;i++){
-     const age=(t*1.8+rand(i*29))%1;
-     const xx=px-w*age*.5,yy=ground+(i%2?1:-1)*(6+age*22)+rand(i+23)*6;
-     g.globalAlpha=(1-age)*low*.54;box(xx,yy,3+age*11,1,'#d3f6e9')
-    }
-   }else sandWake(px,ground,low)
+   }
+  }else if(z<=WindWorld.surface.CURVES.shadowMaxAlt){
+   const surfEnv={night:sky.night||0,cover:sky.cover||0,dusk:max(sky.dusk||0,sky.dawn||0),wind:windX(),rain:weather.rain||0};
+   WindWorld.surface.shadow(g,{
+    material:'sand',x:px,surfaceY:ground,aircraftY:py,alt:z,scale:k,
+    time,f,pitch,roll,yaw,force,profile,pulse,env:surfEnv,...surfCam
+   });
+   WindWorld.surface.particleWake(g,{
+    material:'sand',palette:'sand',x:px,surfaceY:ground,alt:z,scale:k,
+    time:t,env:surfEnv,...surfCam
+   });
   }
   g.restore();
   if(marsh){animals();macaws(false);toucans(false);pads()}

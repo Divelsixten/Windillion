@@ -252,10 +252,10 @@ function drawReflection(img,x,waterY,sw,sh,alpha,anchorY){
 // The 73-unit fuselage represents about 7.3 metres. Calculate the water
 // footprint in the same pixel space as the current aircraft, including zoom.
 const air=make(1,1),ac=air.getContext('2d');
-let light={},viewWidth=640,viewHeight=360;
+let light={},rainAmount=0,viewWidth=640,viewHeight=360;
 function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
  const drawPlane=target=>window.Kilimanjaro.plane(target,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom);
- if(z>=30){drawPlane(out);return}
+ if(z>=WindWorld.surface.CURVES.shadowMaxAlt){drawPlane(out);return}
  const w=viewWidth,h=viewHeight;
  if(air.width!==w||air.height!==h){air.width=w;air.height=h}
  ac.clearRect(0,0,w,h);ac.imageSmoothingEnabled=false;
@@ -264,53 +264,22 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
  const k=min(w*.0032,h*.0057)*zoom;
  const seaY=y+(15+10*z)*k;
  const night=light.night||0,cover=light.cover||0;
- const chop=sat(wind/32);
  out.save();out.imageSmoothingEnabled=false;
  if(seaY<h+40*k){
-  const env=window.V16env?.state?.();
-  const sun=env?sat((env.minute-env.rise)/max(1,env.set-env.rise)):0.5;
-  const sx=1.92*cos(PI*sun);
-  if(typeof window.paint195==='function'&&night<.98){
-   shadeCtx.clearRect(0,0,350,154);
-   shadeCtx.fillStyle='#042f47';
-   const project=(u,v,r)=>[175+3*(v+sx*r-u*.058),77+.314*(u-.5*r)];
-   const face=pts=>{
-    shadeCtx.beginPath();
-    for(const [a,b] of pts)shadeCtx.lineTo(R(a),R(b));
-    shadeCtx.closePath();shadeCtx.fill();
-   };
-   window.paint195(0,0,time,pitch*(1-.71*f)+(.017+.093*pulse)*f,roll*(1-.83*f),yaw*(1-.91*f)*(1-profile*.85),force,1-(1-profile)*(1-.72*f),false,1,false,{project,face});
-   out.globalAlpha=.087*(1-night)*pow(1-sat(cover),2)*(.54+.46*sin(PI*sun))*(1-sm(0,12,z));
-   const size=k/3;
-   out.drawImage(shadeBuf,R(x+sx*(seaY-y)-175*size),R(seaY-77*size),R(350*size),R(154*size));
-  }
-  // Mirror around the surface. Ripples displace separate pixel rows,
-  // with greater scatter towards the lower edge of the reflection.
-  const squeeze=.61-.08*chop,centre=seaY+(seaY-y)*squeeze;
-  const left=max(0,F(x-k*46)),right=min(w,C(x+k*42));
-  const opacity=(.57-.35*chop)*(1-night*.53)*(1-sm(0,9,z));
-  for(let row=max(0,C(seaY),F(centre-14*k));row<min(h,centre+21*k);row++){
-   const d=row-centre,u=d/max(k,1);
-   const phase=t*3.7+u*1.31,drift=sin(phase)+.61*sin(2.6*u-t*5.3);
-   const sy=R(y-d/squeeze+k*(.18+.54*chop)*drift);
-   if(sy<0||sy>=h)continue;
-   const dx=R(k*(.56+1.16*chop)*drift*(1+abs(u)*.064));
-   const shimmer=.8+.2*cos(u*3.4-t*4);
-   const wave=.5+.5*sin(row*1.75+t*4+drift);
-   if(wave<.025+.12*chop)continue;
-   out.globalAlpha=opacity*shimmer*(.62+.38*wave)*(1-.58*sm(0,11,u));
-   out.drawImage(air,left,sy,right-left,1,left+dx,row,right-left,1);
-  }
-  // A few broken glints and tiny spray particles trailing the wings.
-  const wake=(1-sm(0,3.4,z))*(1-.63*night);
-  out.fillStyle=light.dusk>.4?'#ffe6c1':'#d5ffff';
-  for(let i=0;i<68&&wake>0;i++){
-   const u=mod(t*1.18+hash(i*47),1),side=i%2?1:-1;
-   const dx=k*(7+u*92),dy=k*side*(5+u*8+hash(29*i)*2);
-   const spray=i%4===0?sin(PI*u)*k*(2+hash(i)*5):0;
-   out.globalAlpha=wake*(.3+.38*hash(i+8))*sin(PI*u);
-   out.fillRect(R(x-dx),R(seaY+dy-spray),max(1,R(k*(spray ? .4 : 2.2*hash(i+23)))),1);
-  }
+  const cam=camera(w,h,z,t);
+  const clipTop=max(0,C(cam.horizon)+1);
+  const surfEnv={night,cover,dusk:max(light.dusk||0,light.dawn||0),wind,rain:rainAmount};
+  const surfCam={focal:cam.focus,horizon:cam.mid,clipTop,width:w,height:h};
+  WindWorld.surface.reflection(out,air,{
+   x,surfaceY:seaY,aircraftY:y,alt:z,scale:k,time:t,env:surfEnv,...surfCam
+  });
+  WindWorld.surface.shadow(out,{
+   material:'water',x,surfaceY:seaY,aircraftY:y,alt:z,scale:k,
+   time,f,pitch,roll,yaw,force,profile,pulse,env:surfEnv,...surfCam
+  });
+  WindWorld.surface.waterWake(out,{
+   x,surfaceY:seaY,alt:z,scale:k,time:t,env:surfEnv,palette:'lagoon',...surfCam
+  });
  }
  out.globalAlpha=1;out.drawImage(air,0,0);out.restore();
 }
@@ -595,6 +564,7 @@ function ocean(cam){
 function scene(out,w,h,alt,time,s={},weather={},viewer=false){
  viewWidth=w;viewHeight=h;light=s;z=max(0,alt);t=time;
  wind=Number.isFinite(weather.wind)?weather.wind:10;
+ rainAmount=sat(Number.isFinite(weather.rain)?weather.rain:s.kind==='storm'?1:s.kind==='rain'?.7:0);
  W=min(1100,max(1,R(360*w/h)));H=360;
  if(buf.width!==W)buf.width=W;
  g.imageSmoothingEnabled=false;g.clearRect(0,0,W,H);
@@ -602,10 +572,31 @@ function scene(out,w,h,alt,time,s={},weather={},viewer=false){
  const night=sat(s.night||0),cover=sat(s.cover||0),warm=max(s.dusk||0,s.dawn||0);
  const clear=(1-cover*.85)*(1-night*.72);
  const high=sm(1800,6500,z);
- ocean(cam);
  // Draw the distant sky behind the island silhouettes below cloud base.
  const low=z<110;
+ const horizonY=R(cam.horizon)*h/H;
+ const tintBuf=a=>{
+  g.save();g.globalCompositeOperation='source-atop';
+  const fill=(c,op)=>{if(op>.005){g.globalAlpha=op;fbox(0,0,W,H,c)}};
+  fill('#8496a6',cover*.55);fill('#f87a38',.31*warm);fill('#071430',.84*night);
+  fill('#759eb8',.14*sm(3800,26000,z));
+  g.restore();
+  void a;
+ };
  if(low)WindClouds.draw(out,w,h,z,s,"water",time,wind,viewer);
+ // Snapshot live sky (clouds, sun, moon, Milky Way & stars) before ocean covers below horizon.
+ const skySnap=WindWorld.surface?.captureSky?.(out,w,h,horizonY)||null;
+ ocean(cam);
+ tintBuf();
+ out.save();out.imageSmoothingEnabled=false;
+ out.drawImage(buf,0,0,w,h);
+ out.restore();
+ if(skySnap){
+  WindWorld.surface.skyReflection(out,skySnap,{
+   horizonY,width:w,height:h,alt:z,time:t,wind,rain:rainAmount,env:s
+  });
+ }
+ g.clearRect(0,0,W,H);
  renderLand(cam,warm>.28||night>.24);
  if(z<350){
   const a=seaplaneSprite(),k=cam.focus/1080;
@@ -613,11 +604,7 @@ function scene(out,w,h,alt,time,s={},weather={},viewer=false){
   draw(a,mod(t*29+20,W+70)-35,cam.py(1060,63)-a.height*k,a.width*k,a.height*k);
   g.globalAlpha=1
  }
- g.save();g.globalCompositeOperation='source-atop';
- const tint=(c,a)=>{if(a>.005){g.globalAlpha=a;fbox(0,0,W,H,c)}};
- tint('#8496a6',cover*.55);tint('#f87a38',.31*warm);tint('#071430',.84*night);
- tint('#759eb8',.14*sm(3800,26000,z));
- g.restore();
+ tintBuf();
  out.save();out.imageSmoothingEnabled=false;
  out.drawImage(buf,0,0,w,h);out.restore()
  return low?0:WindClouds.draw(out,w,h,z,s,"water",time,wind,viewer)

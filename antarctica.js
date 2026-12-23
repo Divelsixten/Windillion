@@ -403,51 +403,118 @@ function drawSprite(X,Y,k,seed,fog,d,kind){
  }
 }
 
-// Aurora Australis shimmering vertical pixel curtains at night (visible from 0m to 32,000m).
+// Aurora Australis: 3-layer folded pixel-art drapery curtains with crisp lower emission rim,
+// magnetic-zenith tilted vertical ray striations, authentic emerald-teal-violet emission ramp,
+// pink nitrogen surge border, and near-space limb perspective (0 m -> 32,000 m).
+const auroraBayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 function drawAurora(out,W,H,s){
  const night=s.night||0;
- if(night<.18)return;
- const vis=sm(.18,.65,night)*(1-(s.cover||0)*.75)*(winter?1.08:.92);
+ if(night<.14)return;
+ const cover=s.cover||0;
+ const high=sm(9000,26000,z);
+ const vis=sm(.14,.58,night)*(1-cover*(.78-.35*high))*(winter?1.12:.94);
  if(vis<.02)return;
- const aw=min(240,max(96,R(160*W/H))),ah=96;
- if(!auroraCanvas||auroraCanvas.width!==aw){
+ // Square-pixel buffer matched to actual viewport aspect ratio (zero horizontal stretching).
+ const ah=min(132,max(64,R(H*.58/max(1,C(W/320)))));
+ const aw=min(360,max(120,R(ah*W/max(1,H*.58))));
+ if(!auroraCanvas||auroraCanvas.width!==aw||auroraCanvas.height!==ah){
   auroraCanvas=document.createElement('canvas');auroraCanvas.width=aw;auroraCanvas.height=ah;
   auroraCtx=auroraCanvas.getContext('2d');
   auroraImg=auroraCtx.createImageData(aw,ah);
   auroraPix=new Uint32Array(auroraImg.data.buffer);
  }
  auroraPix.fill(0);
- for(let band=0;band<2;band++){
-  const speed=band?.12:.18,phase=band*2.4;
-  for(let x=0;x<aw;x++){
-   const u=x/aw;
-   const wave=sin(u*5.2+t*speed+phase)+.48*sin(u*10.7-t*speed*.65+band);
-   const curtain=sm(-.35,.82,sin(u*7.4+wave*1.5+t*.21+band*2.1));
-   if(curtain<.05)continue;
-   const base=ah*(.44+band*.14)+wave*ah*(.08+band*.03);
-   const height=ah*(.32+.20*curtain);
-   const shimmer=.66+.34*sin(x*.42+t*1.7+band*3.2);
-   const y0=max(0,F(base-height)),y1=min(ah-1,C(base));
-   for(let y=y0;y<=y1;y++){
-    const v=(base-y)/max(1,height);
-    const env=sm(0,.14,v)*(1-sm(.22,1,v));
-    const a=min(1,vis*curtain*shimmer*env*(band?.62:.88));
-    if(a<.02)continue;
-    const r=R(min(255,46+145*sm(.42,.95,v)));
-    const gr=R(min(255,248*(1-v*.62)+24));
-    const b=R(min(255,172+78*sm(.18,.82,v)));
+ const drawH=R(H*(.58-.14*high));
+ const arcLift=sm(6000,26000,z);
+ // 3 depth ribbons: far broad veil, mid main folded curtain, near sharp active drapery.
+ const layers=[
+  {base:.50,height:.48,speed:.055,freq:3.1,amp:.10,phase:.4,rayFreq:16,weight:.44,tilt:.14,pink:0},
+  {base:.58,height:.44,speed:.090,freq:4.4,amp:.13,phase:2.1,rayFreq:24,weight:.78,tilt:.20,pink:.35},
+  {base:.66,height:.34,speed:.130,freq:5.9,amp:.09,phase:4.3,rayFreq:32,weight:.95,tilt:.24,pink:.68}
+ ];
+ for(let b=0;b<layers.length;b++){
+  const L=layers[b];
+  for(let y=0;y<ah;y++){
+   const vRaw=y/ah;
+   for(let x=0;x<aw;x++){
+    const u=x/aw;
+    // Perspective magnetic-zenith tilt: rays fan gently away from upper center.
+    const uTilt=u-(.5-u)*(vRaw-.5)*L.tilt;
+    // Smooth planetary curvature bend at high altitude (12–32 km).
+    const curve=(u-.5)*(u-.5)*arcLift*.55;
+    const wave=sin(uTilt*L.freq*2+t*L.speed+L.phase)*.62
+              +sin(uTilt*L.freq*3.7-t*L.speed*.68+L.phase*1.7)*.28
+              +sin(uTilt*L.freq*6.3+t*L.speed*.42-b*1.3)*.10;
+    const fold=sm(-.55,.72,sin(uTilt*L.freq*1.65+wave*1.6+t*L.speed*.8+b*1.9));
+    if(fold<.04)continue;
+    const baseY=ah*(L.base+curve)+wave*ah*L.amp;
+    const rayLen=ah*L.height*(.68+.34*fold+.16*sin(uTilt*11.3+t*.28+b));
+    const v=(baseY-y)/max(1,rayLen);
+    if(v<0||v>1)continue;
+    // Crisp bright lower emission edge with gracefully feathered upward vertical rays.
+    const lower=sm(0,.075,v);
+    const upper=Math.pow(1-v,1.65);
+    // Vertical magnetic-field ray striations (calm slow shimmer along the curtain).
+    const rCoord=uTilt*L.rayFreq+wave*2.4;
+    const ray1=.55+.45*sin(rCoord*6.28+t*.32+b*2.1);
+    const ray2=.62+.38*sin(rCoord*11.7-t*.48+b*.9);
+    const ray3=.72+.28*sin(rCoord*21.3+t*.75+sin(rCoord*3.1));
+    const rays=ray1*ray2*ray3;
+    const bayer=(auroraBayer[(y&3)*4+(x&3)]/16-.5)*.06;
+    const env=lower*upper*(.30+.85*rays);
+    const a=min(1,max(0,vis*fold*env*L.weight+bayer*(env>.1?.55:0)));
+    if(a<.03)continue;
+    // Authentic auroral emission spectrum (bottom pink nitrogen -> emerald oxygen -> cyan -> violet tips).
+    let r,gr,bl;
+    if(v<.09&&L.pink>.1){
+     const f=sm(0,.09,v);
+     r=R(234*(1-f)+86*f);
+     gr=R(116*(1-f)+246*f);
+     bl=R(178*(1-f)+166*f);
+     // Subtle pink surge modulation so only active crests flash rose.
+     const pMix=L.pink*sm(.52,.92,fold)*sm(.45,.90,rays);
+     r=R(86*(1-pMix)+r*pMix);
+     gr=R(246*(1-pMix)+gr*pMix);
+     bl=R(166*(1-pMix)+bl*pMix);
+    }else if(v<.28){
+     const f=sm(.08,.28,v);
+     r=R(82*(1-f)+34*f);
+     gr=R(248*(1-f)+208*f);
+     bl=R(168*(1-f)+174*f);
+    }else if(v<.58){
+     const f=sm(.28,.58,v);
+     r=R(34*(1-f)+52*f);
+     gr=R(208*(1-f)+124*f);
+     bl=R(174*(1-f)+206*f);
+    }else{
+     const f=sm(.58,1,v);
+     r=R(52*(1-f)+136*f);
+     gr=R(124*(1-f)+70*f);
+     bl=R(206*(1-f)+182*f);
+    }
     const p=y*aw+x;
-    const prevA=(auroraPix[p]>>>24)/255;
-    const na=min(1,prevA+a*.9);
-    auroraPix[p]=(R(na*255)<<24)|(b<<16)|(gr<<8)|r;
+    const prev=auroraPix[p];
+    const pa=(prev>>>24)/255;
+    if(pa<=.001){
+     auroraPix[p]=(R(a*255)<<24)|(bl<<16)|(gr<<8)|r;
+    }else{
+     // Screen-style accumulation inside the aurora buffer so crossing ribbons glow softly.
+     const pr=prev&255,pg=(prev>>>8)&255,pb=(prev>>>16)&255;
+     const na=min(1,pa+a*.78);
+     const nr=min(255,R(pr+(r*a)*(1-pr/255)*.92));
+     const ng=min(255,R(pg+(gr*a)*(1-pg/255)*.92));
+     const nb=min(255,R(pb+(bl*a)*(1-pb/255)*.92));
+     auroraPix[p]=(R(na*255)<<24)|(nb<<16)|(ng<<8)|nr;
+    }
    }
   }
  }
  auroraCtx.putImageData(auroraImg,0,0);
- out.save();out.imageSmoothingEnabled=false;
+ out.save();
+ out.imageSmoothingEnabled=false;
  out.globalCompositeOperation='screen';
- out.drawImage(auroraCanvas,0,0,W,R(H*.56));
- out.restore()
+ out.drawImage(auroraCanvas,0,R(H*.02*high),W,drawH);
+ out.restore();
 }
 let auroraCanvas,auroraCtx,auroraImg,auroraPix;
 
@@ -604,7 +671,24 @@ function scene(out,W,H,alt,time,s,we={}){
   out.globalAlpha=glow;out.fillStyle=fade;out.fillRect(0,0,W,H);out.globalAlpha=1
  }
  drawAurora(out,W,H,s);
+ const horizonY=cam.mid*H/h;
+ const skySnap=z<110?WindWorld.surface?.captureSky?.(out,W,H,horizonY)||null:null;
  out.drawImage(buf,0,0,W,H);
+ if(skySnap){
+  const sx=W/w,sy=H/h,stepX=max(4,R(w/48));
+  WindWorld.surface.skyReflection(out,skySnap,{
+   horizonY,width:W,height:H,alt:z,time:t,wind:we.wind||10,env:s,
+   clipPath:c=>{
+    c.moveTo(0,H);
+    for(let x=0;x<=w;x+=stepX){
+     const wx=cam.X+(min(w,x)-w*.5)*(winter?70:78)/cam.f;
+     const sh=cam.mid+cam.f*cam.eye/shelfEdge(wx);
+     c.lineTo(min(W,x*sx),max(horizonY,min(H,sh*sy)));
+    }
+    c.lineTo(W,H);c.closePath();
+   }
+  });
+ }
  out.restore();
  WindClouds.draw(out,W,H,z,s,id,t,we.wind||0);
 }
@@ -728,10 +812,12 @@ function polarWater(){
    const yy=R(2*shore-y+wave*(2.2+wind*8.5)*(1+v));
    const refl=yy>0&&yy<h?pix[yy*w+min(w-1,max(0,x+R((wave*7+spark*4)*tide)))]:0;
    let blend=mixInk(base,refl||lut[10*16+10],(refl?.62:.22)*(1-v*.82));
-   if(auroraGlow>.08){
-    const sh=auroraGlow*(.14+.16*sin(x*.05+t*.45+wave*2))*(1-v*.65);
-    blend=mixInk(blend,aurInk,sh);
-   }
+    if(auroraGlow>.06){
+     const aurWave=.5+.5*sin(x*.042+t*.14+wave*1.8);
+     const aurInkMix=mixInk(0xffb8e048,0xffca6eb0,sm(.55,.95,sin(x*.021-t*.09+wave)));
+     const sh=auroraGlow*(.10+.15*aurWave)*(1-v*.68);
+     blend=mixInk(blend,aurInkMix,sh);
+    }
    const ink=mixInk(blend,wave>.02?glint:dark,abs(wave)*.10+max(0,spark-.66)*.54);
    for(let i=x;i<min(w,x+2);i++)pix[y0+i]=mixInk(pix[y0+i],ink,weight*soft)
   }
@@ -1285,24 +1371,22 @@ function plane(c,x,y,time,f,...args){
  if(foreground.width!==w||foreground.height!==h){foreground.width=front.width=w;foreground.height=front.height=h}
  g=foreground.getContext('2d');g.clearRect(0,0,w,h);g.save();g.imageSmoothingEnabled=false;
 
- if(low>0){
-  const shadow=low*(1-(sky.cover||0)*.82)*(1-(sky.night||0)*.75);
-  g.globalAlpha=shadow*.30;
-  shape(px-9,ground,1,[-w*.16,-2,0,-1,7,-15,12,-15,6,-1,w*.15,1,w*.16,3,6,4,-1,17,-6,17,-2,4,-w*.16,1],'#061828');
-  g.globalAlpha=1;
-  const axis=2*ground-py,wave=.65+min(2.6,(weather.wind||0)/18);
-  for(let j=-44;j<42;j++){
-   const src=R((py-j)*H/h),sy=axis+j;
-   if(src<0||src>=H||sy<0||sy>=h)continue;
-   g.globalAlpha=low*(.34+.12*sin(j*7.5+t*2.2))*(1-.4*(weather.snow||0));
-   g.drawImage(aircraft,0,src,W,max(1,C(H/h)),R(wave*(sin(.65*j+t*3.8)+sin(.21*j+t*1.9))),R(sy),w,1)
-  }
-  for(let i=0;i<48;i++){
-   const age=(t*1.75+rand(i*31))%1;
-   const xx=px-w*age*.48,yy=ground+(i%2?1:-1)*(5+age*21)+rand(i+29)*5;
-   g.globalAlpha=(1-age)*low*.52;
-   box(xx,yy,3+age*10,1,i%3?'#e4f8ff':'#8ed0e4')
-  }
+ if(z<=WindWorld.surface.CURVES.shadowMaxAlt){
+  const [pitch=0,roll=0,yaw=0,force=0,profile=0,pulse=0,zoom=1]=args;
+  const k=min(w*.0032,h*.0057)*zoom;
+  const clipTop=max(0,C(cam.mid)+1);
+  const surfEnv={night:sky.night||0,cover:sky.cover||0,dusk:max(sky.dusk||0,sky.dawn||0),wind:weather.wind||0,rain:weather.rain||weather.snow||0};
+  const surfCam={focal:cam.f,horizon:cam.mid,clipTop,width:w,height:h};
+  WindWorld.surface.reflection(g,aircraft,{
+   x:px,surfaceY:ground,aircraftY:py,alt:z,scale:k,time:t,env:surfEnv,...surfCam
+  });
+  WindWorld.surface.shadow(g,{
+   material:'water',x:px,surfaceY:ground,aircraftY:py,alt:z,scale:k,
+   time,f,pitch,roll,yaw,force,profile,pulse,env:surfEnv,...surfCam
+  });
+  WindWorld.surface.waterWake(g,{
+   x:px,surfaceY:ground,alt:z,scale:k,time:t,env:surfEnv,palette:'ice',...surfCam
+  });
  }
  g.restore();
 

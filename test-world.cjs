@@ -71,7 +71,7 @@ assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
  for(const name of ['horizons043','antarctica','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives','graphics035']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const versions={steppe:'0.4.57','steppe-horses':'0.4.39',graphics035:'0.4.36',valleys:'0.4.57',tokio:'0.4.57',kilimanjaro:'0.4.57',maldives:'0.4.46',enf:'0.4.57',world036:'0.4.60',canyon:'0.4.60',horizons043:'0.4.57',viewer03:'0.4.60',scenery:'0.4.60',antarctica:'0.4.57'};
+  const versions={steppe:'0.4.60.3','steppe-horses':'0.4.39',graphics035:'0.4.60.7',valleys:'0.4.60.3',tokio:'0.4.60.4',kilimanjaro:'0.4.60.11',maldives:'0.4.60.7',enf:'0.4.60.3',world036:'0.4.60.7',canyon:'0.4.60.4',horizons043:'0.4.60.3',viewer03:'0.4.60.1',scenery:'0.4.60.5',antarctica:'0.4.60.7'};
   const version=versions[name]||'0.4.43';
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }
@@ -500,3 +500,82 @@ console.log('OK · hot air balloon, airliners and C-130 removed (Blue Angels pre
  assert(frame(10.55+518*3.6/100).includes('#ff8c16'));
  console.log('OK · recurring Pantanal toucans, animation and altitude cutoff');
 }
+
+// Unified surface effects (WindWorld.surface) and Maldives/Sahara reference duo.
+{
+ const s=w.surface;
+ assert(s&&s.CURVES&&typeof s.factors==='function');
+ for(const fn of ['shadow','reflection','waterWake','particleWake'])assert.equal(typeof s[fn],'function',fn);
+ const {shadowMaxAlt,reflectionMaxAlt,wakeMaxAlt}=s.CURVES;
+ // Monotonic altitude fade across all four effects.
+ let prevSh=1,prevRf=1,prevWw=1,prevPw=1;
+ for(let z=0;z<=shadowMaxAlt+2;z+=2){
+  const fw=s.factors(z,{wind:8,rain:0,night:0,cover:0},'water');
+  const fs=s.factors(z,{wind:8,rain:0,night:0,cover:0},'sand');
+  assert(fw.shadow.alpha<=prevSh+1e-9&&fw.reflection.alpha<=prevRf+1e-9&&fw.waterWake.alpha<=prevWw+1e-9);
+  assert(fs.particleWake.alpha<=prevPw+1e-9);
+  prevSh=fw.shadow.alpha;prevRf=fw.reflection.alpha;prevWw=fw.waterWake.alpha;prevPw=fs.particleWake.alpha;
+ }
+ assert.equal(s.factors(shadowMaxAlt,{},'water').shadow.alpha,0);
+ assert.equal(s.factors(reflectionMaxAlt,{},'water').reflection.alpha,0);
+ assert.equal(s.factors(wakeMaxAlt,{},'water').waterWake.alpha,0);
+ assert.equal(s.factors(wakeMaxAlt,{},'sand').particleWake.alpha,0);
+ // Weather rules: night/overcast kill shadows; rain suppresses sand/dust, keeps snow, dampens reflections.
+ assert.equal(s.factors(2,{night:1},'water').shadow.alpha,0);
+ assert.equal(s.factors(2,{cover:1},'sand').shadow.alpha,0);
+ assert(s.factors(2,{rain:0},'sand').particleWake.alpha>0);
+ assert.equal(s.factors(2,{rain:.8},'sand').particleWake.alpha,0);
+ assert.equal(s.factors(2,{rain:.8},'dust').particleWake.alpha,0);
+ assert(s.factors(2,{rain:.8},'snow').particleWake.alpha>0);
+ const calmRefl=s.factors(2,{wind:0,rain:0},'water').reflection.alpha;
+ const gustRefl=s.factors(2,{wind:30,rain:0},'water').reflection.alpha;
+ const rainRefl=s.factors(2,{wind:0,rain:.9},'water').reflection.alpha;
+ assert(gustRefl<calmRefl&&rainRefl<calmRefl,'wind and rain should dampen water reflection');
+ // Non-water materials never emit reflections or water wakes.
+ const dry=s.factors(0,{},'sand');
+ assert.equal(dry.reflection.alpha,0);assert.equal(dry.waterWake.alpha,0);
+ // Reference duo wiring checks (Maldives water + Sahara sand).
+ const malSrc=load('maldives.js'),horSrc=load('horizons043.js');
+ for(const call of ['WindWorld.surface.shadow','WindWorld.surface.reflection','WindWorld.surface.waterWake']){
+  assert(malSrc.includes(call),'maldives.js missing '+call);
+ }
+ assert(malSrc.includes('WindWorld.surface.CURVES.shadowMaxAlt'),'maldives.js cutoff should use CURVES.shadowMaxAlt');
+ assert(malSrc.indexOf('WindWorld.surface.reflection')<malSrc.indexOf('WindWorld.surface.shadow'),'maldives.js should draw reflection before shadow');
+ assert(malSrc.includes('clipTop')&&horSrc.includes('clipTop'),'reference biomes must clip surface effects below horizon');
+ for(const call of ['WindWorld.surface.shadow','WindWorld.surface.particleWake']){
+  assert(horSrc.includes(call),'horizons043.js missing '+call);
+ }
+ assert(horSrc.includes("palette:'sand'"),'Sahara should use sand palette');
+ // Smoke-test all four drawing routines with live perspective projection and clip rects.
+ {
+  const clips=[];
+  const mkCtx=()=>({save(){},restore(){},clearRect(){},fillRect(){},drawImage(){},beginPath(){},rect:(x,y,rw,rh)=>clips.push([y,rh]),clip(){},lineTo(){},closePath(){},fill(){},createImageData:(cw,ch)=>({width:cw,height:ch,data:new Uint8ClampedArray(cw*ch*4)}),putImageData(){},imageSmoothingEnabled:false,globalAlpha:1,fillStyle:''});
+  const sb={window:{paint195:(x,y,t,p,r,yw,f,pr,a,b,c,{project,face})=>{face([project(-40,0,0),project(0,30,0),project(40,0,0),project(0,-30,0)])}},document:{createElement:()=>({width:0,height:0,getContext:mkCtx})}};
+  vm.runInNewContext(load('world036.js'),sb);
+  const surf=sb.window.WindWorld.surface,out=mkCtx(),air={width:640,height:360,getContext:mkCtx};
+  const cam={focal:540,horizon:180,clipTop:181,width:640,height:360};
+  const env={night:0,cover:0,dusk:0,wind:12,rain:0,sun:.3};
+  assert.equal(surf.reflection(out,air,{x:320,surfaceY:232,aircraftY:180,alt:2,scale:3.4,time:1,env,...cam}),true);
+  assert.equal(surf.shadow(out,{material:'water',x:320,surfaceY:232,aircraftY:180,alt:2,scale:3.4,env,...cam}),true);
+  assert.equal(surf.waterWake(out,{x:320,surfaceY:232,alt:2,scale:3.4,time:1,env,palette:'lagoon',...cam}),true);
+  assert.equal(surf.particleWake(out,{material:'sand',palette:'sand',x:320,surfaceY:234,alt:2,scale:3.4,time:1,env,...cam}),true);
+  assert.equal(surf.particleWake(out,{material:'sand',palette:'sand',x:320,surfaceY:234,alt:2,scale:3.4,time:1,env:{...env,rain:.8},...cam}),false);
+  assert(clips.length>=4&&clips.every(([y])=>y===181),'all surface passes must clip strictly below clipTop');
+ }
+ for(const file of ['maldives.js','horizons043.js','antarctica.js','steppe.js','enf.js','valleys.js','kilimanjaro.js','tokio.js','canyon.js']){
+  assert(load(file).includes('WindWorld.surface.shadow'),file+' missing WindWorld.surface.shadow');
+ }
+ {
+  const tokioSrc=load('tokio.js'),canyonSrc=load('canyon.js'),scSrc=load('scenery.js'),antSrc=load('antarctica.js');
+  assert(!tokioSrc.includes('WindWorld.surface.waterWake'),'tokio.js must not draw lagoon waterWake from high Sumida clearance');
+  assert(tokioSrc.includes('alt:clearance')&&tokioSrc.includes('max(altCur,Y)'),'tokio.js must use real Y clearance');
+  assert(canyonSrc.includes('const clearance=86+z*.68')&&canyonSrc.includes('alt:clearance'),'canyon.js must use real 86+z*.68 clearance');
+  for(const sym of ['drawNightSky206','getMilkyWay206','drawMoon206','lightPoll206','createRadialGradient']){
+   assert(scSrc.includes(sym),'scenery.js missing '+sym);
+  }
+  assert(scSrc.includes("globalCompositeOperation='screen'"),'Milky Way should screen-blend smoothly onto deep night sky');
+  assert(antSrc.includes('auroraBayer')&&antSrc.includes('Math.pow(1-v,1.65)'),'antarctica.js should use upgraded 3-layer aurora');
+ }
+ console.log('OK · unified WindWorld.surface active across all 10 biomes');
+}
+

@@ -8,7 +8,7 @@ window.GrandCanyon=(()=>{
  const mod=(x,y)=>x-floor(x/y)*y;
  const hash=i=>{i=Math.imul(i^i>>>16,0x7feb352d);i=Math.imul(i^i>>>15,0x846ca68b);return ((i^i>>>16)>>>0)/4294967296};
  const canvas=document.createElement('canvas'),c=canvas.getContext('2d');
- let W,H,u,t,z,tick=0,active=false,wasGame=false;
+ let W,H,u,t,z,tick=0,active=false,wasGame=false,lastLight={},lastWind=10;
  function box(x,y,w,h,col){c.fillStyle=col;c.fillRect(round(x),round(y),max(1,round(w)),max(1,round(h)))}
  function oval(x,y,a,b,col){
   c.fillStyle=col;
@@ -561,8 +561,8 @@ window.GrandCanyon=(()=>{
  }
  function scene(out,w,h,alt,clock,s,weather={},viewer=false){
   if(!ready())return 0;
-  W=w;H=h;z=alt;t=clock;u=H/360;
-  const low=alt<1620,wind=Number(weather?.wind)||10;
+  W=w;H=h;z=alt;t=clock;u=H/360;lastLight=s||{};
+  const low=alt<1620,wind=Number(weather?.wind)||10;lastWind=wind;
   if(low&&typeof WindClouds!=='undefined')WindClouds.draw(out,w,h,alt,s,'barren',clock,wind,viewer);
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
   c.imageSmoothingEnabled=false;c.clearRect(0,0,W,H);
@@ -629,6 +629,27 @@ window.GrandCanyon=(()=>{
   if(fade<.02)return null;
   return {mode:'band',yMin,yMax,speedPx:186*k,clock:t,fade};
  }
+ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom=1){
+  const cw=out.canvas?.width||W||640,ch=out.canvas?.height||H||360;
+  const clearance=86+z*.68;
+  if(ready()&&W&&H&&clearance<=WindWorld.surface.CURVES.shadowMaxAlt&&typeof WindWorld!=='undefined'&&WindWorld.surface){
+   const k=min(cw*.0032,ch*.0057)*zoom;
+   const sy=min(ch-6,y+(15+9*clearance)*k);
+   const horizonY=ch*.50,clipTop=max(0,ceil(horizonY)+1);
+   const rain=clamp(Number.isFinite(lastLight.rain)?lastLight.rain:lastLight.kind==='storm'?1:lastLight.kind==='rain'?.7:0);
+   const surfEnv={night:lastLight.night||0,cover:lastLight.cover||0,dusk:max(lastLight.dusk||0,lastLight.dawn||0),wind:lastWind,rain};
+   const surfCam={focal:WindWorld.lens(cw,ch),horizon:horizonY,clipTop,width:cw,height:ch};
+   WindWorld.surface.shadow(out,{
+    material:'rock',x,surfaceY:sy,aircraftY:y,alt:clearance,scale:k,
+    time,f,pitch,roll,yaw,force,profile,pulse,env:surfEnv,...surfCam
+   });
+   WindWorld.surface.particleWake(out,{
+    material:'dust',palette:'dust',x,surfaceY:sy,alt:clearance,scale:k,
+    time:t,env:surfEnv,...surfCam
+   });
+  }
+  Kilimanjaro.plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom);
+ }
  return {revision:'0.4.43',ready,sky,scene,close,showFlight,update,waterSurface,get time(){return tick},
-  plane:(...args)=>Kilimanjaro.plane(...args),framing:(f,playing,dt)=>WindWorld.camera.framing(f,playing,dt,'barren')}
+  plane,framing:(f,playing,dt)=>WindWorld.camera.framing(f,playing,dt,'barren')}
 })();

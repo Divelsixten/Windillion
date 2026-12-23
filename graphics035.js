@@ -185,87 +185,139 @@ function cloudBurst(t,cx,cy,dt){
 function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false,shadow=null){
  const k=zoom*Math.min(W*.0032,H*.0057),cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
  const side=(.075+yaw*.30)*(1-profile),view=Math.sqrt(Math.max(.01,1-side*side));
- const project=(x,y,z)=>{const xx=x*cr-z*sr,zz=x*sr+z*cr,yy=y*cp-zz*sp,h=y*sp+zz*cp;if(shadow)return shadow.project(xx,yy,h);return [cx+k*(yy*view-xx*side),cy+k*(-h+xx*.045*(1-profile))];};
- const tint=c=>{if(gold)c=palette195[c]||c;const s=v16Scene,w=(s.dusk*.23+s.dawn*.12)*s.warm;return rgb(mix(hexRGB(c),[255,178,104],w));};const shape=(p,c)=>shadow?shadow.face(p.map(v=>project(...v))):poly(p.map(v=>project(...v)),tint(c)),edge=(p,c,w=1)=>!shadow&&line(p.map(v=>project(...v)),tint(c),w);
+ const tilt=.045*(1-profile);
+ const project=(x,y,z)=>{const xx=x*cr-z*sr,zz=x*sr+z*cr,yy=y*cp-zz*sp,h=y*sp+zz*cp;if(shadow)return shadow.project(xx,yy,h);return [cx+k*(yy*view-xx*side),cy+k*(-h+xx*tilt)];};
+ const camera=(x,y,z)=>{const xx=x*cr-z*sr,zz=x*sr+z*cr,yy=y*cp-zz*sp,h=y*sp+zz*cp;return xx*view+yy*side+h*view*tilt;};
+ // Shared physically grounded lighting state (applies uniformly across all 10 biomes and the viewer).
+ const sc=(typeof v16Scene!=='undefined'&&v16Scene)||{};
+ const clamp01=v=>Math.max(0,Math.min(1,v||0));
+ const night=clamp01(sc.night);
+ const cover=clamp01(sc.cover);
+ const warmAmt=sc.warm??1;
+ const duskW=clamp01(sc.dusk)*warmAmt,dawnW=clamp01(sc.dawn)*warmAmt;
+ const twilight=Math.min(1,duskW*.25+dawnW*.13);
+ const wet=clamp01(sc.wet||(sc.kind==='rain'||sc.kind==='storm'?1:0));
+ const skyTop=Array.isArray(sc.top)?sc.top:[52,118,184];
+ const skyLow=Array.isArray(sc.low)?sc.low:[196,224,238];
+ const envActive=(typeof V16env!=='undefined'&&V16env.state)?V16env.state():null;
+ const solar=envActive?clamp01((envActive.minute-envActive.rise)/Math.max(1,envActive.set-envActive.rise)):.5;
+ const isNightLight=night>.52;
+ const lxRaw=isNightLight?.34:.38,lyRaw=isNightLight?-.16:(.48-solar)*1.05,lzRaw=isNightLight?.84:(.24+.74*Math.sin(solar*Math.PI));
+ const lLen=Math.hypot(lxRaw,lyRaw,lzRaw)||1;
+ const lDir=[lxRaw/lLen,lyRaw/lLen,lzRaw/lLen];
+ const vLen=Math.hypot(view,side,view*tilt)||1;
+ const vDir=[view/vLen,side/vLen,view*tilt/vLen];
+ const hRaw=[lDir[0]+vDir[0],lDir[1]+vDir[1],lDir[2]+vDir[2]],hLen=Math.hypot(...hRaw)||1;
+ const hVec=[hRaw[0]/hLen,hRaw[1]/hLen,hRaw[2]/hLen];
+ const lightRgb=(base,role='body')=>{
+  let r=base[0],g=base[1],b=base[2];
+  // Warm dusk/dawn illumination.
+  if(twilight>.005){
+   const twR=role==='shadow'?168:255,twG=role==='shadow'?128:182,twB=role==='shadow'?148:112;
+   r=r*(1-twilight)+twR*twilight;g=g*(1-twilight)+twG*twilight;b=b*(1-twilight)+twB*twilight;
+  }
+  // Overcast / rain cool desaturation (stops blinding daylight white beneath dark storm clouds).
+  const overcast=cover*(.16+.09*wet)*(1-night*.65);
+  if(overcast>.005){
+   const gr=(r+g+b)/3;
+   const sr=gr*.86+94*.14,sg=gr*.90+110*.10,sb=gr*.96+128*.04;
+   r=r*(1-overcast)+sr*overcast;g=g*(1-overcast)+sg*overcast;b=b*(1-overcast)+sb*overcast;
+   const dim=1-overcast*.28;r*=dim;g*=dim;b*=dim;
+  }
+  // Physical moonlight night shading: crisp cool moonlit silver-blue (never crushed charcoal black).
+  if(night>.005){
+   const nMix=gold?.32:(role==='crown'?.32:role==='shadow'?.50:role==='trim'?.48:.38);
+   const nMul=gold?.84:(role==='crown'?.84:role==='shadow'?.56:role==='trim'?.58:.74);
+   const mt=role==='crown'?[176,200,232]:role==='shadow'?[68,90,128]:role==='trim'?[76,98,134]:[134,160,200];
+   const amb=role==='shadow'?.09:role==='trim'?.08:.10;
+   const nr=(r*(1-nMix)+mt[0]*nMix)*nMul+amb*mt[0];
+   const ng=(g*(1-nMix)+mt[1]*nMix)*nMul+amb*mt[1];
+   const nb=(b*(1-nMix)+mt[2]*nMix)*nMul+amb*mt[2];
+   r=r*(1-night)+nr*night;g=g*(1-night)+ng*night;b=b*(1-night)+nb*night;
+  }
+  return rgb([Math.round(Math.max(0,Math.min(255,r))),Math.round(Math.max(0,Math.min(255,g))),Math.round(Math.max(0,Math.min(255,b)))]);
+ };
+ const lightHex=(c,role='body')=>lightRgb(hexRGB(gold?(palette195[c]||c):c),role);
+ const tint=(c,role='body')=>lightHex(c,role);
+ const mixColor=(a,b,f,role='body')=>{const aa=hexRGB(gold?(palette195[a]||a):a),bb=hexRGB(gold?(palette195[b]||b):b);return lightRgb(mix(aa,bb,f),role);};
+ const shape=(p,c,role='body')=>shadow?shadow.face(p.map(v=>project(...v))):poly(p.map(v=>project(...v)),tint(c,role)),edge=(p,c,w=1,role='crown')=>!shadow&&line(p.map(v=>project(...v)),tint(c,role),w);
  const flex206=s=>2.6+Math.sin(t*2.1+s*.65)*.65+force*1.4;
  if(!shadow)drawTrails206([-1,1].map(s=>project(s*101,-3,flex206(s))),t,roll,force);
  const wing=s=>{const flex=flex206(s);const tip=s*102;
- const leading=[[s*1,5,0],[s*25,4.5,.7],[s*68,2,flex*.5],[tip,-1,flex]],trailing=[[s*101,-3,flex],[s*68,-4.2,flex*.5],[s*25,-6,.7],[s*1,-6,0]];
- shape([...leading,...trailing],'#d3dfe4');shape([[s*1,-1,.15],[s*25,-1,.8],[s*68,-.6,flex*.5],[tip,-1,flex],...trailing],'#91a7b8');edge(leading,'#fafdf5');edge([[s*24,-5.9,.7],[s*68,-4.1,flex*.5],[s*98,-3,flex]],'#6e899d');shape([[s*96,.1,flex],[tip,-1,flex],[s*101,-3,flex],[s*96,-2.7,flex]],'#d38257');};
- // V20.6.4: preserve side planform, round the cockpit cross-section and rotate its visible glass.
- // Shared body-axis roll is used by every surface, including the canopy.
- // Camera-facing direction is the exact normal of the two screen-projection rows,
- // including pitch, yaw and the original small vertical perspective shear.
- const tilt=.045*(1-profile);
- const camera=(x,y,z)=>{const xx=x*cr-z*sr,zz=x*sr+z*cr,yy=y*cp-zz*sp,h=y*sp+zz*cp;return xx*view+yy*side+h*view*tilt;};
- const mixColor=(a,b,f)=>{const aa=hexRGB(gold?(palette195[a]||a):a),bb=hexRGB(gold?(palette195[b]||b):b),s=v16Scene,w=(s.dusk*.23+s.dawn*.12)*s.warm;return rgb(mix(mix(aa,bb,f),[255,178,104],w));};
- const signed=p=>{const q=p.map(v=>project(...v));let a=0;for(let i=0;i<q.length;i++){const j=(i+1)%q.length;a+=(q[i][0]-cx)*(q[j][1]-cy)-(q[j][0]-cx)*(q[i][1]-cy);}return a;};
+  const leading=[[s*1,5,0],[s*25,4.5,.7],[s*68,2,flex*.5],[tip,-1,flex]],trailing=[[s*101,-3,flex],[s*68,-4.2,flex*.5],[s*25,-6,.7],[s*1,-6,0]];
+  shape([...leading,...trailing],'#d3dfe4','body');
+  shape([[s*1,-1,.15],[s*25,-1,.8],[s*68,-.6,flex*.5],[tip,-1,flex],...trailing],'#91a7b8','shadow');
+  edge(leading,'#fafdf5',1,'crown');
+  edge([[s*24,-5.9,.7],[s*68,-4.1,flex*.5],[s*98,-3,flex]],'#6e899d',1,'shadow');
+  shape([[s*96,.1,flex],[tip,-1,flex],[s*101,-3,flex],[s*96,-2.7,flex]],'#d38257','body');
+ };
  // The T-tail keeps its original outline, with independently lit upper/lower faces.
  const tailHalf=s=>{const end=s<0?-37:-36;const plan=[[0,-33],[s*12,-32],[s*13,end],[0,-38]];
   const upper=plan.map(([x,y])=>[x,y,12.16]),lower=plan.map(([x,y])=>[x,y,11.73]);
   const topFacing=camera(0,0,1)>0,lit=Math.max(0,Math.min(1,.5+camera(0,0,1)*3));
-  // Thin perimeter gives the shaded underside its own silhouette against the fin.
-  shape(topFacing?lower:upper,'#6e899d');
-  for(let i=0;i<4;i++){const j=(i+1)%4;shape([upper[i],upper[j],lower[j],lower[i]],'#91a7b8');}
-  if(!shadow)poly((topFacing?upper:lower).map(v=>project(...v)),mixColor('#6e899d','#f1f4ed',lit));
-  edge([upper[0],upper[1]],topFacing?'#ffffff':'#d3dfe4');
-  if(!topFacing)edge([lower[1],lower[2],lower[3]],'#6e899d');
+  shape(topFacing?lower:upper,'#6e899d','shadow');
+  for(let i=0;i<4;i++){const j=(i+1)%4;shape([upper[i],upper[j],lower[j],lower[i]],'#91a7b8','body');}
+  if(!shadow)poly((topFacing?upper:lower).map(v=>project(...v)),mixColor('#6e899d','#f1f4ed',lit,topFacing?'crown':'shadow'));
+  edge([upper[0],upper[1]],topFacing?'#ffffff':'#d3dfe4',1,'crown');
+  if(!topFacing)edge([lower[1],lower[2],lower[3]],'#6e899d',1,'shadow');
  };
  wing(-1);
  tailHalf(-1);
- shape([[0,-27,1],[0,-34,12],[0,-40,13],[0,-38,1]],'#dbe5e9');shape([[0,-34,12],[0,-40,13],[0,-38,2],[0,-35,2]],'#9bafbe');if(city&&!gold&&!window.W20?.design?.()){
-  const stripe=(a,c)=>shape(a.map(([y,z])=>[0,y,z]),c);
+ shape([[0,-27,1],[0,-34,12],[0,-40,13],[0,-38,1]],'#dbe5e9','body');
+ shape([[0,-34,12],[0,-40,13],[0,-38,2],[0,-35,2]],'#9bafbe','shadow');
+ if(city&&!gold&&!window.W20?.design?.()){
+  const stripe=(a,c)=>shape(a.map(([y,z])=>[0,y,z]),c,'body');
   stripe([[-39.56,10.65],[-32.9,10.48],[-32.43,9.70],[-39.43,9.46]],'#dd4337');
   stripe([[-39.30,9.25],[-32.39,9.56],[-31.80,8.70],[-39.20,8.36]],'#f39748');
   stripe([[-39.15,8.20],[-31.76,8.44],[-31.35,7.69],[-39.09,7.40]],'#234769');
  }
  if(!shadow)window.W20?.decal(ctx,project);
  tailHalf(1);
- // V20.6.10: original V20.6 side profile and material bands, on a closed shell.
+ // Closed smooth fuselage & canopy shell (razor-thin boomTrim & static baked reflection cuts
+ // are replaced by a clean pixel-stable trim stripe and live environment canopy reflection).
  const geomData=paint195.geom||(paint195.geom=(()=>{
- const top=[[-39,1],[-26,1.7],[-10,3.3],[8,4],[18,5],[27,4],[34,1]];
- const bottom=[[-39,1],[-28,.1],[-9,-1.7],[8,-3.3],[22,-3.4],[31,-2],[34,1]];
- const seam=[[-39,1],[-10,.5],[10,-.6],[26,-.4],[34,1]];
- const widths=[[-39,0],[-28,.42],[-10,1.25],[8,2.8],[11,3.3],[15,4.1],[18,4.5],[23,4.3],[27,3.5],[29,2.7],[31,1.8],[34,0]];
- const glassTop=[[11,4],[17,7],[23,7.1],[29,4.2]],glassBase=[[11,4],[13,2.7],[29,2.6]];
- // The highlight is the ORIGINAL side-view reflection polygon, wrapped across both sides.
- const highlightLo=[[15,4.6],[20,5.2],[25,5.9]],highlightHi=[[15,4.6],[18,6.3],[23,6.6],[25,5.9]];
- const interp=(p,y)=>{if(y<=p[0][0])return p[0][1];for(let i=1;i<p.length;i++)if(y<=p[i][0])return p[i-1][1]+(p[i][1]-p[i-1][1])*(y-p[i-1][0])/(p[i][0]-p[i-1][0]);return p[p.length-1][1];};
- const trim=[[-23,1],[-4,1],[10,.5]];
- const stations=[...new Set([...top,...bottom,...seam,...widths,...glassTop,...glassBase,...highlightLo,...highlightHi,...trim].map(p=>p[0]))].sort((a,b)=>a-b);
- const roof=stations.map(y=>[y,Math.max(interp(top,y),y>=11&&y<=29?interp(glassTop,y):-Infinity)]);
- const materials=['paint','boomTrim','paint','rim','glass','reflection','glass','crown'];
- const counts=[2,1,2,1,2,2,2,1],halfN=counts.reduce((a,b)=>a+b,0),lowerN=12,N=halfN*2+lowerN;
- const material=[];for(let i=0;i<counts.length;i++)for(let j=0;j<counts[i];j++)material.push(materials[i]);
- material.push(...material.slice().reverse());for(let j=0;j<lowerN;j++)material.push('belly');
- const rings=stations.map(y=>{
-  const mid=interp(seam,y),hi=interp(roof,y),lo=interp(bottom,y),rx=interp(widths,y),yy=Math.max(11,Math.min(29,y));
-  const angle=z=>Math.asin(Math.max(0,Math.min(1,(z-mid)/Math.max(.001,hi-mid))));
-  const a=angle(interp(glassBase,yy)),rim=Math.max(0,a-.045),l=Math.max(a,angle(interp(highlightLo,Math.max(15,Math.min(25,y))))),h=Math.max(l,angle(interp(highlightHi,Math.max(15,Math.min(25,y)))));
-  const trimZ=interp(trim,y),trimLo=Math.min(rim,angle(trimZ-.11)),trimHi=Math.min(rim,angle(trimZ+.11));
-  const cuts=[0,trimLo,trimHi,rim,a,l,h,Math.max(h,Math.PI/2-.12),Math.PI/2];
-  const angles=[];for(let i=0;i<counts.length;i++)for(let j=0;j<counts[i];j++)angles.push(cuts[i]+(cuts[i+1]-cuts[i])*j/counts[i]);
-  const all=[...angles,...[Math.PI/2,...angles.slice(1).reverse().map(a=>Math.PI-a)]];
-  for(let j=0;j<lowerN;j++)all.push(Math.PI+Math.PI*j/lowerN);
-  return all.map(th=>{const q=Math.sin(th);return [rx*Math.cos(th),y,mid+q*(q>=0?hi-mid:mid-lo)];});
- });
- const normal=(a,b,c)=>{const u=b.map((v,i)=>v-a[i]),v=c.map((x,i)=>x-a[i]);return [u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];};
- const geometry=[];
- for(let i=0;i<rings.length-1;i++)for(let j=0;j<N;j++){
-  const m=(j+1)%N,a=rings[i][j],b=rings[i+1][j],c=rings[i+1][m],d=rings[i][m];
-  const isCanopy=stations[i]>=11&&stations[i+1]<=29,isReflection=stations[i]>=15&&stations[i+1]<=25,isTrim=stations[i]>=-23&&stations[i+1]<=10;
-  const mat=material[j];
-  const style=mat==='belly'?'belly':mat==='boomTrim'&&isTrim?'boomTrim':isCanopy&&mat==='rim'?'rim':isCanopy&&mat==='reflection'&&isReflection?'reflection':isCanopy&&['glass','reflection','crown'].includes(mat)?'glass':mat==='crown'?'crown':'paint';
-  for(const pts of [[a,b,c],[a,c,d]]){
-   const n=normal(...pts),len=Math.hypot(...n);if(len<1e-7)continue;
-   geometry.push({pts,n:n.map(v=>v/len),style});
+  const top=[[-39,1],[-26,1.7],[-10,3.3],[8,4],[18,5],[27,4],[34,1]];
+  const bottom=[[-39,1],[-28,.1],[-9,-1.7],[8,-3.3],[22,-3.4],[31,-2],[34,1]];
+  const seam=[[-39,1],[-10,.5],[10,-.6],[26,-.4],[34,1]];
+  const widths=[[-39,0],[-28,.42],[-10,1.25],[8,2.8],[11,3.3],[15,4.1],[18,4.5],[23,4.3],[27,3.5],[29,2.7],[31,1.8],[34,0]];
+  const glassTop=[[11,4],[17,7],[23,7.1],[29,4.2]],glassBase=[[11,4],[13,2.7],[29,2.6]];
+  const highlightLo=[[15,4.6],[20,5.2],[25,5.9]],highlightHi=[[15,4.6],[18,6.3],[23,6.6],[25,5.9]];
+  const interp=(p,y)=>{if(y<=p[0][0])return p[0][1];for(let i=1;i<p.length;i++)if(y<=p[i][0])return p[i-1][1]+(p[i][1]-p[i-1][1])*(y-p[i-1][0])/(p[i][0]-p[i-1][0]);return p[p.length-1][1];};
+  const trim=[[-23,1],[-4,1],[10,.5]];
+  const stations=[...new Set([...top,...bottom,...seam,...widths,...glassTop,...glassBase,...highlightLo,...highlightHi,...trim].map(p=>p[0]))].sort((a,b)=>a-b);
+  const roof=stations.map(y=>[y,Math.max(interp(top,y),y>=11&&y<=29?interp(glassTop,y):-Infinity)]);
+  const materials=['paint','boomTrim','paint','rim','glass','reflection','glass','crown'];
+  const counts=[2,1,2,1,2,2,2,1],halfN=counts.reduce((a,b)=>a+b,0),lowerN=12,N=halfN*2+lowerN;
+  const material=[];for(let i=0;i<counts.length;i++)for(let j=0;j<counts[i];j++)material.push(materials[i]);
+  material.push(...material.slice().reverse());for(let j=0;j<lowerN;j++)material.push('belly');
+  const rings=stations.map(y=>{
+   const mid=interp(seam,y),hi=interp(roof,y),lo=interp(bottom,y),rx=interp(widths,y),yy=Math.max(11,Math.min(29,y));
+   const angle=z=>Math.asin(Math.max(0,Math.min(1,(z-mid)/Math.max(.001,hi-mid))));
+   const a=angle(interp(glassBase,yy)),rim=Math.max(0,a-.045),l=Math.max(a,angle(interp(highlightLo,Math.max(15,Math.min(25,y))))),h=Math.max(l,angle(interp(highlightHi,Math.max(15,Math.min(25,y)))));
+   const trimZ=interp(trim,y),trimLo=Math.min(rim,angle(trimZ-.11)),trimHi=Math.min(rim,angle(trimZ+.11));
+   const cuts=[0,trimLo,trimHi,rim,a,l,h,Math.max(h,Math.PI/2-.12),Math.PI/2];
+   const angles=[];for(let i=0;i<counts.length;i++)for(let j=0;j<counts[i];j++)angles.push(cuts[i]+(cuts[i+1]-cuts[i])*j/counts[i]);
+   const all=[...angles,...[Math.PI/2,...angles.slice(1).reverse().map(a=>Math.PI-a)]];
+   for(let j=0;j<lowerN;j++)all.push(Math.PI+Math.PI*j/lowerN);
+   return all.map(th=>{const q=Math.sin(th);return [rx*Math.cos(th),y,mid+q*(q>=0?hi-mid:mid-lo)];});
+  });
+  const normal=(a,b,c)=>{const u=b.map((v,i)=>v-a[i]),v=c.map((x,i)=>x-a[i]);return [u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];};
+  const geometry=[];
+  for(let i=0;i<rings.length-1;i++)for(let j=0;j<N;j++){
+   const m=(j+1)%N,a=rings[i][j],b=rings[i+1][j],c=rings[i+1][m],d=rings[i][m];
+   const isCanopy=stations[i]>=11&&stations[i+1]<=29;
+   const mat=material[j];
+   // Keep fuselage shell smooth (boomTrim drawn stably after Z-buffer) and canopy unified for live Fresnel reflection.
+   const style=mat==='belly'?'belly':isCanopy&&mat==='rim'?'rim':isCanopy&&['glass','reflection','crown'].includes(mat)?'glass':mat==='crown'?'crown':'paint';
+   for(const pts of [[a,b,c],[a,c,d]]){
+    const n=normal(...pts),len=Math.hypot(...n);if(len<1e-7)continue;
+    geometry.push({pts,n:n.map(v=>v/len),style});
+   }
   }
- }
- return {geometry,top,bottom,seam,widths,glassTop,glassBase,interp};
+  return {geometry,top,bottom,seam,widths,glassTop,glassBase,trim,interp};
  })());
  const cachedMesh=geomData.geometry;
  if(shadow){
-  // Silhouette of each fuselage section projected on the flower canopy.
   const spans=new Map();
   for(const f of cachedMesh)for(const v of f.pts){
    const p=project(...v),a=spans.get(v[1]);
@@ -275,17 +327,137 @@ function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false,sh
   const rings=[...spans.values()];
   shadow.face([...rings.map(a=>a[0]),...rings.reverse().map(a=>a[1])]);wing(1);return
  }
- // Quantized original-palette lighting and static geometry: no mesh reconstruction per frame.
- const styleTable={belly:['#91a7b8','#a4b8c4',.52,.48],boomTrim:['#566f85','#708ca1',.15,.35],rim:['#566f85','#708ca1',0,1],reflection:['#708ca1','#8ab7cf',.5,.5],glass:['#274761','#43647c',0,.35],crown:['#e8edea','#fffdf6',.55,.45],paint:['#d3dfe4','#e8edea',.60,.40]};
- const shadeTable={};for(const [style,[a,b,base,gain]] of Object.entries(styleTable))shadeTable[style]=Array.from({length:17},(_,i)=>mixColor(a,b,base+gain*i/16));
+ // Quantized palette ramps routed through unified night/weather/twilight lighting.
+ const styleTable={
+  belly:['#8ea5b6','#a7bac6',.46,.54,'shadow'],
+  rim:['#4e677d','#6c889f',0,1,'shadow'],
+  crown:['#e6ecea','#fffdf6',.52,.48,'crown'],
+  paint:['#ccd8de','#e8edf0',.54,.46,'body']
+ };
+ const shadeTable={};
+ for(const [style,[a,b,base,gain,role]] of Object.entries(styleTable)){
+  shadeTable[style]=Array.from({length:17},(_,i)=>mixColor(a,b,base+gain*i/16,role));
+ }
+ const glassBase=rgb(mix([28,50,74],[16,28,50],night).map((v,i)=>Math.round(v*(1-cover*.15)+skyTop[i]*.12)));
+ const glassTris=[];
  const faces=Airframe2067.forwardMesh(cachedMesh,roll).filter(f=>camera(...f.n)>-1e-8).map(f=>{
+  if(f.style==='glass'){
+   const pts=f.pts.map(v=>project(...v));
+   glassTris.push(pts);
+   return {pts:f.pts,shade:glassBase};
+  }
   const [x,y,z]=f.n,xx=x*cr-z*sr,zz=x*sr+z*cr,yy=y*cp-zz*sp,h=y*sp+zz*cp;
   const lit=Math.max(0,Math.min(16,Math.round(8+8*(h*.94+xx*.23+yy*.08))));
   return {pts:f.pts,shade:shadeTable[f.style][lit]};
  });
  Airframe2067.draw(ctx,faces,project,camera,v16Shade);
- // The longitudinal trim line of the original tail boom lies on the visible shell.
- // Keep it on the material boundary rather than drawing through the body.
+ // Smooth per-pixel curved bubble-canopy reflection (zero quad seams or rectangles).
+ if(glassTris.length&&typeof document!=='undefined'){
+  let loX=1e9,loY=1e9,hiX=-1e9,hiY=-1e9;
+  for(const tri of glassTris)for(const [px,py] of tri){
+   if(px<loX)loX=px;if(px>hiX)hiX=px;if(py<loY)loY=py;if(py>hiY)hiY=py;
+  }
+  const x0=Math.max(0,Math.floor(loX)),y0=Math.max(0,Math.floor(loY));
+  const x1=Math.min(W,Math.ceil(hiX)+1),y1=Math.min(H,Math.ceil(hiY)+1);
+  const bw=x1-x0,bh=y1-y0;
+  if(bw>1&&bh>1&&bw<=240&&bh<=140){
+   let cm=paint195.canopyMask;
+   if(!cm){
+    const c=document.createElement('canvas');c.width=bw;c.height=bh;
+    cm=paint195.canopyMask={c,g:c.getContext('2d',{willReadFrequently:true})};
+   }else if(cm.c.width<bw||cm.c.height<bh){
+    cm.c.width=Math.max(cm.c.width,bw);cm.c.height=Math.max(cm.c.height,bh);
+   }
+   const mg=cm.g;
+   if(mg){
+    mg.setTransform(1,0,0,1,0,0);
+    mg.clearRect(0,0,bw,bh);
+    mg.fillStyle='#fff';
+    for(const tri of glassTris){
+     mg.beginPath();
+     mg.moveTo(Math.round(tri[0][0])-x0,Math.round(tri[0][1])-y0);
+     mg.lineTo(Math.round(tri[1][0])-x0,Math.round(tri[1][1])-y0);
+     mg.lineTo(Math.round(tri[2][0])-x0,Math.round(tri[2][1])-y0);
+     mg.closePath();mg.fill();
+    }
+    const mask=mg.getImageData(0,0,bw,bh).data;
+    const pA=project(0,11,3.2),pB=project(0,29,3.2),pTop=project(0,20,7.2);
+    const ax=pB[0]-pA[0],ay=pB[1]-pA[1],aLen2=ax*ax+ay*ay||1;
+    const midX=(pA[0]+pB[0])*.5,midY=(pA[1]+pB[1])*.5;
+    const bx=pTop[0]-midX,by=pTop[1]-midY,bLen2=bx*bx+by*by||1;
+    const gInt=mix([28,48,72],[16,26,48],night);
+    const sunShift=isNightLight?.14:((.5-solar)*.34);
+    const specCol=isNightLight?[220,236,255]:twilight>.04?[255,214,162]:[244,252,255];
+    ctx.save();
+    for(let py=0;py<bh;py++){
+     const wy=y0+py;
+     for(let px=0;px<bw;px++){
+      if(mask[(py*bw+px)*4+3]<110)continue;
+      const wx=x0+px;
+      const dx=wx-midX,dy=wy-midY;
+      // Continuous dome coordinates: u in [-1..1] nose-to-tail, v in [0..1] sill-to-crown.
+      const u=Math.max(-1,Math.min(1,(dx*ax+dy*ay)/(aLen2*.5)));
+      const v=Math.max(0,Math.min(1,(dx*bx+dy*by)/bLen2));
+      const arch=Math.sqrt(Math.max(0,1-u*u*.82));
+      const vn=Math.min(1,v/Math.max(.35,arch));
+      // Smooth curved dome normal pointing upward and outward toward camera.
+      const ny=u*.58,nz=.14+.82*vn,nx=Math.sqrt(Math.max(.04,1-ny*ny*.55-nz*nz*.52));
+      const fresnel=Math.pow(1-Math.max(0,nx),1.6);
+      const upT=Math.max(0,Math.min(1,vn*.92+.08));
+      const skyRefl=mix(skyLow,skyTop,upT*.88);
+      const reflAmt=Math.max(.14,Math.min(.72,(.16+.46*fresnel+.20*upT)*(1-cover*.34)));
+      let gc=mix(gInt,skyRefl,reflAmt);
+      // Clean curved handcrafted pixel-art specular highlight band tracking live sun/moon angle.
+      const dArc=Math.hypot((u-sunShift)*.92,(vn-.66)*2.1);
+      const spec=(1-Math.min(1,dArc/.54))*(1-cover*.80)*(isNightLight?.68:.94);
+      if(spec>.44)gc=mix(gc,specCol,.78);
+      else if(spec>.18)gc=mix(gc,specCol,.34);
+      // Subtle horizon bounce ribbon along the lower canopy sill.
+      else if(vn<.16&&Math.abs(u)<.84)gc=mix(gc,skyLow,.18*(1-cover*.4));
+      ctx.fillStyle=rgb(gc.map(c=>Math.max(0,Math.min(255,Math.round(c/12)*12))));
+      ctx.fillRect(wx,wy,1,1);
+     }
+    }
+    ctx.restore();
+   }
+  }
+ }
+ // Solid, flicker-free iconic tail-boom stripe drawn cleanly outside the Z-buffer (occluded by wing(1) below).
+ if(camera(1,0,0)>.035){
+  const ys=[-23,-18,-12,-6,0,5,10];
+  const stripePts=[];
+  const extraRoll=Airframe2067.cockpitRoll(roll)-roll;
+  for(const y of ys){
+   const tz=geomData.interp(geomData.trim,y);
+   const mid=geomData.interp(geomData.seam,y);
+   const hi=geomData.interp(geomData.top,y);
+   const lo=geomData.interp(geomData.bottom,y);
+   const rx=geomData.interp(geomData.widths,y);
+   const q=tz>=mid?Math.min(1,(tz-mid)/Math.max(.001,hi-mid)):Math.max(-1,(tz-mid)/Math.max(.001,mid-lo));
+   let px=rx*Math.sqrt(Math.max(0,1-q*q)),pz=tz;
+   if(y>5){
+    const u=Math.min(1,(y-5)/6),a=extraRoll*u*u*(3-2*u),ce=Math.cos(a),se=Math.sin(a);
+    const nx=px*ce-pz*se,nz=px*se+pz*ce;px=nx;pz=nz;
+   }
+   stripePts.push(project(px+.03,y,pz));
+  }
+  ctx.save();
+  ctx.strokeStyle=tint('#5c768e','trim');
+  ctx.lineWidth=Math.max(1,Math.round(k*.42));
+  ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.beginPath();
+  stripePts.forEach(([px,py],i)=>{const rx=Math.round(px),ry=Math.round(py);if(i)ctx.lineTo(rx,ry);else ctx.moveTo(rx,ry);});
+  ctx.stroke();
+  if(k>=1.9){
+   ctx.globalAlpha=.28*(1-cover*.55);
+   ctx.strokeStyle=tint('#b6ccdc','crown');
+   ctx.lineWidth=1;
+   ctx.beginPath();
+   stripePts.forEach(([px,py],i)=>{const rx=Math.round(px),ry=Math.round(py)-1;if(i)ctx.lineTo(rx,ry);else ctx.moveTo(rx,ry);});
+   ctx.stroke();
+  }
+  ctx.restore();
+ }
  wing(1);
  airframeWeather206(cx,cy,t,k,pitch,roll,force,project,camera,flex206,geomData);
 }

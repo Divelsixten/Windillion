@@ -2383,7 +2383,7 @@ function waterSurface(w,h){
 function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
  const drawPlane=target=>window.Kilimanjaro?.plane?.(target,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom);
  const z=lastAlt;
- if(z>=30||f<=.02||!window.Kilimanjaro?.plane){
+ if(z>=WindWorld.surface.CURVES.shadowMaxAlt||f<=.02||!window.Kilimanjaro?.plane){
   drawPlane(out);
   return;
  }
@@ -2393,154 +2393,28 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
  drawPlane(planeCtx);
 
  const k=min(w*.0032,h*.0057)*zoom;
- // Waterline directly under the lowered low-skimming glider (coupled like Maldives)
  const seaY=y+(13+9*z)*k;
  const night=lastLight?.night||0,cover=lastLight?.cover||0;
- const warm=max(lastLight?.dusk||0,lastLight?.dawn||0);
- const chop=sat(wind/32);
- // True pixel-art block size matching the 360p buffer resolution
  const px=max(1,R(h/360));
- const snap=v=>R(v/px)*px;
-
  out.save();
  out.imageSmoothingEnabled=false;
 
  if(seaY<h+36*k){
-  // 1) Subtle directional contact shadow on the river surface (Maldives method)
-  const env=window.V16env?.state?.();
-  const sun=env?sat((env.minute-env.rise)/max(1,env.set-env.rise)):0.5;
-  const sx=1.92*cos(PI*sun);
-  if(typeof window.paint195==='function'&&night<.98&&shadeCtx){
-   shadeCtx.clearRect(0,0,350,154);
-   shadeCtx.fillStyle='#092432';
-   const project=(u,v,r)=>[175+3*(v+sx*r-u*.058),77+.314*(u-.5*r)];
-   const face=pts=>{
-    shadeCtx.beginPath();
-    for(const [a,b] of pts)shadeCtx.lineTo(R(a),R(b));
-    shadeCtx.closePath();shadeCtx.fill();
-   };
-   window.paint195(0,0,time,pitch*(1-.71*f)+(.017+.093*pulse)*f,roll*(1-.83*f),yaw*(1-.91*f)*(1-profile*.85),force,1-(1-profile)*(1-.72*f),false,1,false,{project,face});
-   out.globalAlpha=.11*f*(1-night)*Math.pow(1-sat(cover),2)*(.54+.46*sin(PI*sun))*(1-sm(0,12,z));
-   const size=k/3;
-   out.drawImage(shadeBuf,R(x+sx*(seaY-y)-175*size),R(seaY-77*size),R(350*size),R(154*size));
-  }
-
-  // 2) Choppy rippled glider reflection on the fast mountain river
-  const squeeze=.56-.08*chop,centre=seaY+(seaY-y)*squeeze;
-  const left=max(0,F(x-k*46)),right=min(w,C(x+k*42));
-  const opacity=(.36-.18*chop)*f*(1-night*.55)*(1-sm(0,10,z));
-  if(opacity>.01){
-   const lo=max(0,C(seaY),F(centre-14*k)),hi=min(h,C(centre+21*k));
-   const srcTop=max(0,F(y-22*k)),srcBottom=min(h,C(y+18*k));
-   if(hi>lo&&right>left&&srcBottom>srcTop){
-    // Read the aircraft once and copy ripple-displaced rows into a single
-    // tightly cropped tile. No per-row canvas copies or transparent overlays.
-    const srcW=right-left;
-    const src=new Uint32Array(planeCtx.getImageData(left,srcTop,srcW,srcBottom-srcTop).data.buffer);
-    const pad=C(k*12);
-    const rowW=srcW+2*pad;
-    if(reflectionBuf.width<rowW)reflectionBuf.width=rowW;
-    if(reflectionBuf.height<hi-lo)reflectionBuf.height=hi-lo;
-    const surface=reflectionCtx.createImageData(rowW,hi-lo);
-    const dest=new Uint32Array(surface.data.buffer);
-    for(let row=lo;row<hi;row++){
-     const d=row-centre,u=d/max(k,1);
-     const phase=time*6.2+u*1.75,drift=sin(phase)+.65*sin(3.2*u-time*8.4);
-     const sy=R(y-d/squeeze+k*(.34+.52*chop)*drift);
-     if(sy<srcTop||sy>=srcBottom)continue;
-     const dx=R(k*(.85+1.1*chop)*drift*(1+abs(u)*.08));
-     const shimmer=.78+.22*cos(u*3.6-time*6.4);
-     const wave=.5+.5*sin(row*1.85+time*6.8+drift);
-     if(wave<.10+.12*chop)continue;
-     const a=opacity*shimmer*(.58+.42*wave)*(1-.64*sm(0,11,u));
-     const dst=(row-lo)*rowW+pad+dx,base=(sy-srcTop)*srcW;
-     for(let i=0;i<srcW;i++){
-      const pix=src[base+i];
-      if(pix)dest[dst+i]=(pix&0xffffff)|(R((pix>>>24)*a)<<24);
-     }
-    }
-    reflectionCtx.putImageData(surface,0,0);out.globalAlpha=1;
-    out.drawImage(reflectionBuf,0,0,rowW,hi-lo,left-pad,lo,rowW,hi-lo);
-   }
-  }
-
-  // 3) Ground-effect downwash dent (eingedrückte Wassermulde + V-Furche) + ONE water-rooted upwash spray plume
-  const wake=(1-sm(0,11,z))*f*(1-.54*night);
-  if(wake>.01){
-   const colCrest=warm>.38?'#fff0d4':'#f4fbff';
-   const colMid=warm>.38?'#ffd9ac':'#c4e0e7';
-   const colMist=warm>.38?'#d4b094':'#84aeb8';
-   const colDent=warm>.38?'#946e4f':'#327687';
-   const colRimHi=warm>.38?'#c8b8a6':'#6c9ea8';
-   const waterTop=max(0,lastBankY+px*2);
-   const dentY=max(waterTop+px*3,seaY);
-   const dentX=x-k*4;
-
-   // Broken, moving capillary crests. Keep the underlying river visible.
-   const dentH=max(2*px,snap(1.55*k));
-   for(let lane=0;lane<3;lane++){
-    for(let j=0;j<12;j++){
-     const phase=mod(j/12+time*.47+lane*.31,1);
-     const envelope=sin(PI*phase);
-     const dx=k*(5-phase*17),sx=snap(dentX+dx);
-     const py=snap(dentY+dentH*((lane-1)*(.46+phase)+.27*sin(phase*12+lane*2-time*3)));
-     if(py<waterTop+px||py>=h-px)continue;
-     const len=max(px,snap((.44+.69*rand(514+lane*37+j))*k));
-     out.globalAlpha=wake*envelope*(lane===1?.15:.30);
-     out.fillStyle=lane===1?colMid:colRimHi;
-     out.fillRect(sx,py,len,px);
-     if(lane!==1&&j%3){
-      out.fillStyle=colCrest;out.globalAlpha=wake*.46*envelope;
-      out.fillRect(sx,py-px,max(px,snap(len*.68)),px);
-     }
-    }
-   }
-
-   // 3b) Raised V-furrow foaming edges pushed outward from the downwash dent behind the glider
-   for(let i=0;i<54;i++){
-    const r1=rand(i*47+3),r2=rand(i*29+7),r3=rand(i*23+11);
-    const u=mod(time*(1.45+.30*r2)+r1,1);
-    const side=i%2?1:-1;
-    const dx=k*(2+u*98);
-    const dy=side*(dentH*.75+k*(1.2+u*9.2+r2*1.8));
-    const py=snap(dentY+dy);
-    if(py<waterTop||py>=h)continue;
-    const segW=max(px*2,snap(k*(1.8+(1-u)*4.6*r3)));
-    const sx=snap(dentX-dx);
-    // Subtle displaced dark water trough outside the foaming rim
-    if(py+side*px>=waterTop&&py+side*px<h){
-     out.fillStyle=colDent;
-     out.globalAlpha=wake*.26*(1-u*.7)*sin(PI*u);
-     out.fillRect(sx,py+side*px,segW,px);
-    }
-    out.fillStyle=u<.28||i%3===0?colCrest:colMid;
-    out.globalAlpha=wake*(.34+.44*r3)*(1-u*.35)*sin(PI*u);
-    out.fillRect(sx,py,segW,px);
-   }
-
-   // 3c) ONE unified water-rooted upwash spray sheet pulling directly off the rear of the water dent
-   //     (no separate parabolic arc, starts strictly ON the water surface and trails aft-upward in wingtip upwash)
-   for(let i=0;i<78;i++){
-    const rA=rand(i*61+7),rB=rand(i*97+13),rC=rand(i*43+19);
-    const u=mod(time*(1.55+.48*rA)+rB,1);
-    const dx=k*(1+u*(52+46*rC));
-    // Starts right at dentY (u=0) on the water surface, rises gently in aerodynamic upwash, never arches high overhead
-    const lift=Math.pow(u,.82)*k*(2.6+8.8*rA*rA);
-    const spread=(rC-.5)*k*(2.4+u*5.4);
-    const sx=snap(dentX-dx);
-    const sy=snap(dentY+spread-lift);
-    // Root pixels stay strictly on/above the water dent, never spawning over the rocky bank
-    if(u<.18&&sy<waterTop)continue;
-    if(sy<0||sy>=h||sx<0||sx>=w)continue;
-    const nearRoot=u<.26;
-    const bw=nearRoot?max(px*2,snap(k*(1.2+rB*1.8))):(rB>.58&&u<.72?px*2:px);
-    const bh=nearRoot&&rA>.55?px*2:px;
-    const fade=sm(0,.08,u)*(1-sm(.45,1,u));
-    out.fillStyle=nearRoot?colCrest:(rA>.42?colMid:colMist);
-    out.globalAlpha=wake*(nearRoot?.66:(.32+.40*rB))*fade;
-    out.fillRect(sx,sy,bw,bh);
-   }
-  }
+  const rain=sat(Number.isFinite(lastLight?.rain)?lastLight.rain:lastLight?.kind==='storm'?1:lastLight?.kind==='rain'?.7:0);
+  const surfEnv={night,cover,dusk:max(lastLight?.dusk||0,lastLight?.dawn||0),wind,rain};
+  const horizonY=lastCam?lastCam.mid:min(seaY-k*10,y);
+  const clipTop=max(0,C(max(lastBankY+px*2,horizonY+1)));
+  const surfCam={focal:lastCam?.focus??max(h*1.35,k*155),horizon:horizonY,clipTop,width:w,height:h};
+  WindWorld.surface.reflection(out,planeCtx.canvas,{
+   x,surfaceY:seaY,aircraftY:y,alt:z,scale:k,time,env:surfEnv,...surfCam
+  });
+  WindWorld.surface.shadow(out,{
+   material:'water',x,surfaceY:seaY,aircraftY:y,alt:z,scale:k,
+   time,f,pitch,roll,yaw,force,profile,pulse,env:surfEnv,...surfCam
+  });
+  WindWorld.surface.waterWake(out,{
+   x,surfaceY:seaY,alt:z,scale:k,time,env:surfEnv,palette:'lake',...surfCam
+  });
  }
 
  // 4) Draw the aircraft crisply on top

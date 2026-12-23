@@ -568,7 +568,7 @@ window.Tokio048 = (() => {
   }
   const surface=document.createElement('canvas');
   const raster=surface.getContext('2d',{alpha:true});
-  let width,height,image,px,depthMap,roofline,farOcc,ox,horizon,F,D,X,Y,clock,range,altCur=0;
+  let width,height,image,px,depthMap,roofline,farOcc,ox,horizon,F,D,X,Y,clock,range,altCur=0,lastWind=10,lastRain=0;
   function camera(w,h,alt,t,still=false){
     if(w!==width||h!==height){
       surface.width=width=w;surface.height=height=h;
@@ -1903,7 +1903,7 @@ window.Tokio048 = (() => {
   function render(c,w,h,alt,t,s,still=false,wind=10,viewer=false){
     if(!ready()||!w||!h)return 0;
     if(!preparing&&window.setTimeout){preparing=true;deferWarm()}
-    light(s);
+    light(s);lastWind=Number.isFinite(wind)?wind:10;lastRain=smooth(0,1,Number.isFinite(s?.rain)?s.rain:s?.kind==='storm'?1:s?.kind==='rain'?.7:0);
 
     const key=still?[w,h,round(alt),lighting,s.kind].join('/'):null;
     if(!key||key!==stillKey){
@@ -1961,6 +1961,22 @@ window.Tokio048 = (() => {
     const bank=roll*(1-.85*near);
     const nose=pitch*(1-.78*near)+near*(.014+.09*pulse);
     const angle=yaw*(1-.90*near)*(1-profile*.85);
+    const cw=c.canvas?.width||width||640,ch=c.canvas?.height||height||360;
+    const clearance=Number.isFinite(Y)?max(altCur,Y):altCur;
+    if(width&&height&&clearance<=WindWorld.surface.CURVES.shadowMaxAlt&&typeof WindWorld!=='undefined'&&WindWorld.surface){
+      const ws=waterSurface(cw,ch);
+      const k=min(cw*.0032,ch*.0057)*zoom;
+      const horizonY=ws?ws.mid:horizon*ch/height;
+      const planeWaterY=ws?ws.mid+clearance*ws.f/max(6,D):y+(15+10*clearance)*k;
+      const sy=ws?max(ws.yMin,min(ch-4,planeWaterY)):planeWaterY;
+      const clipTop=max(0,Math.ceil(horizonY)+1);
+      const surfEnv={night:dark,cover:cloud,dusk:warm,wind:lastWind,rain:lastRain};
+      const surfCam={focal:ws?ws.f:F*ch/height,horizon:horizonY,clipTop,width:cw,height:ch};
+      WindWorld.surface.shadow(c,{
+        material:'water',x,surfaceY:sy,aircraftY:y,alt:clearance,scale:k,
+        time:t,f:near,pitch,roll,yaw,force,profile,pulse,env:surfEnv,...surfCam
+      });
+    }
     const saved=ctx;
     try{
       ctx=c;

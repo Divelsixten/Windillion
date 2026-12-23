@@ -586,24 +586,16 @@ function hills(){
 const shadeBuffer=make(350,154),shadeCtx=shadeBuffer.getContext('2d');
 let attitude;
 function sunShadow(cam,s){
- if(z>=22||s.night>.85)return;
- const env=window.V16env?.state?.(),sun=env?max(-1,min(1,2*(env.minute-env.rise)/max(1,env.set-env.rise)-1)):0;
+ if(z>=WindWorld.surface.CURVES.shadowMaxAlt||s.night>.95)return;
  const a=attitude||{x:.48,roll:0,pitch:0,yaw:0,zoom:1.66};
- const len=min(2.65,a.zoom*min(W*.0032,2.052))*(1-.3*sm(0,22,z));
- const sx=-.32-sun*1.08,depth=.174;
- shadeCtx.clearRect(0,0,350,154);
- shadeCtx.fillStyle='#17221e';
- const project=(xx,yy,h)=>[175+len*(yy+sx*h-xx*(a.yaw+.07)),77+len*depth*(xx-.52*h)];
- const face=points=>{
-  shadeCtx.beginPath();
-  for(const [x,y] of points)shadeCtx.lineTo(R(x),R(y));
-  shadeCtx.closePath();shadeCtx.fill()
- };
- paint195(0,0,t,a.pitch,a.roll,a.yaw,.14,0,false,1,false,{project,face});
- const sy=cam.py(13.5,1.2);
- g.globalAlpha=.56*(1-sm(1,22,z))*(1-(s.cover||0)*.8)*(1-(s.night||0));
- draw(shadeBuffer,W*a.x-175+sx*(28+z*4.5),sy-77,350,154);
- g.globalAlpha=1
+ const sy=cam.py(13.5,1.2),f=close(z);
+ const k=min(W*.0032,H*.0057)*(a.zoom||1.66);
+ const surfEnv={night:s.night||0,cover:s.cover||0,dusk:max(s.dusk||0,s.dawn||0),wind:typeof wind==='number'?wind:10};
+ WindWorld.surface.shadow(g,{
+  material:'grass',x:W*a.x,surfaceY:sy,aircraftY:H*(.25+.25*f),alt:z,scale:k,
+  focal:cam.focus,horizon:cam.mid,clipTop:max(0,C(cam.mid)+1),width:W,height:H,
+  time:t,f,pitch:a.pitch,roll:a.roll,yaw:a.yaw,force:.14,profile:0,pulse:0,env:surfEnv
+ });
 }
 
 // Stationary world-projected foreground sunflowers (0–140 m altitude),

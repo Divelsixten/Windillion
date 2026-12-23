@@ -873,7 +873,7 @@ function shadowFace(poly){
 }
 function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
  const draw=c=>Kilimanjaro.plane(c,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom);
- if(z>12||!cam){draw(out);return}
+ if(z>WindWorld.surface.CURVES.shadowMaxAlt||!cam){draw(out);return}
  const w=out.canvas.width,h=out.canvas.height;
  if(w!==air.width||h!==air.height){air.width=reflection.width=w;air.height=reflection.height=h}
 
@@ -883,34 +883,13 @@ function plane(out,x,y,time,f,pitch,roll,yaw,force,profile,pulse,zoom){
  const Fpx=cam.focus*h/H,axis=cam.mid*h/H,clearance=y0-y;
  const night=skyLight.night||0,cover=skyLight.cover||0;
  out.save();out.imageSmoothingEnabled=false;
- if(typeof window.paint195==='function'&&night<.95&&y0<h+48*k){
-  const state=window.V16env?.state?.(),sun=state?sat((state.minute-state.rise)/max(1,state.set-state.rise)):.5;
-  const pitch0=pitch*(1-.71*f)+(.017+.093*pulse)*f;
-  const yaw0=yaw*(1-.91*f)*(1-profile*.85),profile0=1-(1-profile)*(1-.72*f);
-  const side=(.075+.30*yaw0)*(1-profile0),view=sqrt(max(.01,1-side*side));
-  const sx=1.44*cos(PI*sun),sz=-.23*sin(PI*sun);
-
-  // A wingtip close to the camera casts a longer projected shadow than
-  // its far counterpart. Keep the altitude-dependent offset at the root.
-  const project=(u,v,r)=>{
-   const above=clearance+k*r;
-   const depth=1-(k*(u*view+v*side)+sz*above)/Fpx;
-   const px=w*.5+(x-w*.5+k*(v*view-u*side)+sx*above)/max(.33,depth);
-   const py=axis+(y0-axis)/max(.33,depth);
-   return [px,py];
-  };
-  if(shadeFrame?.width!==w||shadeFrame.height!==h){
-   shadow.width=w;shadow.height=h;
-   shadeFrame=sc.createImageData(w,h);shadePixels=new Uint32Array(shadeFrame.data.buffer);
-  }
-  shadeLo=h;shadeHi=0;
-  window.paint195(0,0,time,pitch0,roll*(1-.83*f),yaw0,force,profile0,false,1,false,{project,face:shadowFace});
-  if(shadeHi>shadeLo){
-   sc.putImageData(shadeFrame,0,0,0,shadeLo,w,shadeHi-shadeLo);
-   out.globalAlpha=.32*(1-night)*(1-cover*.89)*(1-sm(2,12,z));
-   out.drawImage(shadow,0,shadeLo,w,shadeHi-shadeLo,0,shadeLo,w,shadeHi-shadeLo);
-   shadePixels.fill(0,shadeLo*w,shadeHi*w);
-  }
+ if(y0<h+48*k){
+  const surfEnv={night,cover,dusk:max(skyLight.dusk||0,skyLight.dawn||0),wind,rain};
+  WindWorld.surface.shadow(out,{
+   material:hasWater?'water':'grass',x,surfaceY:y0,aircraftY:y,alt:z,scale:k,
+   focal:Fpx,horizon:axis,clipTop:max(0,C(axis)+1),width:w,height:h,
+   time,f,pitch,roll,yaw,force,profile,pulse,env:surfEnv
+  });
  }
  const centre=y0+clearance;
  let mirrored=false;
