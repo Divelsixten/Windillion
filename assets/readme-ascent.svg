@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="270" viewBox="0 0 960 270">
+  <defs>
+    <linearGradient id="atm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#070f18"/>
+      <stop offset="28%" stop-color="#112438"/>
+      <stop offset="56%" stop-color="#234866"/>
+      <stop offset="82%" stop-color="#3c6e8e"/>
+      <stop offset="100%" stop-color="#284c66"/>
+    </linearGradient>
+    <linearGradient id="climbPath" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#50f5b0"/>
+      <stop offset="45%" stop-color="#57b9ff"/>
+      <stop offset="82%" stop-color="#a58aff"/>
+      <stop offset="100%" stop-color="#ffd45c"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="960" height="270" fill="url(#atm)"/>
+
+  <!-- Atmospheric bands & pixel Earth curve near top -->
+  <g shape-rendering="crispEdges">
+    <!-- Stars in stratosphere / ceiling -->
+    <rect x="120" y="18" width="2" height="2" fill="#ffffff" opacity="0.8"/>
+    <rect x="242" y="34" width="2" height="2" fill="#dceef8" opacity="0.65"/>
+    <rect x="358" y="14" width="2" height="2" fill="#ffd45c" opacity="0.75"/>
+    <rect x="488" y="26" width="2" height="2" fill="#dceef8" opacity="0.55"/>
+    <rect x="614" y="16" width="2" height="2" fill="#ffffff" opacity="0.7"/>
+    <rect x="740" y="22" width="2" height="2" fill="#b8d6e6" opacity="0.6"/>
+    <rect x="854" y="14" width="2" height="2" fill="#ffffff" opacity="0.85"/>
+    <rect x="912" y="38" width="2" height="2" fill="#dceef8" opacity="0.5"/>
+    <rect x="668" y="42" width="2" height="2" fill="#dceef8" opacity="0.45"/>
+
+    <!-- Subtle curved planetary limb -->
+    <path d="M0 100 Q480 42 960 100 L960 104 Q480 46 0 104 Z" fill="#8fd3ff" opacity="0.18"/>
+
+    <!-- Crisp pixel cloud layer around 3,000 - 12,000 m -->
+    <g fill="#dceef8" opacity="0.18">
+      <rect x="110" y="176" width="66" height="6"/><rect x="122" y="170" width="42" height="6"/>
+      <rect x="310" y="162" width="84" height="6"/><rect x="328" y="156" width="48" height="6"/>
+      <rect x="520" y="170" width="96" height="6"/><rect x="538" y="164" width="54" height="6"/>
+      <rect x="744" y="160" width="76" height="6"/><rect x="760" y="154" width="44" height="6"/>
+    </g>
+
+    <!-- Distant terrain / mountain base (0 m) -->
+    <path d="M0 242 L58 242 L58 232 L114 232 L114 222 L164 222 L164 232 L226 232 L226 240 L318 240 L318 230 L388 230 L388 218 L442 218 L442 228 L526 228 L526 238 L612 238 L612 224 L682 224 L682 234 L772 234 L772 214 L834 214 L834 226 L906 226 L906 238 L960 238 L960 270 L0 270 Z" fill="#132536"/>
+    <rect x="0" y="246" width="960" height="24" fill="#0d1a26"/>
+
+    <!-- Frame border -->
+    <rect x="0" y="0" width="960" height="2" fill="#b8d6e6"/>
+    <rect x="0" y="268" width="960" height="2" fill="#3c5e75"/>
+    <rect x="0" y="0" width="2" height="270" fill="#4f7790"/>
+    <rect x="958" y="0" width="2" height="270" fill="#4f7790"/>
+    <rect x="8" y="8" width="4" height="4" fill="#7aa3bc"/>
+    <rect x="948" y="8" width="4" height="4" fill="#7aa3bc"/>
+    <rect x="8" y="258" width="4" height="4" fill="#4f7790"/>
+    <rect x="948" y="258" width="4" height="4" fill="#4f7790"/>
+  </g>
+
+  <!-- Altitude strata lines -->
+  <g stroke="#b8d6e6" stroke-width="1" stroke-dasharray="3 5" opacity="0.28">
+    <line x1="168" y1="36" x2="930" y2="36"/>
+    <line x1="168" y1="108" x2="930" y2="108"/>
+    <line x1="168" y1="176" x2="930" y2="176"/>
+    <line x1="168" y1="226" x2="930" y2="226"/>
+  </g>
+
+  <!-- Strata labels -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" letter-spacing="1.2">
+    <text x="26" y="40"  fill="#ffd45c" font-weight="700">32,000 m</text>
+    <text x="26" y="54"  fill="#8fb7ce">CEILING · 10 × 100 PTS</text>
+
+    <text x="26" y="112" fill="#dceef8" font-weight="700">12,000 m</text>
+    <text x="26" y="126" fill="#8fb7ce">STRATOSPHERE</text>
+
+    <text x="26" y="180" fill="#dceef8" font-weight="700">3,000 m</text>
+    <text x="26" y="194" fill="#8fb7ce">CLOUD LAYER</text>
+
+    <text x="26" y="230" fill="#dceef8" font-weight="700">0 — 220 m</text>
+    <text x="26" y="244" fill="#8fb7ce">SURFACE BIOMES</text>
+  </g>
+
+  <!-- Ascending trajectory curve -->
+  <path d="M210 232 C310 228, 360 202, 460 176 C560 150, 640 120, 742 78 C786 60, 822 44, 862 36" fill="none" stroke="url(#climbPath)" stroke-width="3" stroke-dasharray="6 4"/>
+
+  <!-- Waypoint ticks -->
+  <g shape-rendering="crispEdges">
+    <rect x="206" y="228" width="8" height="8" fill="#50f5b0"/>
+    <rect x="456" y="172" width="8" height="8" fill="#57b9ff"/>
+    <rect x="652" y="106" width="8" height="8" fill="#a58aff"/>
+    <!-- Glider arriving at ceiling -->
+    <g transform="translate(860, 26)">
+      <rect x="0" y="0" width="3" height="8" fill="#cde6f5"/>
+      <rect x="-2" y="0" width="8" height="2" fill="#ffffff"/>
+      <rect x="3" y="6" width="34" height="3" fill="#dceef8"/>
+      <rect x="14" y="4" width="24" height="2" fill="#b8d6e6"/>
+      <rect x="32" y="3" width="12" height="3" fill="#4f7790"/>
+      <rect x="37" y="6" width="11" height="3" fill="#eef5fa"/>
+      <rect x="44" y="7" width="6" height="2" fill="#ffd45c"/>
+    </g>
+  </g>
+</svg>

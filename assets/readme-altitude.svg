@@ -1,1 +1,142 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="350" viewBox="0 0 900 350"><rect width="900" height="350" rx="12" fill="#101f30"/><g font-family="system-ui, sans-serif" fill="#dce9f3"><text x="36" y="38" font-size="21" font-weight="bold">RARITY → ALTITUDE</text><text x="36" y="60" font-size="12" fill="#9fb8ca">Altitude gained per correct answer (metres)</text><path d="M76 280.0 H850" stroke="#31495e" stroke-dasharray="4 5"/><text x="66" y="284.0" text-anchor="end" font-size="11">0</text><path d="M76 245.45454545454544 H850" stroke="#31495e" stroke-dasharray="4 5"/><text x="66" y="249.45454545454544" text-anchor="end" font-size="11">1,000</text><path d="M76 210.9090909090909 H850" stroke="#31495e" stroke-dasharray="4 5"/><text x="66" y="214.9090909090909" text-anchor="end" font-size="11">2,000</text><path d="M76 176.36363636363637 H850" stroke="#31495e" stroke-dasharray="4 5"/><text x="66" y="180.36363636363637" text-anchor="end" font-size="11">3,000</text><path d="M76 141.8181818181818 H850" stroke="#31495e" stroke-dasharray="4 5"/><text x="66" y="145.8181818181818" text-anchor="end" font-size="11">4,000</text><path d="M76 107.27272727272728 H850" stroke="#31495e" stroke-dasharray="4 5"/><text x="66" y="111.27272727272728" text-anchor="end" font-size="11">5,000</text><rect x="80.0" y="276.54545454545456" width="29" height="3.4545454545454546" rx="2" fill="#7e9ab7"/><rect x="118.5" y="273.09090909090907" width="29" height="6.909090909090909" rx="2" fill="#7e9ab7"/><rect x="157.0" y="269.6363636363636" width="29" height="10.363636363636363" rx="2" fill="#7e9ab7"/><rect x="195.5" y="266.1818181818182" width="29" height="13.818181818181818" rx="2" fill="#7e9ab7"/><text x="210.0" y="302" text-anchor="middle" font-size="12">20</text><rect x="234.0" y="261.8636363636364" width="29" height="18.136363636363637" rx="2" fill="#77d8ad"/><rect x="272.5" y="257.54545454545456" width="29" height="22.454545454545453" rx="2" fill="#77d8ad"/><rect x="311.0" y="251.5" width="29" height="28.5" rx="2" fill="#77d8ad"/><rect x="349.5" y="245.45454545454544" width="29" height="34.54545454545455" rx="2" fill="#77d8ad"/><text x="364.0" y="302" text-anchor="middle" font-size="12">40</text><rect x="388.0" y="238.54545454545456" width="29" height="41.45454545454545" rx="2" fill="#68c7ef"/><rect x="426.5" y="231.63636363636363" width="29" height="48.36363636363636" rx="2" fill="#68c7ef"/><rect x="465.0" y="223.0" width="29" height="57.0" rx="2" fill="#68c7ef"/><rect x="503.5" y="214.36363636363637" width="29" height="65.63636363636364" rx="2" fill="#68c7ef"/><text x="518.0" y="302" text-anchor="middle" font-size="12">60</text><rect x="542.0" y="204.0" width="29" height="76.0" rx="2" fill="#f07878"/><rect x="580.5" y="193.63636363636363" width="29" height="86.36363636363636" rx="2" fill="#f07878"/><rect x="619.0" y="179.8181818181818" width="29" height="100.18181818181817" rx="2" fill="#f07878"/><rect x="657.5" y="166.0" width="29" height="114.0" rx="2" fill="#f07878"/><text x="672.0" y="302" text-anchor="middle" font-size="12">80</text><rect x="696.0" y="148.72727272727272" width="29" height="131.27272727272728" rx="2" fill="#c99bea"/><rect x="734.5" y="131.45454545454544" width="29" height="148.54545454545456" rx="2" fill="#c99bea"/><rect x="773.0" y="110.72727272727275" width="29" height="169.27272727272725" rx="2" fill="#c99bea"/><rect x="811.5" y="90.0" width="29" height="190.0" rx="2" fill="#f6d36b"/><text x="826.0" y="302" text-anchor="middle" font-size="12">100</text><text x="450" y="329" text-anchor="middle" font-size="12" fill="#9fb8ca">Rarity score / 100</text><text x="840" y="81" text-anchor="end" fill="#f6d36b" font-size="15" font-weight="bold">5,500 m</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="390" viewBox="0 0 960 390">
+  <defs>
+    <linearGradient id="panelBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#142434"/>
+      <stop offset="100%" stop-color="#0d1a26"/>
+    </linearGradient>
+    <linearGradient id="topBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#b8d6e6"/>
+      <stop offset="70%" stop-color="#57b9ff"/>
+      <stop offset="100%" stop-color="#ffd45c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Crisp 0px Milchglas-Dunkel panel -->
+  <rect width="960" height="390" fill="url(#panelBg)"/>
+  <g shape-rendering="crispEdges">
+    <rect x="0" y="0" width="960" height="3" fill="url(#topBar)"/>
+    <rect x="0" y="388" width="960" height="2" fill="#3c5e75"/>
+    <rect x="0" y="0" width="2" height="390" fill="#4f7790"/>
+    <rect x="958" y="0" width="2" height="390" fill="#4f7790"/>
+    <!-- Rivets -->
+    <rect x="8" y="9" width="4" height="4" fill="#7aa3bc"/>
+    <rect x="948" y="9" width="4" height="4" fill="#7aa3bc"/>
+    <rect x="8" y="377" width="4" height="4" fill="#4f7790"/>
+    <rect x="948" y="377" width="4" height="4" fill="#4f7790"/>
+  </g>
+
+  <!-- Header -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <text x="34" y="36" font-size="11" letter-spacing="2.4" fill="#8fb7ce">VARIOMETER CURVE · WORLD036.JS</text>
+    <text x="34" y="61" font-size="22" font-weight="800" letter-spacing="1.4" fill="#f8fcff">RARITY  →  ALTITUDE GAIN</text>
+    <text x="924" y="42" text-anchor="end" font-size="11" letter-spacing="1.4" fill="#bdd2e0">SINGLE ANSWER</text>
+    <text x="924" y="62" text-anchor="end" font-size="16" font-weight="700" fill="#ffd45c">0 — 3,200 m</text>
+  </g>
+
+  <!-- Gridlines: chart area x=86..918, y=104..304 (height=200 for 0..3200m => 0.0625 px/m) -->
+  <g stroke="#2a4257" stroke-width="1" stroke-dasharray="4 4">
+    <line x1="86" y1="304" x2="918" y2="304" stroke="#4f7790" stroke-dasharray="none"/>
+    <line x1="86" y1="254" x2="918" y2="254"/>
+    <line x1="86" y1="204" x2="918" y2="204"/>
+    <line x1="86" y1="154" x2="918" y2="154"/>
+    <line x1="86" y1="104" x2="918" y2="104"/>
+  </g>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#8fb7ce" text-anchor="end">
+    <text x="74" y="308">0 m</text>
+    <text x="74" y="258">800 m</text>
+    <text x="74" y="208">1,600 m</text>
+    <text x="74" y="158">2,400 m</text>
+    <text x="74" y="108">3,200 m</text>
+  </g>
+
+  <!-- Bars from exact gains[] array: [50,100,160,225,295,375,465,575,680,800,940,1100,1260,1450,1675,1925,2200,2500,2830,3200] -->
+  <!-- Slot width = 41px, bar width = 31px, start x = 96 -->
+  <g shape-rendering="crispEdges">
+    <!-- Obvious (5..20) #C5D2DE -->
+    <rect x="96"  y="300.9" width="31" height="3.1"  fill="#c5d2de"/>
+    <rect x="137" y="297.8" width="31" height="6.2"  fill="#c5d2de"/>
+    <rect x="178" y="294.0" width="31" height="10.0" fill="#c5d2de"/>
+    <rect x="219" y="289.9" width="31" height="14.1" fill="#c5d2de"/>
+
+    <!-- Familiar (25..40) #50F5B0 -->
+    <rect x="260" y="285.6" width="31" height="18.4" fill="#50f5b0"/>
+    <rect x="301" y="280.6" width="31" height="23.4" fill="#50f5b0"/>
+    <rect x="342" y="274.9" width="31" height="29.1" fill="#50f5b0"/>
+    <rect x="383" y="268.1" width="31" height="35.9" fill="#50f5b0"/>
+
+    <!-- Unusual (45..60) #57B9FF -->
+    <rect x="424" y="261.5" width="31" height="42.5" fill="#57b9ff"/>
+    <rect x="465" y="254.0" width="31" height="50.0" fill="#57b9ff"/>
+    <rect x="506" y="245.2" width="31" height="58.8" fill="#57b9ff"/>
+    <rect x="547" y="235.2" width="31" height="68.8" fill="#57b9ff"/>
+
+    <!-- Rare (65..80) #FF4055 -->
+    <rect x="588" y="225.2" width="31" height="78.8" fill="#ff4055"/>
+    <rect x="629" y="213.4" width="31" height="90.6" fill="#ff4055"/>
+    <rect x="670" y="199.3" width="31" height="104.7" fill="#ff4055"/>
+    <rect x="711" y="183.7" width="31" height="120.3" fill="#ff4055"/>
+
+    <!-- Very rare (85..95) #A58AFF -->
+    <rect x="752" y="166.5" width="31" height="137.5" fill="#a58aff"/>
+    <rect x="793" y="147.8" width="31" height="156.2" fill="#a58aff"/>
+    <rect x="834" y="127.1" width="31" height="176.9" fill="#a58aff"/>
+
+    <!-- 1 in a Windillion (100) #FFD45C -->
+    <rect x="875" y="104" width="31" height="200" fill="#ffd45c"/>
+    <rect x="875" y="104" width="31" height="5" fill="#fff6d1"/>
+
+    <!-- Crisp 2px top caps for pixel polish -->
+    <rect x="96"  y="300.9" width="31" height="2" fill="#e9eff5"/>
+    <rect x="137" y="297.8" width="31" height="2" fill="#e9eff5"/>
+    <rect x="178" y="294.0" width="31" height="2" fill="#e9eff5"/>
+    <rect x="219" y="289.9" width="31" height="2" fill="#e9eff5"/>
+    <rect x="260" y="285.6" width="31" height="2" fill="#a8fbd7"/>
+    <rect x="301" y="280.6" width="31" height="2" fill="#a8fbd7"/>
+    <rect x="342" y="274.9" width="31" height="2" fill="#a8fbd7"/>
+    <rect x="383" y="268.1" width="31" height="2" fill="#a8fbd7"/>
+    <rect x="424" y="261.5" width="31" height="2" fill="#a7dcff"/>
+    <rect x="465" y="254.0" width="31" height="2" fill="#a7dcff"/>
+    <rect x="506" y="245.2" width="31" height="2" fill="#a7dcff"/>
+    <rect x="547" y="235.2" width="31" height="2" fill="#a7dcff"/>
+    <rect x="588" y="225.2" width="31" height="2" fill="#ff96a3"/>
+    <rect x="629" y="213.4" width="31" height="2" fill="#ff96a3"/>
+    <rect x="670" y="199.3" width="31" height="2" fill="#ff96a3"/>
+    <rect x="711" y="183.7" width="31" height="2" fill="#ff96a3"/>
+    <rect x="752" y="166.5" width="31" height="2" fill="#d4c7ff"/>
+    <rect x="793" y="147.8" width="31" height="2" fill="#d4c7ff"/>
+    <rect x="834" y="127.1" width="31" height="2" fill="#d4c7ff"/>
+  </g>
+
+  <!-- Key callout tags -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">
+    <text x="480" y="244" text-anchor="middle" fill="#a7dcff" font-weight="700">800 m</text>
+    <text x="726" y="173" text-anchor="middle" fill="#ff96a3" font-weight="700">1,925 m</text>
+    <text x="890" y="92" text-anchor="middle" fill="#ffd45c" font-size="12" font-weight="800">3,200 m</text>
+  </g>
+
+  <!-- X-axis score labels -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#bdd2e0" text-anchor="middle">
+    <text x="111.5" y="324">5</text>
+    <text x="234.5" y="324">20</text>
+    <text x="398.5" y="324">40</text>
+    <text x="480.5" y="324">50</text>
+    <text x="562.5" y="324">60</text>
+    <text x="726.5" y="324">80</text>
+    <text x="849.5" y="324">95</text>
+    <text x="890.5" y="324" fill="#ffd45c" font-weight="700">100</text>
+  </g>
+
+  <!-- Rarity tier legend strip -->
+  <g transform="translate(86, 344)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" letter-spacing="0.8">
+    <rect x="0" y="0" width="832" height="28" fill="#101d2a"/>
+    <rect x="0" y="0" width="832" height="1" fill="#314c62"/>
+    <rect x="0" y="27" width="832" height="1" fill="#314c62"/>
+
+    <rect x="14"  y="10" width="8" height="8" fill="#c5d2de"/><text x="28"  y="18" fill="#c5d2de">OBVIOUS</text>
+    <rect x="132" y="10" width="8" height="8" fill="#50f5b0"/><text x="146" y="18" fill="#50f5b0">FAMILIAR</text>
+    <rect x="260" y="10" width="8" height="8" fill="#57b9ff"/><text x="274" y="18" fill="#57b9ff">UNUSUAL</text>
+    <rect x="382" y="10" width="8" height="8" fill="#ff4055"/><text x="396" y="18" fill="#ff4055">RARE</text>
+    <rect x="484" y="10" width="8" height="8" fill="#a58aff"/><text x="498" y="18" fill="#a58aff">VERY RARE</text>
+    <rect x="626" y="10" width="8" height="8" fill="#ffd45c"/><text x="640" y="18" fill="#ffd45c" font-weight="700">1 IN A WINDILLION</text>
+  </g>
+</svg>

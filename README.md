@@ -1,200 +1,182 @@
 <div align="center">
 
-<a href="https://divelsixten.github.io/Windillion/"><img src="assets/windillion.gif" width="100%" alt="Windillion animated flight banner"></a>
+<a href="https://divelsixten.github.io/Windillion/">
+  <img src="assets/readme-hero.svg" width="100%" alt="1 in a Windillion — Pixel-art flight trivia">
+</a>
+<a href="https://divelsixten.github.io/Windillion/">
+  <img src="assets/windillion.gif" width="100%" alt="Windillion animated flight banner">
+</a>
 
-# 1 in a Windillion
+<br>
 
-**Think beyond the obvious. Fly beyond the ordinary.**
+[![Play Now](https://img.shields.io/badge/PLAY_NOW-LIVE-ffd45c?style=flat-square&labelColor=1b3144)](https://divelsixten.github.io/Windillion/)
+![Modes](https://img.shields.io/badge/MODES-SOLO_%7C_LOCAL_%7C_ONLINE-b8d6e6?style=flat-square&labelColor=1b3144)
+![Biomes](https://img.shields.io/badge/BIOMES-10_WORLDS-50f5b0?style=flat-square&labelColor=1b3144)
+![Ceiling](https://img.shields.io/badge/CEILING-32%2C000_M-57b9ff?style=flat-square&labelColor=1b3144)
+![Languages](https://img.shields.io/badge/LANG-EN_%2F_DE-dceef8?style=flat-square&labelColor=1b3144)
 
-![Version](https://img.shields.io/badge/version-0.4.59-27465e?style=flat-square) ![Modes](https://img.shields.io/badge/play-solo%20%7C%20local%20%7C%20online-287e83?style=flat-square) ![Languages](https://img.shields.io/badge/languages-EN%20%2F%20DE-27465e?style=flat-square)
-
-[**START FLYING**](https://divelsixten.github.io/Windillion/) · [Solo](https://divelsixten.github.io/Windillion/solo.html?mode=solo) · [Local multiplayer](https://divelsixten.github.io/Windillion/solo.html?mode=local)
+[**Launch Game ↗**](https://divelsixten.github.io/Windillion/) &nbsp;·&nbsp; [**Solo**](https://divelsixten.github.io/Windillion/solo.html?mode=solo) &nbsp;·&nbsp; [**Local Multiplayer**](https://divelsixten.github.io/Windillion/solo.html?mode=local) &nbsp;·&nbsp; [**Live Map Viewer**](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=biome-enf)
 
 </div>
 
-Windillion is a trivia game with a different objective: give a correct answer that few other people would think of. Every successful answer lifts your aircraft higher. The more unusual the answer, the greater the climb.
+<br>
 
-| Answer time | Landscapes | Altitude ceiling | Maximum answer score |
-| :---: | :---: | :---: | :---: |
-| 10–30 seconds | 10 | 32,000 m | 100 |
+> **Most trivia rewards what everyone knows. Windillion rewards what almost nobody thinks of.**
+>
+> Every valid answer lifts your glider higher into the sky — the rarer your thought, the steeper the climb. Ten extraordinary answers carry you from tree-top low flight all the way to the edge of space at **32,000 metres**.
 
-## Your first flight
+<p align="center"><img src="assets/readme-divider.svg" width="100%" alt=""></p>
+
+## Your First Flight
 
 > **Name an object with a hinge.**
 
-Think of one answer before opening the explanation.
+Pick one answer in your head before opening the panel below.
 
-<details><summary><b>Reveal the idea behind Windillion</b></summary>
-
-A door is a natural first thought. But a piano lid, a folding spectacle arm or a locket may also qualify. The goal is to find an answer that is both correct and less obvious. These examples illustrate the mechanic; they are not fixed rarity scores.
-
+<details>
+<summary><b>Reveal the idea behind Windillion</b></summary>
+<br>
+A <b>door</b> comes to mind first — valid, but obvious, so it barely lifts your wings. A <b>piano lid</b>, a <b>folding spectacle arm</b>, or a <b>locket</b> can qualify too — same truth, far less expected, far more altitude.
+<br><br>
+<sub>These examples illustrate the mechanic; they are not fixed rarity scores.</sub>
 </details>
 
-| 01 · Think | 02 · Answer | 03 · Climb |
+<br>
+
+| `01` · Think | `02` · Answer | `03` · Climb |
 | :--- | :--- | :--- |
-| Read a question with many possible answers. | Submit one answer before the timer expires. | Correct answers gain altitude according to their rarity. |
+| Face an open-ended question across **100 topics** with many valid answers. | Submit a single answer before the **10–30 s** timer expires. | Valid answers gain altitude nonlinearly based on estimated rarity. |
 
-## Pantanal, Tokyo and clouds 0.4.59
+<p align="center"><img src="assets/readme-divider.svg" width="100%" alt=""></p>
 
-Start the [Pantanal viewer](solo.html?viewer=1&object=biome-pantanal) at 0 m and normal speed. Watch for macaws around four seconds and a flock of seven toco toucans around ten seconds. Reeds mark the shallow water. Wind bends the grass on the floodplain. Moving above the trees reveals the river network in both seasons.
+## Rarity → Altitude
 
-[Tokyo](solo.html?viewer=1&object=biome-urban) uses the standard glider. Account liveries and the golden reward still work. In the [evergreen forest](solo.html?viewer=1&object=biome-enf), choose a thunderstorm and climb from 0 m to 17,600 m to see the cloud base, interior and tops. The sky shares one lighting model across ten landscapes, including [Antarctica](solo.html?viewer=1&object=biome-snow). The Sahara keeps blowing dust. See ANLEITUNG.txt for installation and tests.
+<p align="center">
+  <img src="assets/readme-altitude.svg" width="100%" alt="Windillion rarity to altitude gain chart from 0 to 3,200 metres">
+</p>
 
-## Pantanal and Sahara 0.4.46
+| Tier | Score | Altitude Gain |
+| :--- | :---: | ---: |
+| ![Obvious](https://img.shields.io/badge/-OBVIOUS-c5d2de?style=flat-square) | `5 – 20` | `50 – 225 m` |
+| ![Familiar](https://img.shields.io/badge/-FAMILIAR-50f5b0?style=flat-square) | `25 – 40` | `295 – 575 m` |
+| ![Unusual](https://img.shields.io/badge/-UNUSUAL-57b9ff?style=flat-square) | `45 – 60` | `680 – 1,100 m` |
+| ![Rare](https://img.shields.io/badge/-RARE-ff4055?style=flat-square) | `65 – 80` | `1,260 – 1,925 m` |
+| ![Very Rare](https://img.shields.io/badge/-VERY_RARE-a58aff?style=flat-square) | `85 – 95` | `2,200 – 2,830 m` |
+| ![1 in a Windillion](https://img.shields.io/badge/-1_IN_A_WINDILLION-ffd45c?style=flat-square) | **`100`** | **`3,200 m`** |
 
-Pantanal replaces Sigiriya. Fly low over giant water lilies and watch the hyacinth macaws take off. In the Sahara, look for the camel caravan, blowing sand and the glider’s wake. Both encounters begin about four seconds into low flight.
+Two `50`-point answers climb **1,600 m**. One perfect `100`-point answer surges **3,200 m** on its own. Ten perfect answers hit the **32,000 m** ceiling — regardless of round count.
 
-Open the [Pantanal viewer](solo.html?viewer=1&object=biome-pantanal) to compare the wet and dry seasons at 200 m. Automatic mode uses a simplified November–April high-water season. Try a crosswind in the [Sahara viewer](solo.html?viewer=1&object=biome-sahara). See ANLEITUNG.txt for installation.
+<p align="center"><img src="assets/readme-divider.svg" width="100%" alt=""></p>
 
-## Landscape revision 0.4.45
+## From Treetops to the Stratosphere
 
-Sigiriya and the Sahara have new terrain profiles, canopy and dune shading, water gardens and wind-driven dust. See ANLEITUNG.txt for installation.
+Every flight is one continuous, side-scrolling pixel-art ascent rendered procedurally in real-world metres — stationary terrain, true parallax, evolving atmospheric light, dynamic weather, clouds, water reflections, and a curving planetary horizon at high altitude.
 
-## Landscape revision 0.4.44
+<p align="center">
+  <img src="assets/readme-ascent.svg" width="100%" alt="Continuous vertical ascent from 0 m surface biomes through cloud layer and stratosphere to 32,000 m ceiling">
+</p>
 
-Layered tropical crowns and palm fronds, weathered rock, wind-shaped dune ridges, a sand wake and moving dust fronts.
+<p align="center"><img src="assets/readme-divider.svg" width="100%" alt=""></p>
 
-## Sahara and Sigiriya 0.4.43
+## Ten Living Worlds
 
-New dune and canopy flights, shaded pixel clouds, wind-driven rain and desert dust. See ANLEITUNG.txt for viewer links.
+Explore any landscape live in your browser — no timer, no API key required — straight through the interactive **Map Viewer**.
 
-## Low flight and terrain 0.4.42
+| Landscape | Atmosphere & Signature Details | Explore |
+| :--- | :--- | :---: |
+| **Tokyo – Sumida** | Riverfront cityscapes, urban bridges, distant bay and mountain skyline | [Fly ↗](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=biome-urban) |
+| **Maldives** | Turquoise lagoon atolls, coral reefs, overwater villas and reflective seas | [Fly ↗](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=biome-water) |
+| **Kilimanjaro – Savanna** | Acacia plains, game trails, a sprinting cheetah trailing sunlit dust | [Fly ↗](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=biome-sav) |
+| **Provence – Sunflowers** | Golden sunflower fields, rolling agricultural valleys and distant peaks | [Fly ↗](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=biome-crop) |
+| **Grand Canyon** | Layered red-rock strata, wooded rims, deep gorges and arid plateaus | [Fly ↗](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=biome-barren) |
+| **Evergreen Forest** | Highland river, plunging waterfall, lake reflections and freight railway bridge | [Fly ↗](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=biome-enf) · [Tour ↗](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=enf-flight) |
+| **Mongolian Steppe** | Galloping horse herds, bending grass wakes, shallow pools and mountain passes | [Fly ↗](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=biome-grass) · [Tour ↗](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=steppe-flight) |
+| **Pantanal – Brazil** | Giant water lilies, macaws and toucans, wet and dry seasonal floodplains | [Fly ↗](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=biome-pantanal) |
+| **Sahara – Sea of Dunes** | Wind-sculpted dune ridges, caravan crossings, blowing sand and glider wake | [Fly ↗](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=biome-sahara) |
+| **Permanent Snow & Ice** | Polar expanses, glaciers, drifting ice, night skies and auroral shimmer | [Fly ↗](https://divelsixten.github.io/Windillion/solo.html?viewer=1&object=biome-snow) |
 
-Apply the patch on 0.4.41. The forest flight keeps the glider centred as the camera pulls back. Light ripples replace the dark ellipse over the river. Steppe foothills and savanna vegetation use mixed ground colours. Canyon outcrops require visible supporting terrain and birds fade before reaching the edge.
-
-## Distant scenery 0.4.41
-
-Apply the update over 0.4.40, or use the complete archive. Keep the project folder structure and refresh both entry pages. The worker and relay are unchanged.
-
-WindWorld.detail in world036.js adds terrain-specific groups to six land renderers. Each depth strip caches world-space anchors. The shared pixel atlas scales them to the lens and tests their visibility against nearer pixels. Reefs and palm canopies on the Maldives use the water projection. Groups merge into regional terrain colours at long range.
-
-A moving average of frame intervals adjusts secondary density after sustained load. Pausing the viewer freezes this adjustment. Test the same time, weather, altitude and viewport for comparisons. Run npm test for stationary anchors, recovery, occlusion and version checks.
-
-## Evergreen valley 0.4.40
-
-In the [forest flight](solo.html?viewer=1&object=enf-flight), the glider follows a highland river. Watch the water arc off the rim into the lake while two locomotives cross the steel bridge. The impact, spray and ripples follow the same trajectory. Reflections use the depth of objects on the shore.
-
-To try a flight without a timer, open the [forest viewer](solo.html?viewer=1&object=biome-enf) at zero metres and press **Answer Lift**. One cliff is placed on the first climb. Returning to zero in the viewer starts another flight.
-
-## Steppe, Kilimanjaro and Tokyo 0.4.39
-
-Fly low over the [steppe](solo.html?viewer=1&object=biome-grass) to see a larger herd, grazing horses, hoof dust, grass movement, ripples and reflected wings. The slight camera motion fades with altitude and respects reduced motion.
-
-Climb past 400 m in [Kilimanjaro](solo.html?viewer=1&object=biome-sav) to see the savanna and distant terrain in a single perspective. In [Tokyo](solo.html?viewer=1&object=biome-urban), the disconnected bridge at Odaiba has been removed. City river crossings remain.
-
-To update a 0.4.38 installation, copy the contents of the patch’s GitHub folder into your project. Merge local edits to shared files first. No worker or relay update is required.
-
-## Mongolian steppe 0.4.38
-
-Fly beside a herd of horses over tall grass and shallow pools. The grass bends behind the glider and the horses. Only open water reflects the aircraft. Climb over the camps, river and mountain passes to see the lakes beyond.
-
-Open [the live terrain viewer](solo.html?viewer=1&object=biome-grass) to choose an altitude or [watch the climb](solo.html?viewer=1&object=steppe-flight). The existing `grass` selection now loads `steppe-horses.js` and `steppe.js` through both game entry points. Run `npm test` to check the software renderer and game logic offline.
-
-## Evergreen valley 0.4.37
-
-Fly over the upper river until the first climb reveals the falls. Follow the freight train past the lake and over the steel bridge to the tunnel. Open `solo.html?viewer=1&object=enf-flight` for the automated tour or use `biome-enf` for manual control. The Grand Canyon now shows wooded rims and dry plateaus from high altitude.
-
-## World update 0.4.36
-
-The Maldives, Tokyo, Grand Canyon, Kilimanjaro and Provence share the same distance haze. These landscapes are stylised in pixel art. The coast beyond Fuji and the view across the savanna compress real geography to fit the side camera.
-
-Open `solo.html?viewer=1&object=biome-sav` to inspect the climb. The same viewer accepts `biome-water`, `biome-urban`, `biome-barren` and `biome-crop`. Try 4,400, 12,000 and 32,000 metres. Run `npm test` to check the score curve, altitude ceiling and script integration.
-
-## The altitude system
-
-<img src="assets/readme-altitude.svg" width="100%" alt="Altitude gain chart showing the nonlinear reward from 5 to 100 points">
-
-| Rarity | Points | Altitude gain |
-| :--- | ---: | ---: |
-| Obvious | 5–20 | 50–225 m |
-| Familiar | 25–40 | 295–575 m |
-| Unusual | 45–60 | 680–1,100 m |
-| Rare | 65–80 | 1,260–1,925 m |
-| Very rare | 85–95 | 2,200–2,830 m |
-| **1 in a Windillion** | **100** | **3,200 m** |
-
-Two 50-point answers gain 1,600 m. A single 100-point answer gains 3,200 m. Ten perfect answers reach the ceiling of 32,000 m. Longer games use the same ceiling.
-
-## A world beneath your wings
+<br>
 
 <table>
-<tr><td width="50%"><img src="assets/rainforest.png" alt="Rainforest artwork"><br><b>Tropical rainforest</b></td><td width="50%"><img src="assets/autumn-sunset.png" alt="Autumn sunset artwork"><br><b>Autumn forest</b></td></tr>
-<tr><td><img src="assets/mixed-forest.png" alt="Mixed forest artwork"><br><b>Mixed woodland</b></td><td><img src="assets/night.png" alt="Night flight artwork"><br><b>After dark</b></td></tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/rainforest.png" width="100%" alt="Tropical rainforest early concept artwork">
+      <sub><b>Tropical rainforest</b></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/autumn-sunset.png" width="100%" alt="Autumn sunset early concept artwork">
+      <sub><b>Autumn sunset</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/mixed-forest.png" width="100%" alt="Mixed woodland early concept artwork">
+      <sub><b>Mixed woodland</b></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/night.png" width="100%" alt="Night flight early concept artwork">
+      <sub><b>Night flight</b></sub>
+    </td>
+  </tr>
 </table>
 
-*Archive of early concept art. For the current landscapes, open the linked map viewer.*
+<p align="center"><sub><i>Archive of early Windillion concept art — open any live link above to fly the current procedural worlds.</i></sub></p>
 
-**New in 0.4.8: Tokyo – Sumida.** The urban landscape features pixel-art city scenery and a low-altitude flight sequence with a dynamic climb.
+<p align="center"><img src="assets/readme-divider.svg" width="100%" alt=""></p>
 
-Explore forests, savannas, wetlands, farmland, water, snow and ice, and more. Light, clouds and weather change along the flight path.
+## Three Ways to Fly
 
-## Choose how to play
-
-| Solo | Local multiplayer | Online multiplayer |
+| Solo | Local Multiplayer | Online Multiplayer |
 | :--- | :--- | :--- |
-| Challenge your own knowledge. | Share a device with other pilots. | Join a room and compete on separate devices. |
+| Push your own altitude record against **1–50 rounds** across custom topics and landscapes. | Share one device, take turns answering identical questions, and compare climbs. | Create or join a room over the live relay and race pilots on separate devices. |
 
-Choose topics, round settings and answer time. Play in English or German. Review your answers and altitude profile after the flight.
+- **Bilingual cockpit:** switch seamlessly between **English** and **German**.
+- **Custom flights:** pick from **100 topics**, set answer timers from **10 to 30 seconds**, and lock a biome or fly randomly.
+- **Post-flight review:** inspect every answer, rarity tier, and altitude curve after landing.
+- **AI referee:** evaluates factual validity, equivalent names, spelling variants, and estimated rarity — pausing your clock during verification.
 
-## How answers are evaluated
+<p align="center"><img src="assets/readme-divider.svg" width="100%" alt=""></p>
 
-The game uses AI to assess factual validity and estimate rarity. The goal is to reward unusual but valid answers rather than obscure questions with only one solution. Equivalent names and spelling variants can be considered during evaluation.
+## Under the Wing
 
-The rarity estimate is not a measured worldwide survey. AI can make mistakes, and unusual answers may require additional verification.
-
-<details><summary><b>Technical architecture</b></summary>
+<details>
+<summary><b>Architecture & local development</b></summary>
+<br>
 
 ```mermaid
-flowchart TD
-    A[GitHub Pages] --> B[Browser game]
-    B --> C[Canvas flight renderer]
-    B --> D[Cloudflare game API]
-    D --> E[Question pool and AI evaluation]
-    D -. optional evidence .-> F[Wikidata / Wikimedia]
-    B <--> G[Online room / relay]
+flowchart LR
+    A[GitHub Pages] --> B[Browser Client]
+    B --> C[Procedural Canvas Renderer]
+    B --> D[Cloudflare Game API]
+    D --> E[Question Pool & AI Referee]
+    D -. evidence .-> F[Wikidata / Wikimedia]
+    B <--> G[Online Room Relay]
 ```
 
-- Frontend: HTML, CSS, JavaScript and Canvas.
-- Game API: Cloudflare Worker; the included worker source defines NVIDIA Nemotron and additional provider routes.
-- Online play: room networking and WebSocket relay code.
-- Experimental DeepSeek integration is present in the client; it is not advertised as the default production evaluator.
+- **Frontend:** Vanilla HTML, CSS, JavaScript, and a multi-layer Canvas pixel-art renderer (`world036.js`, `graphics035.js`, biome modules).
+- **Backend & Relay:** Cloudflare Worker API and WebSocket room relay (`relay/worker.js`).
+- **Offline verification:** Run the test suite with zero API keys or browser required.
 
-The deployed backend configuration can differ from the worker source included in this repository.
+```bash
+npm install
+npm start          # http://localhost:3000/solo.html?viewer=1
+npm test           # verifies altitude curve, horizon math, anchors & scripts
+```
+
+<sub>Rarity estimates are generated by AI rather than a measured global survey; factual edge cases may occasionally vary. Deployed backend configuration can differ from the worker source included in this repository.</sub>
 
 </details>
 
-## Development log
-
-| Build | Changes |
-| :--- | :--- |
-| 0.4.59 | Standard Tokyo glider, Pantanal flocks and shore vegetation, cloud volumes and terrain occlusion. |
-| 0.4.42 | Forest camera and water, dry terrain and canyon visibility. |
-| 0.4.41 | Adaptive distant scenery for seven maps. |
-| 0.4.40 | Evergreen forest, free-falling river, lake reflections and freight railway. |
-| 0.4.39 | Steppe herd and water improvements, continuous savanna terrain and Odaiba bridge fix. |
-| 0.4.38 | Mongolian steppe, galloping herds, grass wakes and water reflections. |
-| 0.4.37 | Evergreen valley, freight railway and canyon colours. |
-| 0.4.36 | Shared climb curve, 32,000 m ceiling, distance haze, atolls, Tokyo Bay, canyon relief and Kilimanjaro terrain. |
-| 0.4.8 | Tokyo – Sumida scenery and flight sequence. |
-| 0.4.8 · Traffic update 1 | Removed paragliders, high-altitude balloons, research rockets, meteors, X-15 and suborbital capsules from ambient traffic. |
-
-### Planned improvements
-
-- Hangar and cosmetic aircraft liveries unlocked with earned altitude kilometres.
-- Consistent player aircraft across landscapes.
-- Further refinement of ambient aircraft, parachutists and balloon movement.
-- Refined special-event appearance rules.
-
-These are planned features, not promises of current availability.
-
----
+<br>
 
 <div align="center">
 
-**How high can an unexpected answer take you?**
+<p><img src="assets/readme-divider.svg" width="100%" alt=""></p>
 
-[**Take off ↗**](https://divelsixten.github.io/Windillion/)
+### **How high can an unexpected answer take you?**
 
-<sub>Rarity mechanic inspired by Pointless and 1 in a Krillion.</sub>
+[![Take Off](https://img.shields.io/badge/TAKE_OFF_↗-1_IN_A_WINDILLION-ffd45c?style=for-the-badge&labelColor=1b3144)](https://divelsixten.github.io/Windillion/)
+
+<sub>Rarity mechanic inspired by <i>Pointless</i> and <i>1 in a Krillion</i>.</sub>
 
 </div>

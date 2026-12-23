@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="176" viewBox="0 0 1200 176">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b1622"/>
+      <stop offset="52%" stop-color="#142638"/>
+      <stop offset="100%" stop-color="#1f394e"/>
+    </linearGradient>
+    <linearGradient id="accentLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#b8d6e6"/>
+      <stop offset="68%" stop-color="#dceef8"/>
+      <stop offset="100%" stop-color="#ffd45c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Crisp 0px instrument frame -->
+  <rect width="1200" height="176" fill="url(#sky)"/>
+
+  <!-- Subtle distant horizon layers (pixel stepped) -->
+  <g shape-rendering="crispEdges">
+    <!-- Far stars -->
+    <rect x="76" y="24" width="2" height="2" fill="#dceef8" opacity="0.55"/>
+    <rect x="192" y="18" width="2" height="2" fill="#b8d6e6" opacity="0.35"/>
+    <rect x="330" y="28" width="2" height="2" fill="#dceef8" opacity="0.45"/>
+    <rect x="468" y="16" width="2" height="2" fill="#ffd45c" opacity="0.6"/>
+    <rect x="612" y="26" width="2" height="2" fill="#dceef8" opacity="0.4"/>
+    <rect x="748" y="19" width="2" height="2" fill="#b8d6e6" opacity="0.5"/>
+    <rect x="866" y="30" width="2" height="2" fill="#dceef8" opacity="0.35"/>
+    <rect x="1018" y="22" width="2" height="2" fill="#dceef8" opacity="0.55"/>
+    <rect x="1136" y="32" width="2" height="2" fill="#ffd45c" opacity="0.45"/>
+
+    <!-- Subtle mountain silhouette -->
+    <path d="M0 156 L80 156 L80 148 L120 148 L120 140 L164 140 L164 132 L212 132 L212 140 L256 140 L256 148 L320 148 L320 152 L420 152 L420 144 L480 144 L480 136 L520 136 L520 128 L576 128 L576 138 L640 138 L640 146 L740 146 L740 152 L850 152 L850 142 L910 142 L910 130 L962 130 L962 120 L1010 120 L1010 134 L1068 134 L1068 144 L1140 144 L1140 150 L1200 150 L1200 176 L0 176 Z" fill="#132536" opacity="0.85"/>
+    <path d="M0 164 L110 164 L110 158 L200 158 L200 162 L360 162 L360 156 L470 156 L470 160 L610 160 L610 154 L760 154 L760 162 L900 162 L900 152 L1020 152 L1020 158 L1130 158 L1130 164 L1200 164 L1200 176 L0 176 Z" fill="#0f1e2c"/>
+
+    <!-- Thin pixel glider silhouette flying toward right edge -->
+    <g transform="translate(1038, 122)" opacity="0.88">
+      <rect x="-86" y="4" width="60" height="1" fill="#b8d6e6" opacity="0.22"/>
+      <rect x="-56" y="7" width="38" height="1" fill="#b8d6e6" opacity="0.16"/>
+      <rect x="0" y="0" width="3" height="8" fill="#cde6f5"/>
+      <rect x="-2" y="0" width="8" height="2" fill="#eef5fa"/>
+      <rect x="3" y="6" width="34" height="3" fill="#dceef8"/>
+      <rect x="14" y="4" width="24" height="2" fill="#b8d6e6"/>
+      <rect x="32" y="3" width="12" height="3" fill="#4f7790"/>
+      <rect x="37" y="6" width="11" height="3" fill="#eef5fa"/>
+      <rect x="44" y="7" width="6" height="2" fill="#ffffff"/>
+      <rect x="16" y="9" width="14" height="1" fill="#7aa3bc"/>
+    </g>
+
+    <!-- Frame border & top accent -->
+    <rect x="0" y="0" width="1200" height="3" fill="url(#accentLine)"/>
+    <rect x="0" y="174" width="1200" height="2" fill="#3c5e75"/>
+    <rect x="0" y="0" width="2" height="176" fill="#4f7790"/>
+    <rect x="1198" y="0" width="2" height="176" fill="#4f7790"/>
+    <!-- Corner rivets -->
+    <rect x="8" y="9" width="4" height="4" fill="#7aa3bc"/>
+    <rect x="1188" y="9" width="4" height="4" fill="#7aa3bc"/>
+    <rect x="8" y="163" width="4" height="4" fill="#4f7790"/>
+    <rect x="1188" y="163" width="4" height="4" fill="#4f7790"/>
+  </g>
+
+  <!-- Official Windillion Pixel Variometer Logo (scaled 5x from 15x15) -->
+  <g transform="translate(44, 48) scale(5)" shape-rendering="crispEdges">
+    <rect width="15" height="15" fill="#1b3144"/>
+    <path d="M0 0h15v1H1v14H0Z" fill="#96bdd4"/>
+    <path d="M1 14h14v1H1ZM14 1h1v13h-1Z" fill="#3c5e75"/>
+    <path d="M2 2h1v1H2Zm10 0h1v1h-1ZM2 12h1v1H2Zm10 0h1v1h-1Z" fill="#7aa3bc"/>
+    <path d="M5 2h5v1H5ZM4 3h1v1H4Zm6 0h1v1h-1ZM3 4h1v1H3Zm8 0h1v1h-1ZM2 5h1v5H2Zm10 0h1v5h-1ZM3 10h1v1H3Zm8 0h1v1h-1ZM4 11h1v1H4Zm6 0h1v1h-1ZM5 12h5v1H5Z" fill="#4f7790"/>
+    <path d="M5 3h5v1h1v1h1v5h-1v1h-1v1H5v-1H4v-1H3V5h1V4h1Z" fill="#0b1926"/>
+    <path d="M7 3h1v1H7ZM4 4h1v1H4ZM3 7h1v1H3Zm8 0h1v1h-1Z" fill="#8fb7ce"/>
+    <path d="M4 10h1v1H4Zm6 0h1v1h-1ZM7 11h1v1H7Z" fill="#4d738b"/>
+    <rect x="6" y="8" width="1" height="1" fill="#5f879f"/>
+    <rect x="7" y="7" width="1" height="1" fill="#b8d6e6"/>
+    <rect x="8" y="6" width="1" height="1" fill="#cde6f5"/>
+    <rect x="9" y="5" width="1" height="1" fill="#e4f3fc"/>
+    <rect x="10" y="4" width="1" height="1" fill="#ffffff"/>
+  </g>
+
+  <!-- Title typography -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <text x="148" y="54" font-size="11" letter-spacing="3" fill="#b8d6e6">PIXEL-ART FLIGHT TRIVIA</text>
+    <!-- Crisp pixel drop shadow matching --ui-title-shadow -->
+    <text x="149" y="101" font-size="44" font-weight="800" letter-spacing="3" fill="#06101a">1 IN A WINDILLION</text>
+    <text x="146" y="98" font-size="44" font-weight="800" letter-spacing="3" fill="#f8fcff">1 IN A WINDILLION</text>
+    <text x="148" y="128" font-size="13" letter-spacing="1.6" fill="#bdd2e0">THINK BEYOND THE OBVIOUS.  FLY BEYOND THE ORDINARY.</text>
+  </g>
+
+  <!-- Right-hand cockpit telemetry strip -->
+  <g transform="translate(866, 38)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="290" height="62" fill="#12202d" opacity="0.88"/>
+    <rect width="290" height="2" fill="#b8d6e6"/>
+    <rect x="0" y="61" width="290" height="1" fill="#48667d"/>
+    <rect x="0" y="0" width="1" height="62" fill="#48667d"/>
+    <rect x="289" y="0" width="1" height="62" fill="#48667d"/>
+    <line x1="97" y1="12" x2="97" y2="50" stroke="#314c62" stroke-width="1"/>
+    <line x1="194" y1="12" x2="194" y2="50" stroke="#314c62" stroke-width="1"/>
+
+    <text x="48" y="24" text-anchor="middle" font-size="9" letter-spacing="1.6" fill="#8fb7ce">CEILING</text>
+    <text x="48" y="45" text-anchor="middle" font-size="15" font-weight="700" fill="#ffd45c">32,000 m</text>
+
+    <text x="145" y="24" text-anchor="middle" font-size="9" letter-spacing="1.6" fill="#8fb7ce">BIOMES</text>
+    <text x="145" y="45" text-anchor="middle" font-size="15" font-weight="700" fill="#eef5fa">10</text>
+
+    <text x="242" y="24" text-anchor="middle" font-size="9" letter-spacing="1.6" fill="#8fb7ce">TOPICS</text>
+    <text x="242" y="45" text-anchor="middle" font-size="15" font-weight="700" fill="#50f5b0">100</text>
+  </g>
+</svg>
