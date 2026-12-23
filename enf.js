@@ -42,7 +42,7 @@ const g=buf.getContext('2d');
 let W=640,H=360;
 let frameImg=null,rgba=null,occ=null;
 let clock=0,playing=false,wasOn=false,wind=0,attitude=null;
-let lastAlt=0,lastLight={},lastViewW=640,lastViewH=360,lastViewer=false,lastWaterY=0,lastBankY=0;
+let lastAlt=0,lastLight={},lastViewW=640,lastViewH=360,lastViewer=false,lastWaterY=0,lastBankY=0,lastCam=null;
 let riverMask=null,bankLine=null,smoothBank=null;
 const planeBuf=make(1,1),planeCtx=planeBuf.getContext('2d',{willReadFrequently:true});
 const reflectionBuf=make(1,1),reflectionCtx=reflectionBuf.getContext('2d');
@@ -2268,6 +2268,7 @@ function scene(out,w,h,alt,time,s={},weather={},viewer=false){
  if(!viewer)previousZ=z;
  const anchor=viewer&&preview?preview.anchor:gameCliffX;
  const cam=enfCamera(W,H,z,time,anchor,viewer);
+ lastCam=cam;
  lastWaterY=(cam.mid+cam.focus*(cam.eye-PLATEAU_Y)/(cam.offset+21))*(h/H);
  drawTerrain(cam,s,time,snowAmt,wetDark,z);
  const midBank=smoothBank?smoothBank[min(W-1,max(0,R(W*.48)))]:H;
@@ -2337,20 +2338,45 @@ function overlay(out,w,h,alt,time,s={}){
   if(a<.01)continue;
   const edge=i%3,r=d.seed;
   const size=rand(r+7),b=size>.76?4:size>.36?3:2;
-  const u=edge===0?.10+rand(r+3)*.8:edge===1?.03+rand(r+5)*.088:.89+rand(r+6)*.09;
-  const v=edge===0?.94+rand(r+12)*.04:.48+rand(r+22)*.42;
-  const x=R(u*w/px-2*q*(.4+breeze))*px;
-  const y=R(v*h/px+q*q*(edge===0?2:size*9))*px;
+  const u=edge===0?.18+rand(r+3)*.8:edge===1?.08+rand(r+5)*.14:.82+rand(r+6)*.16;
+  const v=edge===0?.86+rand(r+12)*.10:.42+rand(r+22)*.48;
+  // Brief cling, then ~100 km/h slipstream shears river spray backward-left and slightly down
+  const slip=max(0,q-.14)/.86,glide=slip*slip;
+  const x=R(u*w/px-glide*(15+10*breeze+6*size)-q*1.8)*px;
+  const y=R(v*h/px+glide*(edge===0?1.4:1.8+size*3.2))*px;
   const rect=(dx,dy,bw,bh,col,alpha)=>{
    out.fillStyle=col;out.globalAlpha=a*alpha;out.fillRect(x+dx*px,y+dy*px,bw*px,bh*px);
   };
+  if(slip>.08){
+   const trail=min(5,1+R(slip*(2.6+size*2.4)));
+   for(let j=1;j<=trail;j++){
+    rect(b+j-1,-R(j*.22),1,max(1,b-2),'#b8dce6',.32*(1-j/(trail+1)));
+   }
+  }
   rect(0,1,b,b-1,'#143544',.40);
   rect(0,0,b,b-1,night?'#7ba4b4':'#cfe6ec',.44);
   rect(0,0,1,1,'#ffffff',.94);
   if(b>2)rect(1,b-1,b-2,1,'#e6f4f7',.68);
-  if(b===4){rect(-2,-1,1,1,'#d8eef2',.50);rect(1,-R(q*3),1,1,'#a8ccd4',.28);}
+  if(b===4){rect(b,-1,1,1,'#d8eef2',.48);rect(b+1,-1,1,1,'#a8ccd4',.26);}
  }
  out.restore();
+}
+function waterSurface(w,h){
+ if(!lastCam||lastAlt>52)return null;
+ const fade=(1-sm(0,48,lastAlt))*sm(.10,.62,lastCam.near);
+ if(fade<.02)return null;
+ const sy=h/H,sx=w/W;
+ const eyeAbove=max(1.8,lastCam.eye-PLATEAU_Y);
+ return {
+  mid:lastCam.mid*sy,eye:eyeAbove,f:lastCam.focus*sy,X:lastCam.along,
+  dMin:max(5,lastCam.offset-10),dMax:lastCam.offset+46,
+  yMin:lastBankY,fade,
+  isWater:(_wx,_d,pxX,pxY)=>{
+   if(!riverMask)return true;
+   const ix=min(W-1,max(0,R(pxX/sx))),iy=min(H-1,max(0,R(pxY/sy)));
+   return riverMask[iy*W+ix]===1;
+  }
+ };
 }
 
 // Low-flight glider + Maldives-grade contact shadow, rippled river reflection & crisp visible wake spray
@@ -2555,6 +2581,7 @@ return {
  sky,
  scene,
  overlay,
+ waterSurface,
  seekAltitude,
  update,
  showFlight,

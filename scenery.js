@@ -700,148 +700,424 @@ function v164AirEffects(t,x,y,dt,power,down,phase){if(reduce||power<.02)return;c
   if(!goldLift)return;
  }
  ctx.save();const count=down?24:Math.round(10+flightScore/5),strength=down?Math.sin(Math.PI*phase):power*(flightScore/100);for(let i=0;i<count;i++){const r=rand(i+41),f=(t*(.55+r*.5)+rand(i+73))%1;let xx,yy,len;if(down){xx=x+k*45+W*.10-f*W*.32;yy=y+(rand(i+17)-.5)*H*.16+Math.sin(f*8+i)*H*.018;len=4+r*13;}else{xx=x+(rand(i+17)-.5)*W*.24-f*W*.065;yy=y+H*.20*(1-f)+k*3;len=3+r*9;}ctx.globalAlpha=strength*Math.sin(Math.PI*f)*(.35+r*.4);const c=toneMeta(flightScore)[1];if(down){line([[xx,yy],[xx-len*.55,yy+2],[xx-len,yy+1]],c,1);if(i%5===0){rect(xx,yy-2,3,2,c);rect(xx-4,yy-3,2,1,c);}}else{line([[xx,yy],[xx-2,yy+len*.5],[xx-4,yy+len]],c,gold?2:1);}}ctx.restore();}
-let precipTravel206=[0,0,0],waterDrops206=[],waterDropSeed206=41,waterDropBiome206='';
-function pixelRain206(x0,y0,dx,dy,color,clipY=1e9){
+let precipTravel206=[0,0,0,0,0,0],rainDrops206=[],waterSplashes206=[],waterDropSeed206=41,waterDropBiome206='',rainStepStamp206=-1;
+// Relative precipitation velocity in the side-view chase camera frame (~100 km/h airspeed rightwards).
+// Rain falls at ~7-10 m/s while the glider & camera move ~28 m/s through the air mass,
+// so raindrops always sweep sharply from upper-right to lower-left (never vertically).
+function rainVelocity206(w,storm,t){
+ const wind=w?.wind||0,gust=Math.max(0,(w?.gust||0)-wind)*(.5+.5*Math.sin(t*2.4));
+ const windEff=wind+gust;
+ const shear=Math.sin(((w?.direction??270)*Math.PI)/180)*windEff*.32;
+ const rainAmt=w?.rain||0,snowAmt=w?.snow||0;
+ const vx=Math.max(290,(storm?615:485)+windEff*1.45+shear);
+ const vy=storm?360:240+rainAmt*65;
+ const snowVx=Math.max(155,215+windEff*1.1+shear*.45);
+ const snowVy=52+snowAmt*24;
+ return {vx,vy,slopeX:vx/vy,snowVx,snowVy};
+}
+function pixelRain206(x0,y0,dx,dy,color,clipY=1e9,headColor=null){
  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))));
  ctx.fillStyle=v16Shade(color);
+ let lx=Math.round(x0),ly=Math.round(y0);
  for(let s=0;s<=steps;s++){
   const f=s/steps,py=Math.round(y0+dy*f);
   if(py>clipY)break;
-  ctx.fillRect(Math.round(x0+dx*f),py,1,1);
+  lx=Math.round(x0+dx*f);ly=py;
+  ctx.fillRect(lx,ly,1,1);
+ }
+ if(headColor&&ly<=clipY){
+  ctx.fillStyle=v16Shade(headColor);
+  ctx.fillRect(lx,ly,1,1);
  }
 }
 function waterSurface206(t){
  const id=typeof activeBiome!=='undefined'&&activeBiome?activeBiome.id:null;
- if(!id||typeof depth==='undefined'||depth>85)return null;
+ if(!id||typeof depth==='undefined'||depth>96)return null;
  const f=typeof WindWorld!=='undefined'?WindWorld.lens(W,H):H*.65;
  if(id==='water'&&window.Maldives){
-  const m=window.Maldives;
-  return {id,mid:H*(.25+.155*m.close(depth)),eye:depth+1.5,f,X:m.time*(100/3.6),dMin:4.5,dMax:82,fade:1-ease(depth/78)};
+  const m=window.Maldives,mid=H*(.25+.25*m.close(depth));
+  return {
+   id,mid,eye:depth+1.5,f,X:m.time*(100/3.6),speedMps:100/3.6,
+   dMin:6,dMax:135,yMin:mid+4,fade:1-ease(depth/92),
+   palette:{trough:'#054d69',foam:'#f6feff',ring:'#c8f5ff',drop:'#e2f7ff'}
+  };
  }
  if(id==='pantanal'&&window.Horizons043?.pantanal){
-  const p=window.Horizons043.pantanal;
-  return {id,mid:H*p.midAt(depth),eye:p.cameraEye(depth),f,X:p.time*(100/3.6),dMin:4.2,dMax:p.flooded?44:24,fade:1-ease(depth/72)};
+  const p=window.Horizons043.pantanal,mid=H*p.midAt(depth);
+  return {
+   id,mid,eye:p.cameraEye(depth),f,X:p.time*(100/3.6),speedMps:100/3.6,
+   dMin:5.5,dMax:p.flooded?75:52,yMin:mid+4,fade:1-ease(depth/78),
+   palette:{trough:'#13332e',foam:'#eaf8f3',ring:'#a6d6ce',drop:'#d2eaed'}
+  };
  }
  if(id==='snow'&&window.Antarctica){
-  const a=window.Antarctica;
-  return {id,mid:H*a.midAt(depth),eye:a.cameraEye(depth),f,X:a.time*(100/3.6),dMin:4.2,dMax:48,fade:1-ease(depth/72)};
+  const a=window.Antarctica,mid=H*a.midAt(depth);
+  return {
+   id,mid,eye:a.cameraEye(depth),f,X:a.time*(100/3.6),speedMps:100/3.6,
+   dMin:6,dMax:68,yMin:mid+4,fade:1-ease(depth/76),
+   isWater:(wx,d)=>d<(a.shelfEdge?a.shelfEdge(wx)-15:52),
+   palette:{trough:'#071d36',foam:'#f0f9ff',ring:'#a4d7ee',drop:'#d6edf8'}
+  };
  }
- if(id==='urban'&&window.Tokio048){
-  const tk=window.Tokio048;
-  return {id,mid:H*(.25+.17*tk.close(depth)),eye:depth+2.4,f,X:t*(100/3.6),dMin:4.5,dMax:44,fade:1-ease(depth/65)};
+ if(id==='urban'&&window.Tokio048?.waterSurface){
+  const ws=window.Tokio048.waterSurface(W,H);
+  if(!ws)return null;
+  return {
+   id,...ws,speedMps:22.5,
+   palette:{trough:'#0b2a3c',foam:'#edfaff',ring:'#98d3e6',drop:'#d4ebf4'}
+  };
  }
- if(id==='enf'&&window.EvergreenForest&&depth<42){
-  const ef=window.EvergreenForest;
-  return {id,mid:H*(.25+.16*ef.close(depth)),eye:depth+2.2,f,X:ef.time*(100/3.6),dMin:4.5,dMax:26,fade:1-ease(depth/40)};
+ if(id==='enf'&&window.EvergreenForest?.waterSurface){
+  const ws=window.EvergreenForest.waterSurface(W,H);
+  if(!ws)return null;
+  return {
+   id,...ws,speedMps:100/3.6,
+   palette:{trough:'#0c2f36',foam:'#eefbff',ring:'#9ed6dc',drop:'#d6eef2'}
+  };
+ }
+ if(id==='barren'&&window.GrandCanyon?.waterSurface){
+  const ws=window.GrandCanyon.waterSurface(W,H);
+  if(!ws)return null;
+  return {
+   id,...ws,
+   palette:{trough:'#1c4747',foam:'#f0f8ef',ring:'#9fd2c6',drop:'#d4ece6'}
+  };
  }
  return null;
 }
-function waterRain206(t,dt,rain,vx,vy,storm){
- const ws=waterSurface206(t);
- if(!ws||rain<.015||ws.fade<.02){waterDrops206.length=0;return;}
- if(waterDropBiome206!==ws.id){waterDrops206.length=0;waterDropBiome206=ws.id;}
- const nextR=()=>{waterDropSeed206=(waterDropSeed206*1664525+1013904223)>>>0;return waterDropSeed206/4294967296;};
- const target=Math.round((24+rain*(storm?78:48))*ws.fade);
- const spawnDrop=(phase=0)=>{
-  // Bias depth toward the foreground so close pixel splashes & rings are crisp and readable
-  const u=nextR();
-  const d=ws.dMin+(ws.dMax-ws.dMin)*(u*u);
-  const halfSpan=W*.65*d/ws.f;
-  return {
-   wx:ws.X+(nextR()*2.1-.95)*halfSpan,
-   d,u:phase,
-   rate:1.45+nextR()*.85+(storm?.35:0),
-   big:nextR()<.35
-  };
- };
- while(waterDrops206.length<target)waterDrops206.push(spawnDrop(nextR()));
- if(waterDrops206.length>target)waterDrops206.length=target;
+function nextWaterRand206(){
+ waterDropSeed206=(waterDropSeed206*1664525+1013904223)>>>0;
+ return waterDropSeed206/4294967296;
+}
+// Shared water-impact API so BOTH unified air rain AND droplets shed off the glider trigger real world-anchored splashes
+const waterRain206Api={
+ planeWaterY(planeX,planeY,k){
+  const ws=waterSurface206(weather206Clock);
+  if(!ws||ws.fade<.05||(typeof depth!=='undefined'&&depth>24))return null;
+  const wy=ws.mode==='band'?(planeY+(14+8*(typeof depth!=='undefined'?depth:0))*k):(ws.mid+ws.eye*9.7*k);
+  if(ws.mode==='band'){
+   if(wy<ws.yMin+2||wy>ws.yMax-1)return null;
+   return wy;
+  }
+  const minY=(ws.yMin??ws.mid+4)+2;
+  if(wy<minY||wy>=H-1)return null;
+  if(ws.isWater){
+   const dEst=Math.max(ws.dMin,Math.min(ws.dMax,ws.f*ws.eye/Math.max(6,wy-ws.mid)));
+   const wxEst=ws.X+(planeX-W*.5)*dEst/ws.f;
+   if(!ws.isWater(wxEst,dEst,planeX,wy))return null;
+  }
+  return wy;
+ },
+ triggerSplash(sx,sy,fromPlane=false){
+  const ws=waterSurface206(weather206Clock);
+  if(!ws||ws.fade<.02)return false;
+  if(waterDropBiome206!==ws.id){waterSplashes206.length=0;waterDropBiome206=ws.id;}
+  if(waterSplashes206.length>=140)waterSplashes206.shift();
+  const rate=(fromPlane?1.15:1.35)+nextWaterRand206()*.55;
+  if(ws.mode==='band'){
+   if(sy<ws.yMin||sy>ws.yMax)return false;
+   const u=w206clamp((sy-ws.yMin)/Math.max(1,ws.yMax-ws.yMin));
+   waterSplashes206.push({
+    band:true,sx,sy,p:0,rate,sc:(.78+u*.68)*(fromPlane?1.1:1),big:fromPlane||nextWaterRand206()<.42,fromPlane
+   });
+   return true;
+  }
+  if(sy<(ws.yMin??ws.mid+3)||sy>=H+2)return false;
+  const d=Math.max(ws.dMin,Math.min(ws.dMax,ws.f*ws.eye/Math.max(4,sy-ws.mid)));
+  const wx=ws.X+(sx-W*.5)*d/ws.f;
+  if(ws.isWater&&!ws.isWater(wx,d,sx,sy))return false;
+  waterSplashes206.push({
+   band:false,wx,d,p:0,rate,big:fromPlane||nextWaterRand206()<.42,fromPlane
+  });
+  return true;
+ }
+};
+if(typeof window!=='undefined')window.waterRain206Api=waterRain206Api;
 
+function drawWaterSplashes206(t,dt,rain,storm){
+ const ws=waterSurface206(t);
+ if(!ws||rain<.015||ws.fade<.02){waterSplashes206.length=0;return;}
+ if(waterDropBiome206!==ws.id){waterSplashes206.length=0;waterDropBiome206=ws.id;}
  const s0=v16Scene||{night:0,dusk:0,dawn:0,warm:0};
  const night=s0.night||0,warm=((s0.dusk||0)*.28+(s0.dawn||0)*.14)*(s0.warm||0);
- const tintW=hex=>rgb(mix(mix(hexRGB(hex),[255,194,138],warm),[46,72,102],night*.72));
- const colDrop=tintW('#cde7f2'),colFoam=tintW('#eaf9ff'),colRing=tintW('#8ec5d9');
- const slopeX=vx/Math.max(60,vy);
- const fallH=storm?62:44;
+ const tintW=hex=>rgb(mix(mix(hexRGB(hex),[255,194,138],warm),[34,58,86],night*.74));
+ const pal=ws.palette||{trough:'#083b52',foam:'#f2fdff',ring:'#b4eaf7',drop:'#daf4ff'};
+ const colFoam=tintW(pal.foam),colRing=tintW(pal.ring),colTrough=tintW(pal.trough);
  const diam=12742000;
+ const px=Math.max(1,Math.round(H/360));
 
  ctx.save();
- for(let i=0;i<waterDrops206.length;i++){
-  const dr=waterDrops206[i];
+ for(let i=waterSplashes206.length-1;i>=0;i--){
+  const cur=waterSplashes206[i];
   if(!reduce&&dt>0){
-   dr.u+=dt*dr.rate;
-   if(dr.u>=1)waterDrops206[i]=spawnDrop(0);
+   cur.p+=dt*cur.rate;
+   if(cur.band)cur.sx-=ws.speedPx*dt;
+   if(cur.p>=1){waterSplashes206.splice(i,1);continue;}
   }
-  const cur=waterDrops206[i];
-  const tx=W*.5+(cur.wx-ws.X)*ws.f/cur.d;
-  const ty=ws.mid+ws.f*ws.eye/cur.d+ws.f*cur.d/diam;
-  if(ty<ws.mid+2||ty>=H+4||tx<-18||tx>W+18){
-   if(!reduce&&dt>0&&tx<-18)waterDrops206[i]=spawnDrop(nextR()*.35);
-   continue;
-  }
-  const sc=Math.max(.55,Math.min(2.1,14/cur.d));
-  const ix=Math.round(tx),iy=Math.round(ty);
-
-  if(cur.u<.42){
-   // Phase 1: Falling pixel raindrop aimed straight at exact water impact point (tx, ty)
-   const rem=(.42-cur.u)/.42;
-   const hy=ty-rem*fallH*sc;
-   const hx=tx+rem*fallH*sc*slopeX;
-   const len=(storm?11:7)*Math.min(1.4,sc);
-   const sdx=-slopeX*len,sdy=len;
-   ctx.globalAlpha=ws.fade*(.38+.36*rain);
-   pixelRain206(hx-sdx,hy-sdy,sdx,sdy,colDrop,iy);
-  }else{
-   // Phase 2: Exact water-surface contact -> pixel splash crown + expanding perspective-flattened ripple ring!
-   const p=(cur.u-.42)/.58;
-   // 2a) Pixel splash crown (first ~34% of splash lifetime)
-   if(p<.36){
-    const sp=p/.36;
-    const hJet=Math.max(1,Math.round(Math.sin(sp*Math.PI)*(cur.big?3.2:2.2)*sc));
-    const spread=Math.max(1,Math.round((.6+sp*2.6)*sc));
-    const sideH=Math.max(1,Math.round(Math.sin(sp*Math.PI)*(cur.big?2.2:1.5)*sc));
-    ctx.globalAlpha=ws.fade*(1-sp*.55)*(.58+.36*rain);
-    ctx.fillStyle=colFoam;
-    ctx.fillRect(ix,iy-hJet,1,hJet);
-    ctx.fillRect(ix-spread,iy-sideH,1,1);
-    ctx.fillRect(ix+spread,iy-sideH,1,1);
+  let tx,ty,sc;
+  if(cur.band){
+   tx=cur.sx;ty=cur.sy;sc=cur.sc*px;
+   if(ty<ws.yMin||ty>ws.yMax||tx<-28||tx>W+28){
+    if(!reduce&&dt>0&&tx<-28)waterSplashes206.splice(i,1);
+    continue;
    }
-   // 2b) Expanding perspective-foreshortened pixel ripple ring anchored in world water coordinates
-   const rx=(1.4+p*(cur.big?9.5:7.0))*sc;
-   const ry=Math.max(1,rx*.25);
-   const ringA=ws.fade*(1-p)*(1-p*.3)*(.52+.36*rain);
-   if(ringA>.03){
-    const pts=Math.max(8,Math.min(24,Math.round(rx*3.2)));
-    for(let j=0;j<pts;j++){
-     const ang=j/pts*Math.PI*2;
-     const px0=Math.round(tx+Math.cos(ang)*rx);
-     const py0=Math.round(ty+Math.sin(ang)*ry);
-     ctx.globalAlpha=ringA*(Math.sin(ang)>0?1:.62);
-     ctx.fillStyle=Math.sin(ang)>0?colFoam:colRing;
-     ctx.fillRect(px0,py0,1,1);
-    }
-    // Subtle secondary inner ring on larger/storm impacts
-    if((storm||cur.big)&&p>.26&&p<.82){
-     const r2=(p-.26)*5.5*sc,ry2=Math.max(1,r2*.24);
-     ctx.globalAlpha=ringA*.55;
-     ctx.fillStyle=colRing;
-     for(let j=0;j<10;j++){
-      const ang=j/10*Math.PI*2;
-      ctx.fillRect(Math.round(tx+Math.cos(ang)*r2),Math.round(ty+Math.sin(ang)*ry2),1,1);
-     }
+  }else{
+   tx=W*.5+(cur.wx-ws.X)*ws.f/cur.d;
+   ty=ws.mid+ws.f*ws.eye/cur.d+ws.f*cur.d/diam;
+   if(ty<(ws.yMin??ws.mid+3)||ty>=H+6||tx<-28||tx>W+28){
+    if(!reduce&&dt>0&&tx<-28)waterSplashes206.splice(i,1);
+    continue;
+   }
+   if(ws.isWater&&!ws.isWater(cur.wx,cur.d,tx,ty))continue;
+   sc=Math.max(.65,Math.min(2.25,20/cur.d))*px;
+  }
+  const ix=Math.round(tx),iy=Math.round(ty);
+  const p=cur.p,dot=Math.max(1,Math.round(px*(sc>1.35?1.15:1)));
+  // 1) Impact dimple + crisp pixel splash crown (first 38% of splash lifetime)
+  if(p<.38){
+   const sp=p/.38,arc=Math.sin(sp*Math.PI);
+   const hJet=Math.max(px,Math.round(arc*(cur.big?4.4:3.1)*sc));
+   const spread=Math.max(px,Math.round((.9+sp*3.4)*sc));
+   const sideH=Math.max(px,Math.round(arc*(cur.big?3.0:2.1)*sc));
+   ctx.globalAlpha=ws.fade*(1-sp*.45)*(.58+.28*rain);
+   ctx.fillStyle=colTrough;
+   ctx.fillRect(ix-spread,iy,spread*2+dot,dot);
+   ctx.globalAlpha=ws.fade*(1-sp*.35)*(.80+.18*rain);
+   ctx.fillStyle=colFoam;
+   ctx.fillRect(ix,iy-hJet,dot,hJet);
+   ctx.fillRect(ix-spread,iy-sideH,dot,dot);
+   ctx.fillRect(ix+spread,iy-sideH,dot,dot);
+   if(cur.big&&sp>.22&&sp<.78){
+    ctx.fillRect(ix-Math.round(spread*.55),iy-Math.round(hJet*.75),dot,dot);
+    ctx.fillRect(ix+Math.round(spread*.55),iy-Math.round(hJet*.75),dot,dot);
+   }
+  }
+  // 2) Expanding perspective-foreshortened pixel ripple ring anchored in world water coordinates
+  const rx=(2.2+p*(cur.big?12.2:8.8))*sc;
+  const ry=Math.max(px,rx*.26);
+  const ringA=ws.fade*(1-p)*(1-p*.22)*(.74+.24*rain);
+  if(ringA>.04){
+   const pts=Math.max(10,Math.min(28,Math.round(rx*2.8)));
+   ctx.fillStyle=colTrough;
+   ctx.globalAlpha=ringA*.52;
+   for(let j=0;j<pts;j++){
+    const ang=j/pts*Math.PI*2;
+    if(Math.sin(ang)<0)continue;
+    ctx.fillRect(Math.round(tx+Math.cos(ang)*rx),Math.round(ty+Math.sin(ang)*ry)+dot,dot,dot);
+   }
+   for(let j=0;j<pts;j++){
+    const ang=j/pts*Math.PI*2;
+    const px0=Math.round(tx+Math.cos(ang)*rx);
+    const py0=Math.round(ty+Math.sin(ang)*ry);
+    ctx.globalAlpha=ringA*(Math.sin(ang)>0?1:.72);
+    ctx.fillStyle=Math.sin(ang)>0?colFoam:colRing;
+    ctx.fillRect(px0,py0,dot,dot);
+   }
+   if((storm||cur.big)&&p>.24&&p<.86){
+    const r2=(p-.24)*6.8*sc,ry2=Math.max(px,r2*.25);
+    ctx.globalAlpha=ringA*.65;
+    ctx.fillStyle=colRing;
+    for(let j=0;j<12;j++){
+     const ang=j/12*Math.PI*2;
+     ctx.fillRect(Math.round(tx+Math.cos(ang)*r2),Math.round(ty+Math.sin(ang)*ry2),dot,dot);
     }
    }
   }
  }
  ctx.restore();
 }
-function v16Weather(t,dt){const w=weather206;if(!w)return;
+
+function stepPrecip206(t,dt,w,storm){
+ if(t===rainStepStamp206)return rainVelocity206(w,storm,t);
+ rainStepStamp206=t;
+ const vel=rainVelocity206(w,storm,t);
+ if(!reduce&&dt>0){
+  precipTravel206[0]+=dt*vel.vx;precipTravel206[1]+=dt*vel.vy;
+  precipTravel206[2]+=dt*vel.snowVx;precipTravel206[3]+=dt*vel.snowVy;
+ }
+ return vel;
+}
+
+// Pass 1 (BEHIND glider): Far atmospheric rain & snow layer occluded naturally by the aircraft
+function v16WeatherBack(t,dt){
+ const w=weather206;if(!w)return;
+ if(activeBiome.id==='sahara')return;
+ const storm=v16Scene.kind==='storm';
+ const vel=stepPrecip206(t,dt,w,storm);
+ const {slopeX}=vel;
+ const ws=w.rain>=.015?waterSurface206(t):null;
+ const farClip=ws&&ws.fade>.1?(ws.yMin??ws.mid+4):1e9;
+ ctx.save();
+ if(w.rain>=.001){
+  const fade=w.rain,n=storm?88:44,spd=.46,len=storm?7.5:5.2;
+  for(let i=0;i<n;i++){
+   const strength=w206clamp(fade*n-i);
+   if(strength<=0)continue;
+   const jitter=.82+rand(i)*.36;
+   const xx=((rand(i+3)*W-precipTravel206[0]*spd*jitter)%W+W)%W;
+   const yy=((rand(i+102)*H+precipTravel206[1]*spd*jitter)%H+H)%H;
+   if(yy>farClip)continue;
+   const dy=len*(.82+rand(i+19)*.36),dx=-slopeX*dy;
+   ctx.globalAlpha=strength*fade*(storm?.24:.20);
+   pixelRain206(xx,yy,dx,dy,'#adc6d4',farClip);
+  }
+ }
+ if(w.snow>=.001){
+  const fade=w.snow,count=32;
+  for(let i=0;i<count;i++){
+   const strength=w206clamp(fade*count-i);
+   if(strength<=0)continue;
+   const jitter=.8+rand(i)*.4;
+   const xx=((rand(i+3)*W-precipTravel206[2]*.45*jitter)%W+W)%W;
+   const yy=((rand(i+102)*H+precipTravel206[3]*.45*jitter+Math.sin(t*2.4+i)*4)%H+H)%H;
+   ctx.globalAlpha=strength*fade*.42;
+   rect(xx,yy,1,1,'#dfe9ec');
+  }
+ }
+ ctx.restore();
+}
+
+// Spawn a unified mid/near raindrop that can genuinely collide with the glider AND water surfaces
+function spawnUnifiedRain206(nearLayer,storm,ws,scatter=false){
+ const r1=nextWaterRand206(),r2=nextWaterRand206(),r3=nextWaterRand206();
+ const spd=(nearLayer?1.46:.96)*(.84+r1*.32);
+ const len=(nearLayer?(storm?18:12.5):(storm?13:9))*(.82+r2*.36);
+ let targetY=H+24;
+ if(ws&&ws.fade>.05){
+  if(ws.mode==='band'){
+   targetY=ws.yMin+(ws.yMax-ws.yMin)*(.06+.90*r3);
+  }else{
+   const u=nearLayer?(r3*.52):(.18+.82*r3);
+   const d=ws.dMin+(ws.dMax-ws.dMin)*(u*u);
+   targetY=ws.mid+ws.f*ws.eye/d;
+  }
+ }
+ let x,y;
+ if(scatter){
+  x=nextWaterRand206()*(W+80)-20;
+  y=nextWaterRand206()*Math.min(H,targetY);
+ }else if(nextWaterRand206()<.58){
+  // Enter from top edge (shifted right to compensate for steep backward flight angle)
+  x=nextWaterRand206()*(W*1.35);
+  y=-len-nextWaterRand206()*18;
+ }else{
+  // Enter from right edge
+  x=W+6+nextWaterRand206()*28;
+  y=nextWaterRand206()*Math.min(H*.92,targetY);
+ }
+ return {x,y,spd,len,near:nearLayer,targetY};
+}
+
+// Pass 2 (AIRCRAFT PLANE + FOREGROUND): Unified mid-layer rain (real glider & water hits!),
+// near-layer foreground rain, world-anchored water splashes & storm flashes
+function v16WeatherFront(t,dt){
+ const w=weather206;if(!w)return;
  if(activeBiome.id==='sahara'){dust043(t,dt,w);return}
- const storm=v16Scene.kind==='storm',side=Math.sin(w.direction*Math.PI/180)*(w.wind+Math.max(0,(w.gust||0)-w.wind)*(.5+.5*Math.sin(t*2.4)));
- const vx=45+side*1.7,vy=storm?412:221+w.rain*80;precipTravel206[0]+=dt*vx;precipTravel206[1]+=dt*vy;precipTravel206[2]+=dt*25;
+ const storm=v16Scene.kind==='storm';
+ const vel=stepPrecip206(t,dt,w,storm);
+ const {vx,vy,slopeX}=vel;
  const rainAmt=w206clamp((w.rain||0)*(storm?1.35:1));
- if(rainAmt>=.015)waterRain206(t,dt,rainAmt,vx,vy,storm);
- ctx.save();for(const snow of [false,true]){const fade=snow?w.snow:w.rain;if(fade<.001)continue;const count=snow?75:storm?285:117;for(let i=0;i<count;i++){const strength=w206clamp(fade*count-i);if(strength<=0)continue;const xx=((rand(i+3)*W-precipTravel206[0]*(snow?.35:1))%W+W)%W,yy=(rand(i+102)*H+precipTravel206[snow?2:1]*(.7+rand(i)*.6))%H;ctx.globalAlpha=strength*fade*(snow?.82:.48);if(snow)rect(xx+Math.sin(t+i)*3,yy,i%7===0?2:1,2,'#edf3f4');else{const len=storm?14:8;pixelRain206(xx,yy,-vx/vy*len,len,'#d2e5eb');}}}ctx.restore();if(v16Scene.kind==='storm'&&!reduce&&w.rain>.08){const cycle=Math.floor(t/12),f=t%12;if(f<.11||f>.27&&f<.35){ctx.fillStyle=`rgba(215,231,255,${.20*w.rain})`;ctx.fillRect(0,0,W,H);if(f<.11)v16Thunder(cycle);}}}
+ const ws=rainAmt>=.015?waterSurface206(t):null;
+
+ if(w.rain>=.001){
+  const fade=w.rain;
+  const midTarget=Math.round((storm?128:66)*fade);
+  const nearTarget=Math.round((storm?84:38)*fade);
+  const total=midTarget+nearTarget;
+  while(rainDrops206.length<total){
+   const isNear=rainDrops206.length>=midTarget;
+   rainDrops206.push(spawnUnifiedRain206(isNear,storm,ws,true));
+  }
+  if(rainDrops206.length>total)rainDrops206.length=total;
+
+  const pr=typeof window!=='undefined'?window.planeRain206:null;
+  const canHitPlane=!!(pr&&pr.active);
+  const pxHit=Math.max(1,Math.round(H/360));
+
+  ctx.save();
+  for(let i=0;i<rainDrops206.length;i++){
+   const d=rainDrops206[i];
+   d.near=i>=midTarget;
+   const prevX=d.x,prevY=d.y;
+   if(!reduce&&dt>0){
+    d.x-=vx*d.spd*dt;
+    d.y+=vy*d.spd*dt;
+   }
+   const dy=d.len,dx=-slopeX*dy;
+   const xTail=d.x-dx,yTail=d.y-dy;
+   const col=d.near?'#dceef6':'#c4dce8';
+   const head=d.near?'#ffffff':'#e2f2fa';
+   const alpha=fade*(d.near?(storm?.52:.46):(storm?.38:.34));
+
+   // 1) Real aircraft collision (mid-layer drops hit fuselage, canopy & wings, stopping cleanly on contact!)
+   if(!d.near&&canHitPlane){
+    const hit=pr.testHit(prevX-dx*.45,prevY-dy*.45,d.x,d.y);
+    if(hit){
+     // Draw the rain streak terminating precisely on the glider's upper surface
+     ctx.globalAlpha=alpha;
+     pixelRain206(xTail,yTail,hit.x-xTail,hit.y-yTail,col,hit.y,head);
+     // Crisp 1-frame impact micro-splash pixel right on the aircraft skin
+     ctx.globalAlpha=Math.min(1,alpha*1.9);
+     ctx.fillStyle='#f4fcff';
+     ctx.fillRect(Math.round(hit.x),Math.round(hit.y)-pxHit,pxHit,pxHit);
+     ctx.fillRect(Math.round(hit.x)-pxHit,Math.round(hit.y)-pxHit,pxHit,pxHit);
+     if(pr.impacts.length<18)pr.impacts.push(hit);
+     rainDrops206[i]=spawnUnifiedRain206(false,storm,ws,false);
+     continue;
+    }
+   }
+
+   // 2) Real water-surface collision (stops cleanly at water surface & spawns exact splash + ripple!)
+   if(ws&&d.targetY<H+4&&d.y>=d.targetY){
+    const denom=Math.max(.01,d.y-prevY);
+    const frac=w206clamp((d.targetY-prevY)/denom);
+    const hitX=prevX+(d.x-prevX)*frac;
+    ctx.globalAlpha=alpha;
+    pixelRain206(xTail,yTail,hitX-xTail,d.targetY-yTail,col,d.targetY,head);
+    if(hitX>=-8&&hitX<=W+8)waterRain206Api.triggerSplash(hitX,d.targetY,false);
+    rainDrops206[i]=spawnUnifiedRain206(d.near,storm,ws,false);
+    continue;
+   }
+
+   if(d.y>H+20||d.x<-30){
+    rainDrops206[i]=spawnUnifiedRain206(d.near,storm,ws,false);
+    continue;
+   }
+   ctx.globalAlpha=alpha;
+   pixelRain206(xTail,yTail,dx,dy,col,ws?d.targetY:1e9,head);
+  }
+  ctx.restore();
+ }else if(rainDrops206.length){
+  rainDrops206.length=0;
+ }
+
+ // Draw active world-anchored water splashes & expanding ripples (from BOTH air rain & aircraft shedding!)
+ if(rainAmt>=.015)drawWaterSplashes206(t,dt,rainAmt,storm);
+
+ // Mid & near snow layers in front of/around the aircraft
+ if(w.snow>=.001){
+  ctx.save();
+  const fade=w.snow,count=60;
+  for(let i=0;i<count;i++){
+   const strength=w206clamp(fade*count-i);
+   if(strength<=0)continue;
+   const near=i%2===1,spd=near?1.48:.92;
+   const jitter=.8+rand(i+50)*.4;
+   const xx=((rand(i+53)*W-precipTravel206[2]*spd*jitter)%W+W)%W;
+   const yy=((rand(i+152)*H+precipTravel206[3]*spd*jitter+Math.sin(t*2.4+i)*4)%H+H)%H;
+   ctx.globalAlpha=strength*fade*(near?.86:.68);
+   const sz=near&&i%4===1?2:1;
+   rect(xx,yy,sz,sz,'#edf3f4');
+   if(near&&sz===2){ctx.globalAlpha*=.38;rect(xx+2,yy,2,1,'#d5e6ee');}
+  }
+  ctx.restore();
+ }
+ if(v16Scene.kind==='storm'&&!reduce&&w.rain>.08){const cycle=Math.floor(t/12),f=t%12;if(f<.11||f>.27&&f<.35){ctx.fillStyle=`rgba(215,231,255,${.20*w.rain})`;ctx.fillRect(0,0,W,H);if(f<.11)v16Thunder(cycle);}}
+}
+function v16Weather(t,dt){
+ v16WeatherBack(t,dt);
+ v16WeatherFront(t,dt);
+}
 let v16Audio=null,v16LastThunder=-1;addEventListener('pointerdown',()=>{try{if(!v16Audio)v16Audio=new (window.AudioContext||window.webkitAudioContext)();if(v16Audio.state==='suspended')v16Audio.resume().catch(()=>{});}catch{}},{once:true});
 function v16Thunder(c){if(!v16Audio||v16Audio.state!=='running'||c===v16LastThunder)return;v16LastThunder=c;try{const a=v16Audio,b=a.createBuffer(1,a.sampleRate*2,a.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<d.length;i++){v=(v+(Math.random()-.5)*.1)*.98;d[i]=v*Math.sin(Math.PI*i/d.length)*.5;}const src=a.createBufferSource(),g=a.createGain();src.buffer=b;g.gain.value=.18;src.connect(g).connect(a.destination);src.start(a.currentTime+.55);}catch{}}
 /* Region-specific ground features, placed on the same world surface as vegetation. */
@@ -921,40 +1197,192 @@ let trails206=[[],[]],trailTime206=-1,trailW206=0,trailH206=0,trailGold206=0,tra
 function drawTrails206(tips,t,roll,force){if(reduce)return;const screen=document.body.dataset.screen;if(screen!==trailScreen206||W!==trailW206||H!==trailH206||t-trailTime206>.3){trails206=[[],[]];trailTime206=t;trailW206=W;trailH206=H;trailScreen206=screen;}const dt=Math.max(0,Math.min(.05,t-trailTime206));if(dt===0&&trails206[0].length)return;trailTime206=t;const w=weather206||{humidity:60},gold=screen==='game'&&coat195.gold;trailGold206=w206mix(trailGold206,gold?1:0,1-Math.exp(-dt*5));const target=gold?.9:w206clamp((w.humidity-55)/35)*w206clamp(.22+Math.abs(roll)*2.5+force*.65);trailAlpha206=w206mix(trailAlpha206,target,1-Math.exp(-dt*3));
  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';const rgbc=[255,Math.round(w206mix(255,201,trailGold206)),Math.round(w206mix(255,66,trailGold206))];for(let i=0;i<2;i++){const a=trails206[i];for(const p of a){p.x-=W*.29*dt;p.age+=dt;}while(a.length&&(a[0].age>1.15||a.length>90))a.shift();a.push({x:tips[i][0],y:tips[i][1],age:0});for(let j=1;j<a.length;j++){const p=a[j-1],q=a[j],alpha=trailAlpha206*Math.pow(1-p.age/1.16,1.7);if(alpha<.005)continue;ctx.strokeStyle=`rgba(${rgbc.join(',')},${alpha})`;ctx.lineWidth=.85;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();}}ctx.restore();}
 let drops206=[],dropCredit206=0,dropSize206='';
+// Edge-biased spawn so canopy/lens water frames the outer glass while keeping center glider & UI clear.
+function spawnEdgeLensPos206(w,h,rnd=Math.random){
+ const zone=rnd();
+ if(zone<.36)return {x:w*(.76+rnd()*.22),y:h*(.04+rnd()*.90)};      // Right rim (windward entry for rivulets)
+ if(zone<.58)return {x:w*(.04+rnd()*.20),y:h*(.05+rnd()*.88)};      // Left rim
+ if(zone<.79)return {x:w*(.10+rnd()*.86),y:h*(.02+rnd()*.20)};      // Top rim & corners
+ if(zone<.95)return {x:w*(.10+rnd()*.86),y:h*(.77+rnd()*.20)};      // Bottom rim & corners
+ return {x:w*(.22+rnd()*.68),y:h*(.18+rnd()*.64)};                  // Rare mid-outer speck
+}
+// Stick-slip water-on-glass motion: clings & trembles briefly, then surges backward-left along a gently meandering capillary path.
+function lensDropStep206(d,rain,storm,speed,side){
+ const moving=Math.max(0,d.age-d.delay);
+ const seed=d.seed||0;
+ if(moving<=0){
+  return {vx:0,vy:0,moving:0,jitterX:Math.sin(d.age*31+seed)*.28,jitterY:Math.cos(d.age*24+seed)*.16};
+ }
+ const accel=Math.min(1,moving*(d.snow?1.7:(2.6+d.r*.28)));
+ // Natural stick-slip pulsation (water catching on glass micro-texture, then surging backward)
+ const pulse=.28+.72*Math.pow(.5+.5*Math.sin(moving*(3.2+((seed*7)%2.4))+seed),1.35);
+ // Organic capillary meander (glass surface tension bends rivulets subtly up/down as they run)
+ const meander=(Math.sin(moving*5.2+seed*2.1)*.65+Math.sin(moving*11.4+seed*4.7)*.35)*(d.kind==='rivulet'?9.5:4.2);
+ if(d.snow){
+  const vx=-(24+speed*.42+Math.max(0,-side)*.20)*accel*pulse;
+  const vy=(4+d.r*.7)*accel+meander*.25;
+  return {vx,vy,moving,jitterX:0,jitterY:0};
+ }
+ const isSpeck=d.kind==='speck';
+ const baseSlip=(isSpeck?42:78)+rain*(isSpeck?26:52)+(storm?46:0)+speed*.85;
+ const vx=-(baseSlip*(.70+d.r*.16)+Math.max(0,-side)*.25)*accel*pulse;
+ // Gentle gravity pull + slight vertical drift/meander, staying strongly swept back by ~100 km/h slipstream
+ const grav=(5+rain*6+d.r*1.4+(storm?7:0))*accel*pulse;
+ const rawVy=grav+meander*accel;
+ const maxVy=Math.abs(vx)*.28;
+ const vy=Math.max(-maxVy,Math.min(maxVy,rawVy));
+ return {vx,vy,moving,jitterX:0,jitterY:0};
+}
+// 1px Bresenham capillary segment with paired dark-refraction core + hairline sunlit highlight (exact optical look of water lines on glass)
+function drawRivuletSeg206(x0,y0,x1,y1,px,darkCol,hiCol,alphaDark,alphaHi){
+ const dx=x1-x0,dy=y1-y0;
+ const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/px));
+ for(let s=0;s<=steps;s++){
+  const f=s/steps;
+  const rx=Math.round(x0+dx*f),ry=Math.round(y0+dy*f);
+  if(alphaHi>.02){
+   ctx.fillStyle=hiCol;
+   ctx.globalAlpha=alphaHi;
+   ctx.fillRect(rx,ry-px,px,px);
+  }
+  ctx.fillStyle=darkCol;
+  ctx.globalAlpha=alphaDark;
+  ctx.fillRect(rx,ry,px,px);
+ }
+}
+// Subtle natural water speck (stationary clinging droplet) or seamless tapered leading tip for a moving rivulet — no bulky block head!
+function drawGlassDrop206(cx,cy,px,alpha,snow,night,isStatic,size){
+ const x0=Math.round(cx),y0=Math.round(cy);
+ if(snow){
+  ctx.fillStyle=night?'#8fa9be':'#e4f2fb';
+  ctx.globalAlpha=alpha*.64;
+  ctx.fillRect(x0,y0,size>.6?px*2:px,px);
+  return;
+ }
+ const colCore=night?'#081726':'#142e40';
+ const colSpec=night?'#7eb8d4':'#e4f6ff';
+ if(isStatic){
+  // Small stationary water droplet clinging to the glass: organic 1-2px dark refraction speck + subtle 1px catchlight
+  const w=size>.62?px*2:px;
+  const h=size>.84?px*2:px;
+  ctx.fillStyle=colCore;
+  ctx.globalAlpha=alpha*.58;
+  ctx.fillRect(x0,y0,w,h);
+  ctx.fillStyle=colSpec;
+  ctx.globalAlpha=alpha*.52;
+  ctx.fillRect(x0,y0-px,px,px);
+  if(h>=px*2){
+   ctx.fillStyle=colCore;
+   ctx.globalAlpha=alpha*.28;
+   ctx.fillRect(x0+w,y0,px,px);
+  }
+  return;
+ }
+ // Moving rivulet: sleek, seamless 1-2px tapered tip at the exact same optical weight as its meandering line (no chunky head!)
+ ctx.fillStyle=colCore;
+ ctx.globalAlpha=alpha*.60;
+ ctx.fillRect(x0,y0,size>.55?px*2:px,px);
+ ctx.fillStyle=colSpec;
+ ctx.globalAlpha=alpha*.48;
+ ctx.fillRect(x0,y0-px,px,px);
+}
 function screenWeather206(dt){
  const w=weather206;if(!w||reduce)return;
  const id=activeBiome.id,dim=W+'x'+H+id;
  if(dim!==dropSize206){drops206=[];dropCredit206=0;dropSize206=dim}
- const strength=w.screen==='off'?0:w.screen==='low'?.35:1;
+ const strength=w.screen==='off'?0:w.screen==='low'?.45:1;
  if(!strength||id==='sahara'){drops206=[];dropCredit206=0;return}
  const storm=v16Scene.kind==='storm',rain=w206clamp(w.rain*(storm?1.34:1)),snow=w206clamp(w.snow);
+ if(rain<.015&&snow<.015){drops206.length=0;dropCredit206=0;return;}
  const speed=(w.wind||0)+Math.max(0,(w.gust||0)-(w.wind||0))*(.5+.5*Math.sin(weather206Clock*2.4));
  const side=-Math.sin((w.direction??270)*Math.PI/180)*speed;
- const unit=Math.max(.7,H/460),cap=storm?175:94;
- dropCredit206=Math.min(12,dropCredit206+dt*(rain*(storm?148:49)+snow*15)*strength);
+ const unit=Math.max(.85,H/360);
+ const px=Math.max(1,Math.round(H/360));
+ // Natural mix: ~48% stationary droplets clinging in place on the glass + ~52% moving meandering rivulets (Wasserfäden)
+ const cap=Math.max(12,Math.round((storm?44:28)*strength));
+ dropCredit206=Math.min(5,dropCredit206+dt*(rain*(storm?15:8.0)+snow*4.5)*strength);
  while(dropCredit206>=1&&drops206.length<cap){
   dropCredit206--;
-  const r=1+Math.random()*(storm?3:2);
-  drops206.push({x:Math.random()*W,y:Math.random()*H,r,age:0,life:1.3+Math.random()*2.5,
-    delay:(.16+Math.random()*.68)/(1+rain+speed*.024),snow:Math.random()<snow/Math.max(.01,rain+snow)})
+  const isSnow=Math.random()<snow/Math.max(.01,rain+snow);
+  const isRivulet=!isSnow&&Math.random()<(storm?.58:.48);
+  const isStatic=!isSnow&&!isRivulet;
+  const pos=spawnEdgeLensPos206(W,H);
+  // Moving rivulets prefer entering from right/outer margins so their thin lines glide naturally across the edge
+  if(isRivulet&&pos.x<W*.22&&Math.random()<.65)pos.x=W*(.74+Math.random()*.24);
+  const life=isStatic?(2.6+Math.random()*3.8):(isRivulet?(2.0+Math.random()*2.6):(1.4+Math.random()*1.8));
+  const r=isRivulet?(1.15+Math.random()*(storm?1.25:.95)):(.65+Math.random()*.85);
+  drops206.push({
+   x:pos.x,y:pos.y,r,size:Math.random(),age:0,life,
+   seed:Math.random()*6.28,
+   // Stationary droplets stay put for their entire lifetime (delay > life); rivulets briefly cling then streak!
+   delay:isStatic?(life+1):(isRivulet?((storm?(.06+Math.random()*.22):(.14+Math.random()*.45))/(1+speed*.01)):(.18+Math.random()*.35)),
+   kind:isSnow?'snow':(isRivulet?'rivulet':'static'),
+   snow:isSnow,
+   trail:[]
+  });
  }
+ const night=(v16Scene?.night||0)>.45;
+ const colThreadDark=night?'#081726':'#142e40';
+ const colThreadHi=night?'#6aa2be':'#d8f1fc';
  ctx.save();
  for(const d of drops206){
   d.age+=dt;
-  const moving=Math.max(0,d.age-d.delay),fall=d.snow?2:Math.min(1,moving*2.9)*(7+rain*23+d.r*4+(storm?24:0));
-  const dx=(side*.65-10)*Math.min(1,moving*5);
-  d.x+=unit*dx*dt;d.y+=unit*fall*dt;
-  const a=strength*Math.max(0,Math.min(1,d.age*9,(d.life-d.age)*2))*(d.snow?.55:.55);
-  const size=Math.ceil(d.r*unit),x=Math.round(d.x),y=Math.round(d.y);
-  if(!d.snow&&moving>0){
-   ctx.fillStyle='#bad9e4';const length=Math.min(14,Math.floor(fall*.21));
-   for(let j=1;j<=length;j++){ctx.globalAlpha=a*.44*(1-j/length);ctx.fillRect(Math.round(x-j*unit*dx/fall),Math.round(y-j*unit),Math.max(1,size-1),Math.ceil(unit))}
+  const step=lensDropStep206(d,rain,storm,speed,side);
+  d.x+=unit*step.vx*dt;d.y+=unit*step.vy*dt;
+  const a=strength*Math.max(0,Math.min(1,d.age*7,(d.life-d.age)*1.15))*(d.snow?.64:.84);
+  const isStatic=d.kind==='static';
+  // Stationary droplets stay fixed on glass with only micro-tremble from airflow
+  const drawX=d.x+(isStatic?step.jitterX*.55:step.jitterX)*unit;
+  const drawY=d.y+(isStatic?step.jitterY*.55:step.jitterY)*unit;
+  const isMoving=!isStatic&&step.moving>0&&Math.hypot(step.vx,step.vy)>8;
+
+  // Record meandering glass capillary track behind moving rivulets
+  if(!d.snow&&isMoving){
+   const minStep=Math.max(2,px*2.2);
+   const last=d.trail.length?d.trail[d.trail.length-1]:null;
+   if(!last||Math.hypot(drawX-last.x,drawY-last.y)>=minStep){
+    d.trail.push({x:drawX,y:drawY,age:0,pinch:Math.random()});
+    if(d.trail.length>36)d.trail.shift();
+   }
   }
-  ctx.globalAlpha=a;ctx.fillStyle=d.snow?'#e8f4ff':'#16394f';ctx.fillRect(x,y,size,size+1);
-  ctx.fillStyle='#9fc9d8';ctx.fillRect(x,y,size,Math.max(1,size-1));
-  ctx.fillStyle='#f2fbff';ctx.fillRect(x,y,Math.ceil(size*.48),1);
+
+  // Draw thin meandering capillary water thread (Wasserfaden) + pinched-off trailing micro-beads
+  const trailLife=1.20;
+  for(let j=d.trail.length-1;j>=0;j--){
+   const tp=d.trail[j];
+   tp.age+=dt;
+   if(tp.age>=trailLife){d.trail.splice(j,1);continue;}
+  }
+  if(d.trail.length>=2){
+   const nT=d.trail.length;
+   for(let j=1;j<nT;j++){
+    const p0=d.trail[j-1],p1=d.trail[j];
+    const lifeFrac=1-p1.age/trailLife;
+    const posFrac=j/nT;
+    const tf=lifeFrac*(.32+.68*posFrac);
+    if(tf<.05)continue;
+    if(lifeFrac<.42&&posFrac<.45){
+     if(p1.pinch>.62){
+      ctx.fillStyle=colThreadDark;
+      ctx.globalAlpha=a*tf*.58;
+      ctx.fillRect(Math.round(p1.x),Math.round(p1.y),px,px);
+      ctx.fillStyle=colThreadHi;
+      ctx.globalAlpha=a*tf*.40;
+      ctx.fillRect(Math.round(p1.x),Math.round(p1.y)-px,px,px);
+     }
+     continue;
+    }
+    drawRivuletSeg206(p0.x,p0.y,p1.x,p1.y,px,colThreadDark,colThreadHi,a*tf*.58,a*tf*.34);
+   }
+   const tip=d.trail[nT-1];
+   drawRivuletSeg206(tip.x,tip.y,drawX,drawY,px,colThreadDark,colThreadHi,a*.60,a*.36);
+  }
+
+  // Draw stationary clinging droplet OR subtle seamless leading tip of a moving rivulet
+  drawGlassDrop206(drawX,drawY,px,a,d.snow,night,isStatic||!isMoving,d.size??.5);
  }
- ctx.restore();drops206=drops206.filter(d=>d.age<d.life&&d.y<H+6&&d.x>-6&&d.x<W+6)
+ ctx.restore();
+ drops206=drops206.filter(d=>d.age<d.life&&d.y<H+24&&d.x>-48&&d.x<W+36);
 }
 function dust043(t,dt,w){
  Horizons043.blow(ctx,W,H,v16Scene,w,depth);

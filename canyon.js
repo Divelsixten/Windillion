@@ -523,6 +523,15 @@ window.GrandCanyon=(()=>{
   Kilimanjaro.plane(out,w*.48,h*(.25+.25*f-.05*pulse),clock,f,.015*sin(clock)+.1*pulse,.032*sin(clock*2),.013*cos(clock),.12+.5*pulse,pulse*(1-.83*f),pulse,1+.70*f);
   if(typeof WindClouds!=='undefined')WindClouds.veil(out,w,h,mist)
  }
- return {revision:'0.4.43',ready,sky,scene,close,showFlight,update,get time(){return tick},
+ function waterSurface(w,h){
+  if(!ready()||z>62)return null;
+  const f=1-sm(0,470,z)*.64,uu=h/360,k=uu*f;
+  const y=round(h*.774+z*uu*.91*f);
+  const yMin=y+11*k,yMax=min(h-2,y+66*k);
+  const fade=(1-sm(0,58,z))*sm(8,24,yMax-yMin);
+  if(fade<.02)return null;
+  return {mode:'band',yMin,yMax,speedPx:186*k,clock:t,fade};
+ }
+ return {revision:'0.4.43',ready,sky,scene,close,showFlight,update,waterSurface,get time(){return tick},
   plane:(...args)=>Kilimanjaro.plane(...args),framing:(f,playing,dt)=>WindWorld.camera.framing(f,playing,dt,'barren')}
 })();

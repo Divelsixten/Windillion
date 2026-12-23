@@ -1992,5 +1992,11 @@ window.Tokio048 = (() => {
           .04*sin(q*1.95),.21+.5*pulse,pulse*(1-.83*near),pulse,1+.70*near);
     if(typeof WindClouds!=='undefined')WindClouds.veil(c,w,h,haze);
   }
-  return {cloudBand,clipClouds,version,revision,update,scene,render,preview,close,framing,ready,sky,plane,showFlight,get time(){return tick}};
+  function waterSurface(w,h){
+    if(!width||!height||altCur>72)return null;
+    const sy=h/height,yMin=(horizon+Y*F/(D+22))*sy;
+    if(yMin>=h-4)return null;
+    return {mid:horizon*sy,eye:Y,f:F*sy,X,dMin:max(5,D-14),dMax:D+19,yMin,fade:1-smooth(0,68,altCur)};
+  }
+  return {cloudBand,clipClouds,version,revision,update,scene,render,preview,close,framing,ready,sky,plane,showFlight,waterSurface,get time(){return tick}};
 })();

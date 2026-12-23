@@ -156,9 +156,10 @@
         cardEl.style.top=skyCard?'11%':'';
         cardEl.style.bottom=skyCard?'auto':'';
        }
+       v16WeatherBack(t,dt);
        if(closeView)lf.plane(c,W*.5,py,t,near,.012,0,0,.14,0,0,zoom);
        else if(typeof glider==='function')glider(W*.5,py,t,.012,0,0,.14,0);
-       v164CloudFront();v16Weather(t,dt);screenWeather206(dt);
+       v164CloudFront();v16WeatherFront(t,dt);screenWeather206(dt);
        if(mald)mald.overlay(c,W,H,depth,t,s);
       }finally{
        activeBiome=oldB;flightDistance=oldFD;

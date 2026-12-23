@@ -496,12 +496,6 @@ function create(marsh){
    stroke(x-1,base-2,x+lean-2,base-length,1,rand(i+82)<.3?'#ceb548':'#85932b');
    box(x-2,base,4,2,'#283f29')
   }
-  const rain=sat(weather.rain||0);
-  for(let i=0;i<118*rain;i++){
-   const x=w*rand(i+611),y=h*(.58+rand(i+777)*.42),u=(t*2.7+rand(i+449))%1;
-   g.globalAlpha=(1-u)*.45*dayInk()*(1-sm(8,25,z));
-   ring(x,y,u*8,u*2,'#bddee0')
-  }
   if(sky.kind==='fog'||sky.dawn>.25){
    for(let j=0;j<14;j++){
     g.globalAlpha=.05*(1-sm(5,34,z));oval((rand(j+421)*w+t*3)%w,mid+7+rand(j+113)*15,w*.25,4,'#fff9db')

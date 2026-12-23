@@ -634,31 +634,62 @@ function overlay(out,w,h,alt,time,s){
  if(time<lastDropTime||time-lastDropTime>4)resetDrops();
  lastDropTime=time;
  const breeze=sat(wind/32),night=s.night||0;
- const px=max(1,R(min(w,h)/205));
+ const px=max(1,R(min(w,h)/360));
+ const colDark=night?'#06131f':'#10293a';
+ const colHi=night?'#70a8c2':'#dcf5ff';
  out.save();
  for(let i=0;i<drops.length;i++){
-  const d=drops[i],age=time*(.32+.34*hash(i*31+6))+hash(i*57+4),cycle=F(age),q=age-cycle;
+  const d=drops[i],age=time*(.24+.24*hash(i*31+6))+hash(i*57+4),cycle=F(age),q=age-cycle;
   if(cycle!==d.cycle){
    d.cycle=cycle;
-   d.amount=alt<15?(1-sm(3,15,alt))*(.58+.42*breeze):0;
+   d.amount=alt<15?(1-sm(3,15,alt))*(.55+.42*breeze):0;
    d.seed=i*331+cycle*17;
   }
-  const a=d.amount*sm(0,.07,q)*(1-sm(.52,1,q))*(1-night*.35);
+  const a=d.amount*sm(0,.08,q)*(1-sm(.58,1,q))*(1-night*.32);
   if(a<.01)continue;
   const edge=i%3,r=d.seed;
-  const size=hash(r+7),b=size>.76?4:size>.36?3:2;
-  const u=edge===0?.10+hash(r+3)*.8:edge===1?.03+hash(r+5)*.088:.89+hash(r+6)*.09;
-  const v=edge===0?.94+hash(r+12)*.04:.48+hash(r+22)*.42;
-  const x=R(u*w/px-2*q*(.4+breeze))*px;
-  const y=R(v*h/px+q*q*(edge===0?2:size*9))*px;
-  const rect=(dx,dy,bw,bh,col,alpha)=>{
-   out.fillStyle=col;out.globalAlpha=a*alpha;out.fillRect(x+dx*px,y+dy*px,bw*px,bh*px)
+  const size=hash(r+7),isRiv=size>.48;
+  const u=edge===0?.12+hash(r+3)*.82:edge===1?.03+hash(r+5)*.14:.78+hash(r+6)*.19;
+  const v=edge===0?.82+hash(r+12)*.14:.34+hash(r+22)*.56;
+  const rect=(xx,yy,bw,bh,col,alpha)=>{
+   out.fillStyle=col;out.globalAlpha=a*alpha;out.fillRect(xx,yy,bw*px,bh*px)
   };
-  rect(0,1,b,b-1,'#07516d',.43);
-  rect(0,0,b,b-1,night?'#84c8df':'#b5f3ff',.47);
-  rect(0,0,1,1,'#ffffff',.97);
-  if(b>2)rect(1,b-1,b-2,1,'#d8ffff',.72);
-  if(b===4){rect(-2,-1,1,1,'#ccffff',.56);rect(1,-R(q*3),1,1,'#99eaff',.32)}
+  if(!isRiv){
+   // Stationary sea-spray droplet clinging in place on the glass before evaporating
+   const sx=R(u*w/px+sin(time*24+r)*.18)*px;
+   const sy=R(v*h/px)*px;
+   rect(sx,sy,size>.30?2:1,size>.42?2:1,colDark,.56);
+   rect(sx,sy-px,1,1,colHi,.50);
+   continue;
+  }
+  // Moving rivulet: brief cling, then thin meandering capillary thread with a seamless tapered tip
+  const slip=max(0,q-.16)/.84,glide=slip*slip;
+  const runX=glide*(24+16*breeze+12*size)+q*2;
+  const runY=glide*(edge===0?2.2:3.0+size*4.4);
+  const wig=s=>sin(s*.36+r)*1.4+sin(s*.82+r*2.1)*.6;
+  const jx=slip<=0?sin(time*28+r)*.25:0;
+  const hx=R(u*w/px-runX+jx)*px;
+  const hy=R(v*h/px+runY+(slip>0?wig(runX):0))*px;
+  if(slip>.05){
+   const segLen=min(28,R(slip*(14+14*size+6*breeze)));
+   for(let j=1;j<=segLen;j++){
+    const tf=1-j/(segLen+1);
+    const sx=runX-j;
+    const tx=hx+j*px;
+    const ty=hy-R((j/max(1,runX))*runY+(wig(runX)-wig(max(0,sx))))*px;
+    if(tf<.36){
+     if(hash(r+j*13)>.58){
+      rect(tx,ty,1,1,colDark,.55*tf);
+      rect(tx,ty-px,1,1,colHi,.35*tf);
+     }
+     continue;
+    }
+    rect(tx,ty,1,1,colDark,.54*tf);
+    rect(tx,ty-px,1,1,colHi,.32*tf);
+   }
+  }
+  rect(hx,hy,size>.78?2:1,1,colDark,.58);
+  rect(hx,hy-px,1,1,colHi,.48);
  }
  out.restore()
 }

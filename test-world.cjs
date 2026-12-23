@@ -69,9 +69,10 @@ console.log('OK · offline multiplayer host, cap and recalculation');
 assert(!/Map Tester/i.test(load('solo.html')));
 assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
- for(const name of ['horizons043','antarctica','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives']){
+ for(const name of ['horizons043','antarctica','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives','graphics035']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const version=name==='steppe-horses'?'0.4.39':['tokio','maldives','valleys'].includes(name)?'0.4.42':name==='antarctica'?'0.4.52':name==='scenery'?'0.4.49':name==='viewer03'?'0.4.49':name==='horizons043'?'0.4.47':'0.4.43';
+  const versions={'steppe-horses':'0.4.39',graphics035:'0.4.36',valleys:'0.4.42',tokio:'0.4.43',maldives:'0.4.46',enf:'0.4.44',canyon:'0.4.44',horizons043:'0.4.48',viewer03:'0.4.50',scenery:'0.4.53',antarctica:'0.4.53'};
+  const version=versions[name]||'0.4.43';
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }
 }
@@ -330,4 +331,113 @@ sp42.reset('g1');
 assert.equal(sp42.award(100,2500,1,()=>0.05),true,'Blue Angels award broken');
 assert.equal(sp42.status().bluePending,true);
 console.log('OK · hot air balloon, airliners and C-130 removed (Blue Angels preserved)');
+
+// Flight-speed rain slant, airflow-swept lens droplets, and water-impact geometry across all 6 water biomes.
+{
+ const scSrc=load('scenery.js');
+ const weatherCtx=vm.createContext({
+  Math,Number,Array,Object,Date,
+  W:640,H:360,depth:0,activeBiome:{id:'water'},WindWorld:w,
+  ease:v=>Math.max(0,Math.min(1,v)),
+  window:root,addEventListener(){},
+  document:{body:{dataset:{screen:'game'}},createElement:()=>({getContext:()=>forestContext})}
+ });
+ vm.runInContext(scSrc,weatherCtx);
+ const rainVel=weatherCtx.rainVelocity206;
+ const lensStep=weatherCtx.lensDropStep206;
+ const waterSurf=weatherCtx.waterSurface206;
+ for(const dir of [0,90,180,270]){
+  for(const wind of [0,15,40,80]){
+   for(const storm of [false,true]){
+    const v=rainVel({wind,gust:wind+12,direction:dir,rain:.8,snow:.5},storm,1.2);
+    assert(v.vx>v.vy*1.35,`rain too vertical for dir=${dir} wind=${wind} storm=${storm}: vx=${v.vx} vy=${v.vy}`);
+    assert(v.slopeX>1.35,`rain slope too steep: ${v.slopeX}`);
+    assert(v.snowVx>v.snowVy*2,'snow should sweep strongly backward-left at cruise speed');
+   }
+  }
+ }
+ // Lens drops cling briefly, then shear strongly backward-left in the slipstream (not straight down).
+ const cling=lensStep({age:.05,delay:.12,r:2,snow:false,seed:1},.8,false,25,25);
+ assert.equal(cling.vx,0);assert.equal(cling.vy,0);
+ for(const side of [-40,0,40]){
+  const move=lensStep({age:.6,delay:.12,r:2,snow:false,seed:1},.8,false,25,side);
+  assert(move.vx<0,'lens raindrop must move backward-left');
+  assert(Math.abs(move.vx)>Math.abs(move.vy)*2.5,`lens raindrop too vertical: vx=${move.vx} vy=${move.vy}`);
+  const snowMove=lensStep({age:.6,delay:.12,r:2,snow:true,seed:1},0,false,25,side);
+  assert(snowMove.vx<0&&Math.abs(snowMove.vx)>Math.abs(snowMove.vy)*2,'lens snow should drift backward-left');
+ }
+ // Maldives horizon alignment (mid = H*(0.25 + 0.25*close(0)) = 0.50*H = 180)
+ weatherCtx.activeBiome={id:'water'};
+ const malWs=waterSurf(1);
+ assert(malWs&&Math.abs(malWs.mid-180)<1e-6,'Maldives water horizon mismatch: '+malWs?.mid);
+ // Antarctica clips splashes strictly in front of the coastal ice shelf
+ assert.equal(typeof snowMap.shelfEdge,'function','Antarctica must export shelfEdge');
+ weatherCtx.activeBiome={id:'snow'};
+ const antWs=waterSurf(1);
+ assert(antWs&&antWs.isWater(0,20)===true&&antWs.isWater(0,120)===false,'Antarctica water clipping broken');
+ // Pantanal water surface and no duplicate stationary screen-space rings in horizons043.js
+ weatherCtx.activeBiome={id:'pantanal'};
+ const panWs=waterSurf(1);
+ assert(panWs&&panWs.dMax>=50,'Pantanal water surface missing');
+ assert(!load('horizons043.js').includes('for(let i=0;i<118*rain;i++)'),'stale Pantanal screen-space rings still present');
+ // Evergreen Forest river surface matches riverMask and plateau height datum
+ forest.reset();
+ renderForest(0);
+ weatherCtx.activeBiome={id:'enf'};
+ const enfWs=waterSurf(1);
+ assert(enfWs&&enfWs.eye>5&&typeof enfWs.isWater==='function','Evergreen Forest waterSurface broken');
+ // Tokyo Sumida River and Grand Canyon Colorado River export waterSurface
+ assert.equal(typeof root.Tokio048.waterSurface,'function','Tokio048 must export waterSurface');
+ assert.equal(typeof root.GrandCanyon.waterSurface,'function','GrandCanyon must export waterSurface');
+
+ // Unified rain lifecycle: depth-split rendering, glider contour collision, glider->water splashing, edge-biased glassy lens drops
+ for(const file of ['index.html','solo.html','viewer03.js']){
+  const src=load(file);
+  assert(src.includes('v16WeatherBack(t,dt)')&&src.includes('v16WeatherFront(t,dt)'),file+' missing depth-split weather passes');
+  assert(src.indexOf('v16WeatherBack(t,dt)')<src.indexOf('v16WeatherFront(t,dt)'),file+' weather passes out of order');
+ }
+ const gfxCtx=vm.createContext({Math,Number,Array,Object,window:{}});
+ vm.runInContext(load('graphics035.js'),gfxCtx);
+ const pr=gfxCtx.window.planeRain206;
+ assert(pr&&typeof pr.testHit==='function','planeRain206.testHit missing');
+ pr.active=true;pr.minX=250;pr.maxX=390;pr.minY=160;pr.maxY=196;
+ pr.segs=[
+  {x0:380,y0:178,x1:260,y1:174,r:4,kind:0,yb0:33,yb1:-37,sp0:0,sp1:0,side:1},
+  {x0:320,y0:180,x1:300,y1:188,r:3,kind:1,yb0:0,yb1:0,sp0:.1,sp1:.9,side:1}
+ ];
+ const directHit=pr.testHit(350,150,295,192);
+ assert(directHit&&directHit.kind===0&&directHit.y>=170&&directHit.y<=182,'expected fuselage rain hit');
+ assert.equal(pr.testHit(100,50,60,90),null,'rain outside AABB must not hit glider');
+
+ // Glider-to-water dripping & splashing API over low-flight Maldives ocean
+ weatherCtx.activeBiome={id:'water'};
+ weatherCtx.depth=0;
+ const api=root.waterRain206Api;
+ assert(api&&typeof api.planeWaterY==='function'&&typeof api.triggerSplash==='function','waterRain206Api missing');
+ const wyLow=api.planeWaterY(320,180,3.4);
+ assert(wyLow&&wyLow>180&&wyLow<360,'expected low-flight water plane below glider, got '+wyLow);
+ assert.equal(api.triggerSplash(285,wyLow,true),true,'glider-shed droplet must trigger real water splash');
+ assert.equal(api.triggerSplash(310,wyLow+12,false),true,'air raindrop must trigger real water splash');
+ weatherCtx.depth=35;
+ assert.equal(api.planeWaterY(320,180,1.7),null,'planeWaterY should disable above 24m');
+
+ // Edge-biased glassy camera-lens droplet placement keeps the center aircraft & UI frame clear
+ const spawnEdge=weatherCtx.spawnEdgeLensPos206;
+ assert.equal(typeof spawnEdge,'function','spawnEdgeLensPos206 missing');
+ let seed=12345;
+ const detRnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ let edgeHits=0,N=400;
+ for(let i=0;i<N;i++){
+  const p=spawnEdge(640,360,detRnd);
+  if(p.x<640*.22||p.x>640*.76||p.y<360*.23||p.y>360*.76)edgeHits++;
+ }
+ assert(edgeHits/N>=.90,`lens droplets should strongly favor outer frame edges, got ${(edgeHits/N*100).toFixed(1)}%`);
+ // Rivulet steps sweep faster backward-left than clinging specks while staying tightly bounded in vertical meander
+ const rivStep=lensStep({age:.7,delay:.15,r:1.6,kind:'rivulet',snow:false,seed:1.2},.8,false,25,0);
+ const spkStep=lensStep({age:.7,delay:.15,r:1.0,kind:'speck',snow:false,seed:1.2},.8,false,25,0);
+ assert(rivStep.vx<spkStep.vx&&Math.abs(rivStep.vx)>Math.abs(rivStep.vy)*3,'rivulet should streak cleanly backward-left with subtle meander');
+ console.log('OK · unified rain lifecycle, aircraft/water hits, glass rivulets and 6 water biomes');
+}
+
+
 

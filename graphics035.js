@@ -295,9 +295,60 @@ function paint195(cx,cy,t,pitch,roll,yaw,force,profile,gold,zoom=1,city=false,sh
 // - Snow: dry crystal deflection over nose/canopy, subtle leading-edge rime/frost & swirling powder wake
 // - Sand (Sahara): fast dry abrasive sand streaks, leading-edge grain ricochets & warm dusty wake eddies
 const planeWx206={lastT:-1,seed:19,beads:[],shed:[],flakes:[],sand:[],rime:0};
+// Shared geometric bridge for unified rain -> aircraft -> water lifecycle (zero per-frame allocations)
+const planeRain206={
+ active:false,time:-1,cx:0,cy:0,k:1,minX:0,maxX:0,minY:0,maxY:0,
+ segs:[],impacts:[],
+ // Fast AABB + segment intersection test for falling mid-layer rain streaks (x0,y0 -> x1,y1)
+ testHit(x0,y0,x1,y1){
+  if(!this.active||!this.segs.length)return null;
+  const loX=x0<x1?x0:x1,hiX=x0>x1?x0:x1;
+  const loY=y0<y1?y0:y1,hiY=y0>y1?y0:y1;
+  if(hiX<this.minX||loX>this.maxX||hiY<this.minY||loY>this.maxY)return null;
+  const rdx=x1-x0,rdy=y1-y0,rLen2=rdx*rdx+rdy*rdy||1;
+  let best=null,bestT=2;
+  for(let i=0;i<this.segs.length;i++){
+   const s=this.segs[i];
+   const sLoX=(s.x0<s.x1?s.x0:s.x1)-s.r,sHiX=(s.x0>s.x1?s.x0:s.x1)+s.r;
+   const sLoY=(s.y0<s.y1?s.y0:s.y1)-s.r,sHiY=(s.y0>s.y1?s.y0:s.y1)+s.r;
+   if(hiX<sLoX||loX>sHiX||hiY<sLoY||loY>sHiY)continue;
+   const sdx=s.x1-s.x0,sdy=s.y1-s.y0;
+   const den=rdx*sdy-rdy*sdx;
+   let t=-1,u=-1;
+   if(Math.abs(den)>1e-5){
+    const qx=s.x0-x0,qy=s.y0-y0;
+    t=(qx*sdy-qy*sdx)/den;
+    u=(qx*rdy-qy*rdx)/den;
+   }
+   // Also accept near-tangent hits within the fuselage/wing thickness radius s.r
+   if(t<0||t>1||u<0||u>1){
+    const mx=(s.x0+s.x1)*.5,my=(s.y0+s.y1)*.5;
+    t=Math.max(0,Math.min(1,((mx-x0)*rdx+(my-y0)*rdy)/rLen2));
+    const px=x0+rdx*t,py=y0+rdy*t;
+    const sLen2=sdx*sdx+sdy*sdy||1;
+    u=Math.max(0,Math.min(1,((px-s.x0)*sdx+(py-s.y0)*sdy)/sLen2));
+    const cx0=s.x0+sdx*u,cy0=s.y0+sdy*u;
+    const d2=(px-cx0)*(px-cx0)+(py-cy0)*(py-cy0);
+    if(d2>s.r*s.r)continue;
+   }
+   if(t>=0&&t<=1&&t<bestT){
+    bestT=t;
+    best={
+     t,x:x0+rdx*t,y:y0+rdy*t,kind:s.kind,
+     yb:s.kind===0?s.yb0+(s.yb1-s.yb0)*u:0,
+     side:s.side||1,
+     sp:s.kind===1?s.sp0+(s.sp1-s.sp0)*u:.4
+    };
+   }
+  }
+  return best;
+ }
+};
+if(typeof window!=='undefined')window.planeRain206=planeRain206;
+
 function airframeWeather206(cx,cy,t,k,pitch,roll,force,project,camera,flex206,geom){
  const w=(typeof weather206!=='undefined'&&weather206)?weather206:null;
- if(!w||k<.25)return;
+ if(!w||k<.25){planeRain206.active=false;return;}
  const s0=(typeof v16Scene!=='undefined'&&v16Scene)?v16Scene:{kind:'clear',night:0,dusk:0,dawn:0,warm:0};
  const storm=s0.kind==='storm'?1:0;
  const rain=Math.max(0,Math.min(1,(w.rain||0)*(storm?1.35:1)));
@@ -307,6 +358,8 @@ function airframeWeather206(cx,cy,t,k,pitch,roll,force,project,camera,flex206,ge
  const sand=(bioId==='sahara'&&typeof Horizons043!=='undefined'&&Horizons043.sand)?Math.max(0,Math.min(1,Horizons043.sand(s0,w,curDepth))):0;
 
  if(rain<.015&&snow<.015&&sand<.02){
+  planeRain206.active=false;
+  planeRain206.impacts.length=0;
   if(planeWx206.beads.length)planeWx206.beads.length=0;
   if(planeWx206.shed.length)planeWx206.shed.length=0;
   if(planeWx206.flakes.length)planeWx206.flakes.length=0;
@@ -384,24 +437,81 @@ function airframeWeather206(cx,cy,t,k,pitch,roll,force,project,camera,flex206,ge
  }
 
  // Emit a detached pixel water filament from a trailing edge or belly seam with exact 3D pitch/roll velocity
+ const waterApi=typeof window!=='undefined'?window.waterRain206Api:null;
+ const waterLineY=(rain>=.015&&waterApi?.planeWaterY)?waterApi.planeWaterY(cx,cy,k):null;
  function emitShed(pt3,vel3,bright){
   if(planeWx206.shed.length>=64)return;
   const p0=project(...pt3),p1=project(pt3[0]+vel3[0],pt3[1]+vel3[1],pt3[2]+vel3[2]);
+  const overWater=waterLineY!==null&&waterLineY>p0[1]+4;
   planeWx206.shed.push({
    x:p0[0],y:p0[1],
-   vx:(p1[0]-p0[0])*1.22+(nextRnd()-.5)*10*k,
-   vy:(p1[1]-p0[1])*1.22+(nextRnd()-.3)*9*k,
-   age:0,life:.16+nextRnd()*.22,bright,len:2.4+nextRnd()*2.6
+   vx:(p1[0]-p0[0])*(overWater?.82:1.22)+(nextRnd()-.5)*10*k,
+   vy:(p1[1]-p0[1])*(overWater?1.15:1.22)+(overWater?5*k:0)+(nextRnd()-.2)*8*k,
+   age:0,life:overWater?(.62+nextRnd()*.48):(.16+nextRnd()*.22),
+   bright,len:2.4+nextRnd()*2.6,canSplash:overWater
   });
  }
 
  // ==========================================================================
- // 1) RAIN & STORM: Continuous gleaming pixel water streaks (Rinnsale) on
- //    canopy, fuselage & wings + slender trailing-edge spray filaments
+ // 1) RAIN & STORM: Unified raindrop hit envelope + gleaming pixel water
+ //    streaks (Rinnsale) on canopy, fuselage & wings + trailing-edge shedding
+ //    that arcs down and splashes into water during low flight
  // ==========================================================================
  if(rain>=.015){
+  // Publish exact 2D upper-fuselage & wing hit segments for unified mid-layer rain collisions
+  planeRain206.active=true;
+  planeRain206.time=t;planeRain206.cx=cx;planeRain206.cy=cy;planeRain206.k=k;
+  const segs=planeRain206.segs;segs.length=0;
+  let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  const pushSeg=(p0,p1,r,kind,a0,a1,side=1)=>{
+   segs.push({x0:p0[0],y0:p0[1],x1:p1[0],y1:p1[1],r,kind,yb0:a0,yb1:a1,sp0:a0,sp1:a1,side});
+   minX=Math.min(minX,p0[0]-r,p1[0]-r);maxX=Math.max(maxX,p0[0]+r,p1[0]+r);
+   minY=Math.min(minY,p0[1]-r,p1[1]-r);maxY=Math.max(maxY,p0[1]+r,p1[1]+r);
+  };
+  const bodyYbs=[33.5,22,12,0,-18,-37.5];
+  const bodyR=Math.max(2.2,k*2.4);
+  let prevBp=null;
+  for(let i=0;i<bodyYbs.length;i++){
+   const yb=bodyYbs[i],effR=yb>5?roll+extraRoll:roll;
+   const bp=project(...bodySurface(yb,Math.PI*.5-effR*.45).pt);
+   if(prevBp)pushSeg(prevBp,bp,bodyR,0,bodyYbs[i-1],yb);
+   prevBp=bp;
+  }
+  const wingR=Math.max(1.8,k*1.7);
+  for(const side of [1,-1]){
+   const sps=[.06,.50,.97];
+   let prevWp=null;
+   for(let i=0;i<sps.length;i++){
+    const wp=project(...wingSurface(side,sps[i],.28));
+    if(prevWp)pushSeg(prevWp,wp,wingR,1,sps[i-1],sps[i],side);
+    prevWp=wp;
+   }
+  }
+  planeRain206.minX=minX;planeRain206.maxX=maxX;planeRain206.minY=minY;planeRain206.maxY=maxY;
+
   const targetStreaks=Math.round(16+rain*24+(storm?10:0));
-  while(planeWx206.beads.length<targetStreaks){
+  // Feed real falling-raindrop collision hits directly into aircraft surface water streaks!
+  while(planeRain206.impacts.length){
+   const hit=planeRain206.impacts.pop();
+   const bead=hit.kind===1?{
+    kind:1,side:hit.side||1,
+    sp:Math.max(.06,Math.min(.96,hit.sp||.4)),u:.04+nextRnd()*.14,
+    speed:.82+nextRnd()*.58,len:.28+nextRnd()*.36,
+    phase:nextRnd()*6.28,splash:.11
+   }:{
+    kind:0,yb:Math.max(-34,Math.min(33,hit.yb||12)),
+    th:Math.PI*.5-((hit.yb>5?roll+extraRoll:roll))+(nextRnd()-.5)*.95,
+    speed:.80+nextRnd()*.60,len:5.5+nextRnd()*8.5,
+    drift:(nextRnd()-.5)*.22,phase:nextRnd()*6.28,splash:.11
+   };
+   if(planeWx206.beads.length<targetStreaks){
+    planeWx206.beads.push(bead);
+   }else{
+    planeWx206.beads[Math.floor(nextRnd()*planeWx206.beads.length)]=bead;
+   }
+  }
+  const minBase=Math.round(8+rain*12+(storm?6:0));
+  while(planeWx206.beads.length<minBase){
    const isWing=nextRnd()<.34;
    if(isWing){
     planeWx206.beads.push({
@@ -518,15 +628,21 @@ function airframeWeather206(cx,cy,t,k,pitch,roll,force,project,camera,flex206,ge
    }
   }
 
-  // Update & render slender pixel-art shed spray ribbons curving with pitch, roll, wind & gravity
+  // Update & render slender pixel-art shed spray ribbons curving with pitch, roll, wind & gravity.
+  // During low flight over water, shed droplets visibly arc down and trigger real splashes behind the glider!
   for(let i=planeWx206.shed.length-1;i>=0;i--){
    const s=planeWx206.shed[i];
    if(dt>0){
     s.age+=dt;
     if(s.age>=s.life){planeWx206.shed.splice(i,1);continue;}
-    s.vx-=(42+wind*1.15)*k*.18*dt;
-    s.vy+=(72+storm*26)*k*.40*dt;
+    s.vx-=(38+wind*1.05)*k*.16*dt;
+    s.vy+=(s.canSplash?95:34+storm*12)*k*dt;
     s.x+=s.vx*dt;s.y+=s.vy*dt;
+    if(s.canSplash&&waterLineY!==null&&s.y>=waterLineY){
+     if(waterApi?.triggerSplash)waterApi.triggerSplash(s.x,waterLineY,true);
+     planeWx206.shed.splice(i,1);
+     continue;
+    }
    }
    const f=1-s.age/s.life;
    const spd=Math.hypot(s.vx,s.vy)||1;
@@ -535,8 +651,12 @@ function airframeWeather206(cx,cy,t,k,pitch,roll,force,project,camera,flex206,ge
    pixelRibbon(s.x,s.y,tx,ty,s.bright?colGlint:colStream,f*(.66+.24*rain),f*.08);
   }
   ctx.restore();
- }else if(planeWx206.beads.length||planeWx206.shed.length){
-  planeWx206.beads.length=0;planeWx206.shed.length=0;
+ }else{
+  planeRain206.active=false;
+  planeRain206.impacts.length=0;
+  if(planeWx206.beads.length||planeWx206.shed.length){
+   planeWx206.beads.length=0;planeWx206.shed.length=0;
+  }
  }
 
  // ==========================================================================

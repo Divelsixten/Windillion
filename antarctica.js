@@ -1338,6 +1338,7 @@ const api={
  close,
  midAt,
  cameraEye,
+ shelfEdge,
  cloudBand,
  clipClouds,
  scene,
