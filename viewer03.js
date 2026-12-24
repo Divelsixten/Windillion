@@ -41,6 +41,7 @@
  <p id="ovbuild" role="status"></p>
  <div class="controls">
   <button id="ovsahara">Sahara</button><button id="ovpantanal">Pantanal</button><button id="ovsnow">Eis & Schnee</button><button id="ovmaldives">Malediven</button><button id="ovprov">Provence</button><button id="ovcanyon">Grand Canyon</button><button id="ovkili">Kilimandscharo</button><button id="ovtokio">Tokio</button><button id="ovsteppe">Steppe</button><button id="ovenf">Nadelwald</button><button id="ovsrilanka">Sri Lanka</button>
+  <span id="ovworlds" style="display:contents"></span>
   <span style="opacity:.35">|</span>
   <button id="ovblue">Blue Angels</button>
  </div>
@@ -242,6 +243,10 @@
  $v('ovsnow').onclick=()=>selectObject('biome-snow');
  $v('ovenf').onclick=()=>selectObject('biome-enf');
  $v('ovsrilanka').onclick=()=>selectObject('biome-srilanka');
+ for(const b of WindWorlds.list){
+  const button=document.createElement('button');button.textContent=b.label.split(' – ')[0];
+  button.onclick=()=>selectObject('biome-'+b.id);$v('ovworlds').append(button);
+ }
  $v('ovblue').onclick=()=>selectObject('blue-show');
 
  // Jump buttons + smooth simulated "Answer Lift" trigger (+240 m)
@@ -322,7 +327,7 @@
   vc.save();
   try{
    weather206={wind:+$v('ovwind').value,direction:+$v('ovdir').value>0?270:90,gust:1.4*+$v('ovwind').value,humidity:+$v('ovhumid').value,rain:wkind==='storm'?.9:wkind==='rain'?.5:0,snow:wkind==='snow'?.65:0,screen:'full'};
-   for(const key of ['sahara','pantanal','snow'])Horizons043[key]?.update(a.id==='biome-'+key,true,dt,paused);
+   for(const key of ['sahara','pantanal','snow',...WindWorlds.list.map(b=>b.id)])Horizons043[key]?.update(a.id==='biome-'+key,true,dt,paused);
    if(a.id==='biome-grass')window.Steppe?.update(true,true,dt,paused);
    else if(a.id==='biome-enf')window.EvergreenForest?.update?.(true,true,dt,paused);
    else if(a.id==='biome-crop'||a.id==='biome-mosaic')window.Valleys?.update?.(a.biome.id,true,dt,paused);
