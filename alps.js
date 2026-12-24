@@ -1124,10 +1124,10 @@ function railway(vis){
  over(V,190,i=>{const c=gapAt(i),o=put('viaduct',0,c,TRACK-.6,1,{alpha:vis});if(!o)return;o.cut=R(23*o.px);list.push({d:TRACK+4.8,fn(cx){cx.globalAlpha=vis;deck(c-HALF,c+HALF,TRACK-.6,12,1);vaults(c,TRACK-.6,12,1)}})});
  // Masonry portals where the line dives into the spur
  over(V,170,i=>{const p=tunnel(i);if(!p)return;for(const x of p){const sx=w*.5+(x-X)*f/TRACK;if(sx<-60||sx>w+60)continue;list.push({d:TRACK-3,fn(c){c.globalAlpha=1;const T_=v=>tone(v,TRACK),inn=x===p[0]?4:-4,q=x+inn;B3.box({x:q,d:TRACK-3,w:2.4,l:8,h:6.6,e:11.6,front:T_('#aba08c'),side:T_('#918878'),top:T_('#d9d0b8')});B3.box({x:q,d:TRACK-3.2,w:3.2,l:8,h:.8,e:18,front:T_('#d9d0b8'),side:T_('#aba08c'),top:T_('#ece5d0')});for(let j=0;j<6;j++)B3.face(T_(j&1?'#918878':'#c3b9a2'),[q-1.2+(j&1)*1.1,TRACK-3.01,12+j,q+.1+(j&1)*1.1,TRACK-3.01,12+j,q+.1+(j&1)*1.1,TRACK-3.01,12.8+j,q-1.2+(j&1)*1.1,TRACK-3.01,12.8+j])}})}});
- over(34,140,i=>put('mast',0,i*34+4,TRACK+4,.92,{lift:12,alpha:vis}));
+ {const a=vis*(1-sm(26,44,z));if(a>.02)over(34,140,i=>put('mast',0,i*34+4,TRACK+4,.92,{lift:12,alpha:a}))}
  // The red train keeps pace for a while, pulls ahead and comes round again; another one meets it.
  const c=52,q=mod(t+3,c),u=q<18?-17+q*1.1:q<30?2.8+(q-18)**2*.86:q<38?1e4:-190+(1-(1-(q-38)/14)**2)*173;
- if(z<75){run(TRACK,12,1,u,false,true);if(q>30.4&&q<38)run(TRACK,12,1,118-(q-30.4)*41,true,true)}
+ if(z<56){run(TRACK,12,1,u,false,true);if(q>30.4&&q<38)run(TRACK,12,1,118-(q-30.4)*41,true,true)}
  LINES.forEach(([D,E,P,s,off],j)=>{
   if(eye*2.3>D+30)return;over(P,D+300,i=>{const c=arcAt(LINES[j],i),o=put('viaduct',0,c,D-.6*s,s,{lift:E-12*s,alpha:vis,seat:true});if(!o)return;o.base=R(23*o.px);queue.push({d:D+4.8*s,sx:o.sx,sy:ground(D),lift:E*f/D,cut:0,h3:1e4,fn(cx){cx.globalAlpha=vis;deck(c-HALF*s,c+HALF*s,D-.6*s,E,s);if(eye<E+40)vaults(c,D-.6*s,E,s)}})});
   const y=mod(t+[21,2][j],[58,64][j]),k=y<30;run(D,E,[1.35,1.9][j],k?-60+y*4.2-(j?40:0):[240,560][j]-(y-30)*[34,46][j],!k,false,LINES[j])

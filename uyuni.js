@@ -251,7 +251,7 @@ const pal=K.hex(
  // 15-20 volcano minerals, 21-23 snow, 24-29 lagoons, 30-31 Atacama
  '5c3c40 7e4a44 a85e48 cf8a5a e6bd84 f1dcb8 cfdcea f2f6f8 ffffff 7c1f2a b43a38 dc6a52 2c7f74 5fb6a0 3b7fa6 c79a78 a87a64 '+
  // 32-33 Pacific, 34-39 lithium ponds, 40 wet salt
- '1f5078 2d6d96 2aa7a6 74cfc0 c8d86a e8e2a0 3f86b8 dfe9ea b9d3e2'
+ '1f5078 2d6d96 4a9a98 86bfb2 b4bf82 dcd6ac 5a8aac dfe9ea b9d3e2'
 );
 const M=pal.length,lut=new Uint32Array(32*M*16);
 let paintKey=-1,lamp=light({});
@@ -346,14 +346,23 @@ function bakeSalt(){
 // How flooded is this spot? 0 dry crust … 1 mirror.
 let rainFill=0;
 const wetAt=(x,d)=>sm(-.42,.02,n(x,d*1.7,190)*(1-.55*sm(1500,9000,d))+.42*n(x+500,d*1.4,58)*(1-sm(700,4000,d))+.30*n(x,d,900)+.55*sm(900,6000,d)*n(x,d,3900)+rainFill+.20*sm(700,60,d));
-// Evaporation ponds, a bright mosaic seen while climbing.
-function pond(x,d){
- const i=F(x/16500),ox=i*16500+3800+rand(i*5+77)*4200,od=1500+rand(i*9+3)*900,u=x-ox,v=d-od;
- if(u<0||v<0||u>4300||v>3100)return 0;
- const a=F(u/430),b=F(v/310),fu=u-a*430,fv=v-b*310;
- if(rand(a*17+b*131+i*7)<.10)return 0;
- if(fu<16||fv<13)return 39;
- return 34+F(rand(a*3+b*41+i*19)*4.99)
+// Evaporation ponds, a bright mosaic seen while climbing: a slanted grid with a ragged outline and salt dams.
+const pondMaps=new Map();
+function pondMap(i){
+ let m=pondMaps.get(i);if(m)return m;m=new Uint8Array(144);
+ for(let b=0;b<10;b++)for(let a=0;a<10;a++){
+  const p=(a-4.5)/5,q=(b-4.5)/5,r=p*p+q*q;
+  if(r<.62+.42*rand(a*17+b*131+i*7)&&rand(a*29+b*7+i*13)>.07)m[(b+1)*12+a+1]=34+F(rand(a*3+b*41+i*19)*4.99)
+ }
+ pondMaps.set(i,m);return m
+}
+function pond(x,d,step){
+ const i=F(x/16500),ox=i*16500+3800+rand(i*5+77)*4200,od=1500+rand(i*9+3)*900,s=(rand(i*23+9)<.5?-1:1)*.34,u0=x-ox-2150,v0=d-od-1550,u=u0+s*v0+2150,v=v0-s*u0+1550;
+ if(u<-60||v<-50||u>4360||v>3150)return 0;
+ const m=pondMap(i),a=F(u/430),b=F(v/310),fu=u-a*430,fv=v-b*310,o=(b+1)*12+a+1,c=m[o];
+ if(c)return fu<16||step<70&&fv<max(13,step)?39:c;
+ // a rough apron of raked salt around the outer basins
+ const e=26+22*n(x,d,70);return fu<e&&m[o-1]||fu>430-e&&m[o+1]||fv<e&&m[o-12]||fv>310-e&&m[o+12]?39:0
 }
 
 // ================================================================ frame
@@ -447,7 +456,7 @@ function pan(air){
     const p=o+x;if(pix[p]||y<edge[x])continue;
     const wx=X+(x-w*.5)*px,a=tile[row+(F(wx*ts)&(size-1))],wet=w0+(w1-w0)*(x-x0)/8;
     const relief=(a-7)*micro+(big[brow+(F(wx*bt)&(bs-1))]-7)*macro*.9;
-    const pondM=d>1400&&d<5600&&z>90?pond(wx,d):0;
+    const pondM=d>700&&d<6400&&z>90?pond(wx,d,d*d/(eye*f)):0;
     if(pondM){pix[p]=lut[fog+pondM*16+max(0,min(15,R(8+relief*.3)))];continue}
     // Dry crust above, the same crust seen through a film of brine below.
     const dry=1-wet,tone=max(0,min(15,R(8.4+relief*(.55+.45*dry)-1.6*wet)));
@@ -575,9 +584,9 @@ function reflections(out,W,H){
  // add near objects upside down, ripple it, and keep it where brine stands.
  const c=turn.getContext('2d'),m=mirror.getContext('2d'),y0=R(mid);
  c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.clearRect(0,0,w,h);
- // True mirror at the horizon; steeper rays gently run out of visible sky.
- const cw=out.canvas.width,scaleY=out.canvas.height/h,S0=y0*1.72;
- for(let y=y0;y<h;y++){const v=y-y0,q=S0*(1-Math.exp(-v/S0));c.drawImage(out.canvas,0,max(0,(y0-q-1)*scaleY),cw,scaleY,0,y,w,1)}
+ // True mirror at the horizon; steeper rays leave the picture, so the image folds back seamlessly.
+ const cw=out.canvas.width,scaleY=out.canvas.height/h,top=y0-2;
+ for(let y=y0;y<h;y++){const v=y-y0,r=v*(1-.16*sm(0,y0*.8,v)),q=r>top?2*top-r:r;c.drawImage(out.canvas,0,max(0,(y0-q-1)*scaleY),cw,scaleY,0,y,w,1)}
  refl.getContext('2d').putImageData(reflImg,0,0);c.drawImage(refl,0,0);
  for(let i=props.length-7;i>=0;i-=7)if(props[i+4]<600){
   const s=S.get('cactus',props[i+3],max(2,114*props[i+2]*(5.6+props[i+3]*.42)/100),props[i+3]&1,sat((props[i+4]-60)/2400));

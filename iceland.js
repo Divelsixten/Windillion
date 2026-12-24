@@ -712,7 +712,7 @@ function raster(items){
 function water(){
  if(!sandT)bakeBeach();maskPix.fill(0);waves();
  const first=max(0,F(mid)-1),wind=sat((we.wind||0)/60),rain=we.rain||0,fade=1-sm(900,5200,z),far=z>700;
- const ts=TS/TM,FOAM=52*16;
+ const ts=TS/TM,FOAM=52*16,near_=1-sm(14,48,z),moonlit=lamp.night*(1-.7*lamp.cover);
  for(let y=first;y<h;y++){
   const slope=(y+.5-mid)/f,q=slope*slope-4*eye/diam;if(slope<=0||q<0)continue;
   const d=2*eye/(slope+sqrt(q)),px=d/f,fd=d*d/(eye*f),fog=fogAt(d),o=y*w;
@@ -732,13 +732,13 @@ function water(){
      // breakers farther out, rolling in as broken lines
      const ro=deep<3.5?0:sin((d+t*2.1+lp(nB,x))*.82),crest=sm(3.5,8,deep)*sm(.62,.97,ro)*(.62+1.3*lp(nC,x)),face=sm(3.5,8,deep)*sm(.1,.62,ro)*(1-sm(.62,.97,ro));fo=max(fo,min(.80,crest*sm(2.2,7,d)));if(fo<1.5)fo*=.30+.70*sm(7,15,d);
      if(fo>1.5||fo>.36&&la>1.10-fo*.84){c=lut[fog+FOAM+(fo>1.5?(bit>.1?12:10):bit+.6*rip>.30?11:bit+.6*rip>-.12?8:bit<-.42?3:5)];mir=.06}
-     else{const m=deep>5?54:deep<1.5&&rip>.1?3:53;c=lut[fog+m*16+max(0,min(15,R(7+(rip>.30?1.5:rip<-.25?-1.3:0)+chip-1.5*face+crest*2+(rip>.46&&bit>.1?2:0))))];mir=(.24-.08*wind-.05*rain)*(1-.5*face)}
+     else{const m=deep>5?54:deep<1.5&&rip>.1?3:53;c=lut[fog+m*16+max(0,min(15,R(7+(rip>.30?1.5:rip<-.25?-1.3:0)+chip-1.5*face+crest*2+(rip>.46&&bit>.1?2:0)+moonlit*(3.6+(rip>.12?1.8:0)+(bit>.26?3:0)))))];mir=(.24-.08*wind-.05*rain)*(1-.5*face)}
     }else{
      const wet=d<lim?1:sm(lim+2.2,lim,d),peb=pebT[trow+tx],dens=lp(nD,x)+.25*sm(lim-2,lim+5,d),cls=(peb>>4)-1;let l=sandT[trow+tx],m=wet>.5?2:1;
      if(peb===1&&dens>.0&&fine>.3)l=4;else if(cls>=0&&dens>cls*.16-.12&&fine>.1){m=cls===1?6:cls===3?7:5;l=mix(7,peb&15,fine)+(wet>.5?.6:0)}
      else{l=7+(l-7)*.6+lp(nE,x)+(wet>.5?.6:0);mir=.34*wet*(1-.25*rain)}
      if(d-front<tw*.8)l-=3;
-     const rim=lim-d+.4*n(wx,9,1.3);if(rim>0&&rim<tw*1.5&&n(wx,4,3)+.8*n(wx,d*3,.5)>.18)c=lut[fog+FOAM+(rand(F(wx*9))>.5?5:2)];else c=lut[fog+m*16+max(0,min(15,R(l)))]
+     const rim=lim-d+.4*n(wx,9,1.3);if(rim>0&&rim<tw*1.5&&n(wx,4,3)+.8*n(wx,d*3,.5)>.18)c=lut[fog+FOAM+(rand(F(wx*9))>.5?5:2)];else c=lut[fog+m*16+max(0,min(15,R(l+moonlit*3.6)))]
     }
     if(!near){ // the back of the bar meets the bay
      const be=BEACH+4+1.6*n(wx,8,9);if(d>be){const la=laceT[lrow+(F(wx*ts*.5)&TS-1)]/255;c=la+.5*n(wx,d,.8)>.60+.2*(d-be)?lut[fog+FOAM+9]:lut[fog+54*16+8];mir=.4}
@@ -761,7 +761,7 @@ function water(){
      const chip=n((wx+t*.9)/(Lx*.45),(d-t*.6)/(Ld*.6)+31,1);if(chip>.34)l+=1.3;else if(chip<-.34)l-=1.3;if(a+.45*b>1.0-.46*wind&&z<900){m=52;l=5+3*b}
      else if(d>395000&&n(x*0+wx,d*2.2,26000)+.5*n(wx,d*2,7000)>.36){m=59;l=8+2*a}
      let k=lut[fog+m*16+max(0,min(15,R(l)))],mir=m===52?0:calm*(.8+.35*a);
-     if(foot[x]&&mir>.04&&z<120){const ys=2*foot[x]-y+R(2.2*a);if(ys>=0&&ys<foot[x]){const src=pix[ys*w+x];if(src){k=mixInk(k,src,mir*.9);mir*=.2}}}
+     if(foot[x]&&mir>.04&&near_>.02){const ys=2*foot[x]-y+R(2.2*a);if(ys>=0&&ys<foot[x]){const src=pix[ys*w+x];if(src){k=mixInk(k,src,mir*.9*near_);mir*=1-.8*near_}}}
      pix[p]=k;if(mir>.02)maskPix[p]=R(255*min(.9,mir))<<24
     }
    }
@@ -985,9 +985,9 @@ function lights(out,W,H){
 // ================================================================ scene
 function reflect(out,W,H){
  const y0=R(mid),c=turn.getContext('2d'),m=mirror.getContext('2d'),cw=out.canvas.width,sy=out.canvas.height/h;
- c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='copy';c.save();c.translate(0,y0*2);c.scale(1,-1);c.drawImage(out.canvas,0,0,cw,y0*sy,0,0,w,y0);c.restore();c.globalCompositeOperation='source-over';
- // steep rays run out of picture: repeat the upper sky softly
- if(h>y0*2){c.save();c.translate(0,y0*2);c.drawImage(out.canvas,0,0,cw,max(1,(h-y0*2)*sy*.5),0,0,w,h-y0*2);c.restore()}
+ c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='copy';c.save();c.translate(0,y0*2.19);c.scale(1,-1);c.drawImage(out.canvas,0,0,cw,y0*sy,0,0,w,y0*1.19);c.restore();c.globalCompositeOperation='source-over';
+ // steep rays run out of picture: the sky is mirrored a little stretched and folds back seamlessly
+ if(h>y0*2.19)c.drawImage(out.canvas,0,0,cw,(h-y0*2.19)/1.19*sy,0,y0*2.19,w,h-y0*2.19);
  m.globalCompositeOperation='copy';m.drawImage(turn,0,0);m.globalCompositeOperation='source-over';
  const chop=sat(((we.wind||0)-4)/60)+(we.rain||0)*.4;for(let y=y0+2;y<h;y+=2){const u=(y-y0)/(h-y0),dx=R((sin(u*47-t*2.1)+.7*sin(u*113+t*3.3))*(.5+2.2*chop)*(.3+u*2));if(dx)m.drawImage(turn,0,y,w,2,dx,y,w,2)}
  m.globalCompositeOperation='destination-in';m.drawImage(mask,0,0);m.globalCompositeOperation='source-over';
