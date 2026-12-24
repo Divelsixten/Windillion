@@ -168,7 +168,7 @@ function v164Pose(now,still){if(still)return {roll:0,pitch:0,yaw:0,heave:0};cons
 // Altitude bands are continuous; altitude measured from game ground, not real sea level.
 function v17AtmosProfile(h,kind,id){const tropical=['pantanal','sav','water'].includes(id),shift=tropical?1200:id==='snow'?-700:0,storm=kind==='storm',top=(storm?14500:10500)+shift,cloudEnd=(storm?17000:13900)+shift,rainEnd=(storm?5700:3700)+shift*.45,snowEnd=7200+shift*.45;return {top,cloudEnd,rainEnd,snowEnd,cover:1-ease((h-(top-2200))/3000),rain:1-ease((h-(rainEnd-1800))/1800),snow:1-ease((h-(snowEnd-2300))/2300),high:ease((h-7500)/2300)*(1-ease((h-(cloudEnd-2000))/2000))};}
 // Game-world cloud base (metres AGL): stylised climate profiles, modified by weather.
-function v18611CloudBase(id,kind){const bases={sahara:3100,pantanal:710,enf:950,mix:1000,osh:2000,sav:1700,grass:1300,crop:1100,urban:1100,mosaic:1100,snow:400,barren:2200,water:450};const base=bases[id]??1100;return Math.max(180,Math.round(base*({cloudy:1,overcast:.65,rain:.60,storm:.75,snow:.65,fog:.65,clear:1}[kind]??1)));}
+function v18611CloudBase(id,kind){const bases={sahara:3100,pantanal:710,enf:950,mix:1000,osh:2000,sav:1700,grass:1300,crop:1100,urban:1100,mosaic:1100,snow:400,barren:2200,water:450,salt:1500,iceland:620,ireland:560,plains:1500,havana:800,alps:2300,santorini:900,wall:1250};const base=bases[id]??1100;return Math.max(180,Math.round(base*({cloudy:1,overcast:.65,rain:.60,storm:.75,snow:.65,fog:.65,clear:1}[kind]??1)));}
 
 // Shared volume pass: intersect the cloud layer, then composite forward mist after the aircraft.
 // The same private WebGL context serves the stars, curved atmospheric
@@ -1014,7 +1014,7 @@ const WindClouds=(()=>{
 function v164CloudFront(){WindClouds.veil(ctx,W,H)}
 function v164Density(){return WindClouds.density()}
 function v176Crescent(x,y,r){const radius=Math.max(3,Math.round(r)),offset=radius*.48,inner=radius*.94;for(let j=-radius;j<=radius;j++){let outer=Math.sqrt(Math.max(0,radius*radius-j*j)),left=-outer,right=outer,dy=j+radius*.13;if(Math.abs(dy)<inner){const q=Math.sqrt(inner*inner-dy*dy),a=offset-q,b=offset+q;if(a>left)rect(x+left,y+j,Math.min(right,a)-left,1,'#e6e9da');if(b<right)rect(x+Math.max(left,b),y+j,right-Math.max(left,b),1,'#e6e9da');}else if(right>left)rect(x+left,y+j,right-left,1,'#e6e9da');}}
-const lightPoll206={urban:.88,crop:.26,mosaic:.20,mix:.22,water:.09,osh:.05,enf:.07,pantanal:.07,sav:.03,grass:.02,barren:.02,sahara:.01,snow:.01};
+const lightPoll206={urban:.88,crop:.26,mosaic:.20,mix:.22,water:.09,osh:.05,enf:.07,pantanal:.07,sav:.03,grass:.02,barren:.02,sahara:.01,snow:.01,salt:.01,iceland:.03,ireland:.05,plains:.03,havana:.55,alps:.08,santorini:.18,wall:.04};
 const bayer4x4_206=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 let milkyCache206=null,milkyKey206='',starCache206=null;
 function hash2d206(x,y,seed=0){
@@ -1668,7 +1668,8 @@ function waterSurface206(t){
    palette:{trough:'#1c4747',foam:'#f0f8ef',ring:'#9fd2c6',drop:'#d4ece6'}
   };
  }
- return null;
+ const custom=window.Horizons043?.[id]?.waterSurface?.(W,H);
+ return custom?{id,...custom}:null;
 }
 function nextWaterRand206(){
  waterDropSeed206=(waterDropSeed206*1664525+1013904223)>>>0;
