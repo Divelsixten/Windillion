@@ -781,7 +781,15 @@ function put(name,frame,xw,d,size,{flip=false,lift=0,alpha=1,front=false,still=f
  const o={name,frame,d,sx,sy,H,flip,k,lift,alpha:alpha*sat((H-1.1)/1.4),x0:sx-H*1.7,x1:sx+H*1.7,still};
  (front&&z<30?fronts:d<BEACH?near:list).push(o)
 }
-const sprite=o=>S.get(o.name,o.frame,max(2,o.H),o.flip,sat((o.d-90)/2600)*.55);
+// The gallop is the one from the steppe: 32 authored phases, sampled on whole pixels.
+const GALLOP=[0,3,2,5,4,1,3];
+function gallop(o,phase,coat){
+ const P=window.SteppeHorses,q=o.H/97,W=max(1,R(P.width*q)),Hh=max(1,R(100*q)),{data}=P.frame(phase,phase%7<3?1:0),px=new Uint32Array(W*Hh);
+ const ink=P.colours[coat].map(c=>{const v=parseInt(c,16);return abgr(lamp.channel(v>>16,0),lamp.channel(v>>8&255,1),lamp.channel(v&255,2))}),glint=abgr(lamp.channel(244,0),lamp.channel(225,1),lamp.channel(187,2));
+ for(let j=0;j<Hh;j++){const row=min(P.height-1,F(j/q))*P.width;for(let i=0;i<W;i++){const b=data[row+min(P.width-1,F(i/q))];if(b)px[j*W+i]=b===7?glint:ink[b-1]||ink[0]}}
+ return {width:W,height:Hh,ax:R(76*q),ay:R(98*q),px}
+}
+const sprite=o=>o.run||S.get(o.name,o.frame,max(2,o.H),o.flip,sat((o.d-90)/2600)*.55);
 function pixels(c){return c.px||(c.px=new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer))}
 function blit(o,down){
  const c=sprite(o),p=pixels(c),cw=c.width,ch=c.height,x0=R(o.sx-c.ax),al=o.alpha;
@@ -846,7 +854,7 @@ function companions(){
  const horses=sm(0,4,q)*(1-sm(37,44,q));
  if(horses>0&&q<44){
   const gone=mix(-26,0,sm(0,5,q))+sm(36,44,q)*46;
-  for(let j=0;j<7;j++){const s=j*83+turnNo*7,d=25.5+j%3*4.2+2.2*rand(s),x=X+gone-9+j*4.1-(j%3)*1.4+1.3*sin(t*.33+j*2);put('horse',8*mod(j+turnNo,5)+(F(t*17+j*3)&7),x,d,1.34*(.95+.1*rand(s+2)),{});splash.push(x-.4,d,1)}
+  for(let j=0;j<7;j++){const s=j*83+turnNo*7,d=25.5+j%3*4.2+2.2*rand(s),x=X+gone-9+j*4.1-(j%3)*1.4+1.3*sin(t*.33+j*2);put('horse',8*mod(j+turnNo,5)+(F(t*17+j*3)&7),x,d,1.34*(.95+.1*rand(s+2)),{});const o=near.at(-1)?.name==='horse'?near.at(-1):fronts.at(-1);if(o?.name==='horse'&&!o.run&&window.SteppeHorses)o.run=gallop(o,t*(1.92+.17*rand(s+5))+rand(s+4),GALLOP[mod(j+turnNo,7)]);splash.push(x-.4,d,1)}
  }
  const p=mod(t-20,cyc),puf=sm(0,6,p)*(1-sm(58,66,p));
  if(puf>0&&p<66){
