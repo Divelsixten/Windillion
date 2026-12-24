@@ -93,6 +93,19 @@ const BODY={
   fill(g,'#d0202a','M-280,-112 L-264,-112 L-262,-84 L-277,-84Z');box(g,'#ff6a4a',-277,-108,8,7);
   oval(g,'#98a5ae',252,-72,14,11);oval(g,'#fff3c0',256,-72,9,8);chromeEnds(g,-268,263)
  },
+// Two-door hardtop, wrapped rear window, white sweep and a hood ornament
+ coupe(g,c,t,f){
+  const p='M-262,-34 L-268,-64 C-270,-94 -272,-110 -268,-118 L-240,-112 C-205,-104 -160,-101 -120,-100 L92,-100 C150,-102 205,-100 238,-92 C260,-84 268,-68 266,-50 L262,-32 C258,-25 246,-23 232,-23 L-238,-23 C-252,-23 -260,-27 -262,-34Z';
+  fill(g,t[1],'M-128,-98 C-124,-128 -112,-148 -84,-150 L4,-151 C40,-150 66,-126 92,-98Z');fill(g,t[2],'M-116,-134 C-108,-146 -98,-150 -84,-150 L4,-151 C24,-150 38,-142 50,-132 L4,-140 L-80,-139Z');
+  glass(g,'M-114,-100 C-114,-122 -104,-137 -84,-138 L2,-139 C28,-138 48,-122 70,-100Z');line(g,'#e4dac4',9,[-62,-139,-78,-100]);
+  oval(g,'#15151c',6,-113,10,12);oval(g,'#9a5f3e',-26,-112,9,11);
+  shade(g,p,c,{top:-104});
+  fill(g,t[1],'M-268,-54 C-160,-56 -70,-60 -34,-84 L-60,-92 C-130,-92 -210,-94 -270,-100Z');fill(g,t[2],'M-270,-98 C-210,-93 -130,-91 -58,-91 L-48,-86 C-130,-84 -210,-86 -269,-90Z');
+  stroke(g,'#ffffff',4,'M-268,-53 C-160,-55 -66,-60 -30,-85 L236,-78');
+  line(g,'#59636e',4,[-86,-98,-80,-34]);line(g,'#59636e',4,[74,-98,70,-34]);box(g,'#ffffff',-68,-78,16,4);
+  fill(g,'#d0202a','M-273,-112 L-259,-112 L-258,-78 L-271,-78Z');box(g,'#ff6a4a',-271,-108,7,7);
+  fill(g,'#d3dde1','M168,-103 L214,-110 L218,-101Z');oval(g,'#d3dde1',250,-76,14,14);oval(g,'#fff3c0',254,-76,9,9);chromeEnds(g,-262,262)
+ },
  round(g,c,t,f){
   // Late forties: tall round cabin, bulging fenders
   fill(g,t[1],'M-196,-90 C-184,-140 -140,-164 -84,-166 L-10,-166 C38,-164 62,-138 92,-96Z');fill(g,t[2],'M-170,-128 C-150,-156 -120,-165 -84,-166 L-10,-166 C10,-165 24,-160 36,-152 L-10,-156 L-84,-155Z');
@@ -164,8 +177,8 @@ const BODY={
   oval(g,'#98a5ae',62,-92,9,9);oval(g,'#fff3c0',66,-92,6,7);box(g,'#d0202a',-100,-56,7,9)
  }
 };
-const CARS={cabrio:[-168,170,36],fins:[-170,172,36],round:[-160,158,36],wagon:[-162,164,36],pickup:[-160,160,37],bus:[-270,250,50],coco:[-60,86,22],sidecar:[-30,72,28]};
-const CARW={cabrio:[570,172],fins:[590,160],round:[520,172],wagon:[550,204],pickup:[520,206],bus:[900,296],coco:[230,202],sidecar:[230,180]};
+const CARS={cabrio:[-168,170,36],coupe:[-166,170,36],fins:[-170,172,36],round:[-160,158,36],wagon:[-162,164,36],pickup:[-160,160,37],bus:[-270,250,50],coco:[-60,86,22],sidecar:[-30,72,28]};
+const CARW={cabrio:[570,172],coupe:[570,160],fins:[590,160],round:[520,172],wagon:[550,204],pickup:[520,206],bus:[900,296],coco:[230,202],sidecar:[230,180]};
 for(const [name,draw] of Object.entries(BODY))PAINT.forEach((c,i)=>{
  const [w,h]=CARW[name],t=CREAM;
  def(name+i,{w,h:h+4,ox:w/2,oy:h,pal:CARPAL+' '+[...c,...t,...PAINT[4]].map(x=>x.slice(1)).join(' '),glow:CARGLOW,solid:.42,draw(g,f,u){
@@ -1033,19 +1046,19 @@ function drawGlows(c){
  if(!halo){halo={};for(const [n_,q] of [['warm','255,190,96'],['white','255,236,190'],['red','255,60,48'],['cool','190,226,255']]){const e=canvas(48,48),x=e.getContext('2d');for(let i=8;i>0;i--){x.fillStyle=`rgba(${q},${.045+.012*(8-i)})`;x.beginPath();x.arc(24,24,i*3,0,7);x.fill()}halo[n_]=e}}
  c.globalCompositeOperation='lighter';for(const [x,y,r,ry,q,a] of glows){c.globalAlpha=min(1,a);c.drawImage(halo[q],R(x-r),R(y-ry),R(r*2),R(ry*2))}c.globalAlpha=1;c.globalCompositeOperation='source-over'
 }
-const KINDS=['fins','cabrio','round','wagon','cabrio','pickup','fins','round','coco','sidecar','bus','wagon','fins','cabrio'];
-const LANES=[{d:54.4,v:cr-1.3,gap:19,s:11},{d:61.6,v:cr+1.9,gap:23,s:505},{d:69.8,v:-12.5,gap:24,s:907},{d:77.4,v:-17,gap:27,s:1709}];
-const CS=.92;
-function car(kind,colour,x,d,flip,phase){
- const q=CARS[kind],sc=kind==='bus'?1.32:q[2]/36,s=flip?-1:1,bob=.012*((F(t*9+phase*7)&1)),occ=F(t*2.2+phase*5)&1,W=kind==='bus'?4.2:kind==='coco'||kind==='sidecar'?1:2.6;
+const KINDS=['fins','cabrio','round','coupe','cabrio','pickup','fins','round','coupe','wagon','fins','cabrio','round','coupe','fins','wagon','cabrio','bus','coco','sidecar'];
+const LANES=[{d:54.4,v:cr-1.3,gap:14.5,s:11},{d:61.6,v:cr+1.9,gap:14,s:505},{d:69.8,v:-12.5,gap:15,s:907},{d:77.4,v:-17,gap:17,s:1709}];
+const CS=1.22;
+function car(kind,colour,x,d,flip,phase,parked=false){
+ const q=CARS[kind],sc=kind==='bus'?1.32:q[2]/36,s=flip?-1:1,bob=parked?0:.012*((F(t*9+phase*7)&1)),occ=F(t*2.2+phase*5)&1,W=kind==='bus'?4.2:kind==='coco'||kind==='sidecar'?1:2.6;
  put(kind+colour,kind==='cabrio'?occ:0,x,d,{flip,lift:bob,shadow:W*CS,scale:CS});
  if(eye<44)decks.push([kind,colour,x,d,s]);
- const a=x/(.36*sc)*8/PI*s;for(const e of [q[0],q[1]])put('wheel',mod(F(a),8),x+s*e/100*CS,d,{flip,scale:sc*CS});
- if(lampOn>.05){const k=f/d,sx=w*.5+(x-X)*k,y=ground(d,CITY+(kind==='bus'?.9:.72)),l=SIZE_W(kind)*k*.5;if(sx>-140&&sx<w+140&&y<h+20){glowAt(sx+s*l,y,.62*k,'white',lampOn*1.1);glowAt(sx+s*(l+1.9*k),y+.5*k,2.1*k,'white',lampOn*.62,.30*k);glowAt(sx-s*l,y,.40*k,'red',lampOn)}}
+ const a=parked?phase*8:x/(.36*sc)*8/PI*s;for(const e of [q[0],q[1]])put('wheel',mod(F(a),8),x+s*e/100*CS,d,{flip,scale:sc*CS});
+ if(lampOn>.05&&!parked){const k=f/d,sx=w*.5+(x-X)*k,y=ground(d,CITY+(kind==='bus'?.9:.72)),l=SIZE_W(kind)*k*.5;if(sx>-140&&sx<w+140&&y<h+20){glowAt(sx+s*l,y,.62*k,'white',lampOn*1.1);glowAt(sx+s*(l+1.9*k),y+.5*k,2.1*k,'white',lampOn*.62,.30*k);glowAt(sx-s*l,y,.40*k,'red',lampOn)}}
 }
 // Bonnet, boot, roof and glass seen from above: [centre, width, height, depth, shade] behind the painted flank.
 let decks=[];
-const DECK={fins:[[-1.9,1.5,1.0,1.8,'c1'],[1.8,1.5,.92,1.8,'c2'],[-.3,2.5,1.02,1.7,'glass'],[-.32,1.35,1.5,1.55,'t2']],cabrio:[[-1.9,1.3,1.02,1.8,'c1'],[1.6,1.9,.94,1.8,'c2'],[-.32,2.0,.98,1.6,'seat'],[-.92,.34,1.22,1.5,'seat2'],[.02,.34,1.2,1.5,'seat2'],[.92,.14,1.36,1.6,'chrome']],
+const DECK={coupe:[[-1.8,1.6,1.0,1.8,'c1'],[1.75,1.6,.95,1.8,'c2'],[-.25,2.2,1.02,1.7,'glass'],[-.4,1.2,1.48,1.55,'t2']],fins:[[-1.9,1.5,1.0,1.8,'c1'],[1.8,1.5,.92,1.8,'c2'],[-.3,2.5,1.02,1.7,'glass'],[-.32,1.35,1.5,1.55,'t2']],cabrio:[[-1.9,1.3,1.02,1.8,'c1'],[1.6,1.9,.94,1.8,'c2'],[-.32,2.0,.98,1.6,'seat'],[-.92,.34,1.22,1.5,'seat2'],[.02,.34,1.2,1.5,'seat2'],[.92,.14,1.36,1.6,'chrome']],
  round:[[-1.9,.9,1.0,1.7,'c1'],[1.5,1.7,.98,1.7,'c2'],[-.5,2.7,1.06,1.6,'glass'],[-.5,1.5,1.63,1.45,'t2']],wagon:[[1.8,1.5,.95,1.8,'c2'],[-.7,3.4,1.02,1.7,'glass'],[-.98,2.5,1.56,1.6,'t2'],[-1.62,.66,1.92,1.2,'tan'],[-.96,.5,1.86,1.2,'teal'],[-.3,.66,1.8,1.2,'cream']],
  pickup:[[1.5,1.6,1.0,1.8,'c2'],[-1.2,2.4,.86,1.75,'wood'],[.46,1.3,1.05,1.7,'glass'],[.44,.9,1.68,1.55,'c2']],bus:[[0,8.4,2.76,2.35,'t2'],[-2.8,1.1,2.9,1.2,'chrome'],[1.4,.9,2.86,1.0,'c1']],coco:[[-.2,1.5,1.7,1.0,'y2'],[-.1,1.0,1.94,.8,'y3']],sidecar:[[-.1,1.5,.74,.9,'c2']]};
 const DCOL={glass:'#34505f',seat:'#5a1722',seat2:'#8c2430',chrome:'#d3dde1',t2:'#efe6d2',tan:'#b8733a',teal:'#2f7f8c',cream:'#f2efe4',wood:'#a5733f',y2:'#e8b838',y3:'#f8cf4e'};
@@ -1055,13 +1068,16 @@ function drawDeck(c,q){
   if(k==='t2'||k==='c2')V.face(col,[X0-w_/2*.96,d+l*.82,y,X0+w_/2*.96,d+l*.82,y,X0+w_/2*.92,d+l,y,X0-w_/2*.92,d+l,y],.82)}
 }
 const SIZE_W=k=>CARW[k][0]/100-.35;
+const PARKED=['round','coupe','fins','cabrio','round','coupe','wagon','fins','pickup'];
 function traffic(){
+ // Old cars line the far kerb, bumper to bumper with a gap here and there.
+ const reach=w*.5*81.2/f+6;for(let i=F((X-reach)/8.6);i<=F((X+reach)/8.6);i++){const s=i*97+4021;if(rand(s)<.24||mouthAt(i*8.6))continue;car(PARKED[F(rand(s+1)*9)],mod(i*5+F(rand(s+2)*3),8),i*8.6+rand(s+3)*.9,81.2,rand(s+4)<.12,rand(s+5),true)}
  for(const L of LANES){
   const half=w*.5*L.d/f+8,o=X-L.v*t;
   for(let i=F((o-half)/L.gap)-1;i<=F((o+half)/L.gap)+1;i++){
-   const s=i*61+L.s;if(rand(s)<.16)continue;
+   const s=i*61+L.s;if(rand(s)<.10)continue;
    let kind=KINDS[F(rand(s+1)*KINDS.length)];if(L.s===11&&kind==='bus')kind='pickup';if(kind==='bus'&&rand(s+4)<.3)kind='wagon';
-   const c=mod(i*3+F(rand(s+2)*3),8),x=i*L.gap+rand(s+3)*(L.gap-(kind==='bus'?10.5:7.5))+L.v*t+(L.v>0?1.6*sin(t*.23+i):0);
+   const c=mod(i*3+F(rand(s+2)*3),8),x=i*L.gap+rand(s+3)*max(0,L.gap-SIZE_W(kind)*CS-3.6)+L.v*t+(L.v>0?1.6*sin(t*.23+i):0);
    car(kind,c,x,L.d,L.v<0,rand(s+5))
   }
  }
