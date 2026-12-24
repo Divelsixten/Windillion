@@ -1,0 +1,273 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="364" viewBox="0 0 1280 364">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b1826"/>
+      <stop offset="100%" stop-color="#060f19"/>
+    </linearGradient>
+    <linearGradient id="sTokyo" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#182648"/><stop offset="68%" stop-color="#4e4b7a"/><stop offset="100%" stop-color="#cf7e6b"/></linearGradient>
+    <linearGradient id="sProv" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3c73a8"/><stop offset="62%" stop-color="#d89d58"/><stop offset="100%" stop-color="#ffd98a"/></linearGradient>
+    <linearGradient id="sCany" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#478bc4"/><stop offset="65%" stop-color="#9ad0f0"/><stop offset="100%" stop-color="#f5d9b8"/></linearGradient>
+    <linearGradient id="sEnf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3f7cb0"/><stop offset="70%" stop-color="#95c8e8"/><stop offset="100%" stop-color="#d7eef8"/></linearGradient>
+    <linearGradient id="sSav" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c46a2c"/><stop offset="55%" stop-color="#f0a846"/><stop offset="100%" stop-color="#ffe188"/></linearGradient>
+    <linearGradient id="sAnt" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#071226"/><stop offset="62%" stop-color="#133352"/><stop offset="100%" stop-color="#2c6082"/></linearGradient>
+    <linearGradient id="sMal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2388c9"/><stop offset="72%" stop-color="#7fd6f5"/><stop offset="100%" stop-color="#d6f6ff"/></linearGradient>
+    <linearGradient id="sSte" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3f85bf"/><stop offset="72%" stop-color="#95cde8"/><stop offset="100%" stop-color="#e1f2f7"/></linearGradient>
+    <linearGradient id="sPan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4a90b0"/><stop offset="68%" stop-color="#a8d8d4"/><stop offset="100%" stop-color="#f2e4bd"/></linearGradient>
+    <linearGradient id="sSah" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3c84c2"/><stop offset="62%" stop-color="#a3cff0"/><stop offset="100%" stop-color="#fbe4b4"/></linearGradient>
+  </defs>
+
+  <rect width="1280" height="364" fill="url(#bg)"/>
+  <g shape-rendering="crispEdges">
+    <rect width="1280" height="2" fill="#2c4e6b"/>
+    <rect y="362" width="1280" height="2" fill="#2c4e6b"/>
+    <rect width="2" height="364" fill="#2c4e6b"/>
+    <rect x="1278" width="2" height="364" fill="#2c4e6b"/>
+  </g>
+
+  <!-- Header -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <text x="24" y="28" font-size="10" letter-spacing="2.8" fill="#7aa3bc">PROCEDURAL BIOME ROSTER · 0 TO 32,000 m</text>
+    <text x="1256" y="28" text-anchor="end" font-size="10" letter-spacing="2" fill="#50f5b0">10 WORLDS</text>
+  </g>
+
+  <!-- ROW 1 (y=46, card=238x144, gap=14.5, x=24) -->
+  <!-- 1: Tokyo · Sumida -->
+  <g transform="translate(24,46)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="238" height="144" fill="#0d1b2b"/>
+    <rect x="1" y="2" width="236" height="96" fill="url(#sTokyo)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="238" height="2" fill="#a58aff"/>
+      <!-- Skytree -->
+      <rect x="172" y="16" width="2" height="58" fill="#24304d"/>
+      <rect x="169" y="34" width="8" height="4" fill="#ff738f"/>
+      <rect x="167" y="54" width="12" height="18" fill="#1e2944"/>
+      <rect x="172" y="10" width="2" height="6" fill="#ff9bb2"/>
+      <!-- Skyline -->
+      <rect x="14" y="50" width="22" height="28" fill="#1a243d"/>
+      <rect x="40" y="38" width="26" height="40" fill="#131c31"/>
+      <rect x="70" y="54" width="20" height="24" fill="#222e4d"/>
+      <rect x="94" y="42" width="28" height="36" fill="#17223a"/>
+      <rect x="128" y="56" width="24" height="22" fill="#23304e"/>
+      <rect x="192" y="48" width="24" height="30" fill="#17223b"/>
+      <rect x="218" y="60" width="18" height="18" fill="#202c48"/>
+      <!-- Windows -->
+      <rect x="46" y="44" width="4" height="3" fill="#ffd45c"/>
+      <rect x="56" y="52" width="4" height="3" fill="#57b9ff"/>
+      <rect x="102" y="48" width="4" height="3" fill="#ffd45c"/>
+      <rect x="110" y="60" width="4" height="3" fill="#ff738f"/>
+      <rect x="198" y="56" width="4" height="3" fill="#ffd45c"/>
+      <!-- Sumida River -->
+      <rect x="1" y="78" width="236" height="20" fill="#192d4a"/>
+      <rect x="40" y="84" width="24" height="2" fill="#ffd45c" opacity="0.6"/>
+      <rect x="164" y="82" width="16" height="2" fill="#ff738f" opacity="0.65"/>
+      <rect x="94" y="90" width="32" height="2" fill="#57b9ff" opacity="0.45"/>
+      <rect x="1" y="98" width="236" height="45" fill="#0b1724"/>
+    </g>
+    <text x="12" y="119" font-size="12" font-weight="800" fill="#f8fcff">TOKYO · SUMIDA</text>
+    <text x="12" y="135" font-size="9" fill="#8fb4cc">Urban Skyline · River · Night</text>
+  </g>
+
+  <!-- 2: Provence · Sunflowers -->
+  <g transform="translate(273,46)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="238" height="144" fill="#0d1b2b"/>
+    <rect x="1" y="2" width="236" height="96" fill="url(#sProv)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="238" height="2" fill="#ffd45c"/>
+      <rect x="180" y="22" width="18" height="18" fill="#fff2b8"/>
+      <!-- Distant Ventoux -->
+      <path d="M1 64 L54 44 L108 58 L168 46 L237 64 L237 98 L1 98 Z" fill="#6f809c"/>
+      <rect x="48" y="44" width="12" height="4" fill="#e6edf5"/>
+      <!-- Rolling fields -->
+      <rect x="1" y="66" width="236" height="12" fill="#7c9646"/>
+      <rect x="1" y="76" width="236" height="10" fill="#9c7cb8"/>
+      <rect x="1" y="84" width="236" height="14" fill="#d99f1c"/>
+      <!-- Sunflower rows -->
+      <rect x="12" y="86" width="6" height="6" fill="#ffd45c"/><rect x="26" y="88" width="6" height="6" fill="#ffe47a"/>
+      <rect x="48" y="86" width="6" height="6" fill="#ffd45c"/><rect x="74" y="87" width="6" height="6" fill="#ffe47a"/>
+      <rect x="108" y="86" width="6" height="6" fill="#ffd45c"/><rect x="136" y="88" width="6" height="6" fill="#ffe47a"/>
+      <rect x="164" y="85" width="6" height="6" fill="#ffd45c"/><rect x="196" y="87" width="6" height="6" fill="#ffe47a"/>
+      <rect x="218" y="86" width="6" height="6" fill="#ffd45c"/>
+      <rect x="1" y="98" width="236" height="45" fill="#0b1724"/>
+    </g>
+    <text x="12" y="119" font-size="12" font-weight="800" fill="#f8fcff">PROVENCE</text>
+    <text x="12" y="135" font-size="9" fill="#8fb4cc">Sunflowers · Golden Hour</text>
+  </g>
+
+  <!-- 3: Grand Canyon -->
+  <g transform="translate(521,46)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="238" height="144" fill="#0d1b2b"/>
+    <rect x="1" y="2" width="236" height="96" fill="url(#sCany)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="238" height="2" fill="#e6764c"/>
+      <!-- Stepped mesas -->
+      <path d="M1 46 L52 46 L62 60 L124 60 L132 48 L194 48 L206 58 L237 58 L237 98 L1 98 Z" fill="#b85732"/>
+      <rect x="1" y="60" width="236" height="10" fill="#d47644"/>
+      <rect x="1" y="70" width="236" height="8" fill="#8c3b23"/>
+      <rect x="1" y="78" width="236" height="10" fill="#c7663a"/>
+      <path d="M1 78 L78 78 L92 98 L1 98 Z" fill="#6e2e1d"/>
+      <path d="M168 74 L237 74 L237 98 L148 98 Z" fill="#592217"/>
+      <rect x="94" y="88" width="52" height="10" fill="#2e6b73"/>
+      <rect x="1" y="98" width="236" height="45" fill="#0b1724"/>
+    </g>
+    <text x="12" y="119" font-size="12" font-weight="800" fill="#f8fcff">GRAND CANYON</text>
+    <text x="12" y="135" font-size="9" fill="#8fb4cc">Layered Strata · Gorge</text>
+  </g>
+
+  <!-- 4: Evergreen Forest -->
+  <g transform="translate(769,46)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="238" height="144" fill="#0d1b2b"/>
+    <rect x="1" y="2" width="236" height="96" fill="url(#sEnf)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="238" height="2" fill="#50f5b0"/>
+      <!-- Peaks -->
+      <path d="M1 64 L44 36 L82 58 L134 28 L184 56 L237 40 L237 98 L1 98 Z" fill="#627d96"/>
+      <path d="M122 35 L134 28 L148 37 L134 38 Z" fill="#f0f6fc"/>
+      <!-- Conifer layers -->
+      <rect x="1" y="64" width="236" height="34" fill="#2c5e42"/>
+      <rect x="1" y="74" width="236" height="24" fill="#1d4531"/>
+      <!-- Waterfall -->
+      <rect x="148" y="62" width="12" height="32" fill="#9cd8f5"/>
+      <rect x="150" y="62" width="4" height="30" fill="#eaf8ff"/>
+      <rect x="138" y="90" width="38" height="8" fill="#5ca8cc"/>
+      <!-- Pine silhouettes -->
+      <rect x="24" y="54" width="6" height="20" fill="#153425"/>
+      <rect x="64" y="58" width="6" height="18" fill="#153425"/>
+      <rect x="96" y="52" width="8" height="24" fill="#153425"/>
+      <rect x="198" y="56" width="8" height="22" fill="#153425"/>
+      <rect x="1" y="98" width="236" height="45" fill="#0b1724"/>
+    </g>
+    <text x="12" y="119" font-size="12" font-weight="800" fill="#f8fcff">EVERGREEN FOREST</text>
+    <text x="12" y="135" font-size="9" fill="#8fb4cc">Alpine Peaks · Waterfall</text>
+  </g>
+
+  <!-- 5: Kilimanjaro · Savanna -->
+  <g transform="translate(1018,46)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="238" height="144" fill="#0d1b2b"/>
+    <rect x="1" y="2" width="236" height="96" fill="url(#sSav)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="238" height="2" fill="#f0a846"/>
+      <rect x="166" y="20" width="20" height="20" fill="#fff4bd"/>
+      <!-- Flat-top Kilimanjaro -->
+      <path d="M24 72 L78 38 L138 38 L194 72 Z" fill="#8a5a3c"/>
+      <path d="M78 38 L138 38 L152 47 L64 47 Z" fill="#f8f2e8"/>
+      <!-- Savanna plain -->
+      <rect x="1" y="72" width="236" height="14" fill="#c98828"/>
+      <rect x="1" y="86" width="236" height="12" fill="#8a531a"/>
+      <!-- Acacia -->
+      <rect x="38" y="62" width="3" height="18" fill="#3a210c"/>
+      <rect x="24" y="59" width="32" height="4" fill="#3a210c"/>
+      <rect x="190" y="68" width="3" height="16" fill="#3a210c"/>
+      <rect x="178" y="65" width="28" height="4" fill="#3a210c"/>
+      <rect x="1" y="98" width="236" height="45" fill="#0b1724"/>
+    </g>
+    <text x="12" y="119" font-size="12" font-weight="800" fill="#f8fcff">KILIMANJARO</text>
+    <text x="12" y="135" font-size="9" fill="#8fb4cc">Savanna · Acacias</text>
+  </g>
+
+  <!-- ROW 2 (y=204) -->
+  <!-- 6: Antarctica · Aurora -->
+  <g transform="translate(24,204)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="238" height="144" fill="#0d1b2b"/>
+    <rect x="1" y="2" width="236" height="96" fill="url(#sAnt)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="238" height="2" fill="#50f5b0"/>
+      <!-- Aurora ribbons -->
+      <rect x="14" y="18" width="76" height="8" fill="#50f5b0" opacity="0.55"/>
+      <rect x="52" y="12" width="112" height="8" fill="#46e0a8" opacity="0.45"/>
+      <rect x="134" y="20" width="84" height="7" fill="#a58aff" opacity="0.45"/>
+      <!-- Stars -->
+      <rect x="28" y="10" width="2" height="2" fill="#ffffff"/>
+      <rect x="196" y="12" width="2" height="2" fill="#ffffff"/>
+      <rect x="94" y="34" width="2" height="2" fill="#dceef8"/>
+      <!-- Icebergs & snow -->
+      <path d="M1 72 L46 52 L92 70 L152 48 L210 68 L237 62 L237 98 L1 98 Z" fill="#cde6f7"/>
+      <path d="M152 48 L178 68 L152 72 Z" fill="#7aaad1"/>
+      <rect x="1" y="76" width="236" height="22" fill="#174166"/>
+      <rect x="14" y="82" width="38" height="3" fill="#dceeff"/>
+      <rect x="114" y="88" width="54" height="3" fill="#dceeff"/>
+      <rect x="1" y="98" width="236" height="45" fill="#0b1724"/>
+    </g>
+    <text x="12" y="119" font-size="12" font-weight="800" fill="#f8fcff">ANTARCTICA</text>
+    <text x="12" y="135" font-size="9" fill="#8fb4cc">Icebergs · Aurora</text>
+  </g>
+
+  <!-- 7: Maldives -->
+  <g transform="translate(273,204)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="238" height="144" fill="#0d1b2b"/>
+    <rect x="1" y="2" width="236" height="96" fill="url(#sMal)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="238" height="2" fill="#57b9ff"/>
+      <rect x="1" y="56" width="236" height="42" fill="#156aa6"/>
+      <rect x="1" y="64" width="236" height="34" fill="#239ac4"/>
+      <rect x="28" y="68" width="110" height="16" fill="#46c9d1"/>
+      <rect x="46" y="66" width="72" height="10" fill="#f2e4bd"/>
+      <rect x="64" y="62" width="36" height="6" fill="#5a9c50"/>
+      <!-- Palm -->
+      <rect x="76" y="48" width="3" height="16" fill="#6b4426"/>
+      <rect x="68" y="46" width="18" height="3" fill="#44823c"/>
+      <!-- Second atoll -->
+      <rect x="166" y="76" width="52" height="10" fill="#46c9d1"/>
+      <rect x="176" y="74" width="30" height="5" fill="#f2e4bd"/>
+      <rect x="1" y="98" width="236" height="45" fill="#0b1724"/>
+    </g>
+    <text x="12" y="119" font-size="12" font-weight="800" fill="#f8fcff">MALDIVES</text>
+    <text x="12" y="135" font-size="9" fill="#8fb4cc">Turquoise Atolls · Reef</text>
+  </g>
+
+  <!-- 8: Mongolian Steppe -->
+  <g transform="translate(521,204)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="238" height="144" fill="#0d1b2b"/>
+    <rect x="1" y="2" width="236" height="96" fill="url(#sSte)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="238" height="2" fill="#83c268"/>
+      <path d="M1 64 Q60 44 128 58 T237 52 L237 98 L1 98 Z" fill="#6e9956"/>
+      <path d="M1 74 Q74 60 148 72 T237 66 L237 98 L1 98 Z" fill="#85ad58"/>
+      <rect x="1" y="84" width="236" height="14" fill="#5e8a43"/>
+      <!-- Winding steppe river -->
+      <path d="M98 66 L112 66 L100 80 L132 80 L118 98 L82 98 L108 82 L76 82 Z" fill="#7ec2e6"/>
+      <rect x="1" y="98" width="236" height="45" fill="#0b1724"/>
+    </g>
+    <text x="12" y="119" font-size="12" font-weight="800" fill="#f8fcff">MONGOLIAN STEPPE</text>
+    <text x="12" y="135" font-size="9" fill="#8fb4cc">Open Plains · River</text>
+  </g>
+
+  <!-- 9: Pantanal -->
+  <g transform="translate(769,204)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="238" height="144" fill="#0d1b2b"/>
+    <rect x="1" y="2" width="236" height="96" fill="url(#sPan)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="238" height="2" fill="#64c4a2"/>
+      <rect x="1" y="66" width="236" height="32" fill="#3b7d72"/>
+      <!-- Flooded mirror channels -->
+      <rect x="1" y="72" width="128" height="10" fill="#7cbcc4"/>
+      <rect x="84" y="82" width="153" height="8" fill="#8ad0d4"/>
+      <!-- Marsh grass islets -->
+      <rect x="20" y="60" width="44" height="12" fill="#508c48"/>
+      <rect x="138" y="62" width="68" height="14" fill="#467d40"/>
+      <rect x="164" y="48" width="3" height="16" fill="#593c23"/>
+      <rect x="156" y="46" width="18" height="3" fill="#3f7a38"/>
+      <rect x="1" y="98" width="236" height="45" fill="#0b1724"/>
+    </g>
+    <text x="12" y="119" font-size="12" font-weight="800" fill="#f8fcff">PANTANAL</text>
+    <text x="12" y="135" font-size="9" fill="#8fb4cc">Wetlands · Wildlife</text>
+  </g>
+
+  <!-- 10: Sahara Dunes -->
+  <g transform="translate(1018,204)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="238" height="144" fill="#0d1b2b"/>
+    <rect x="1" y="2" width="236" height="96" fill="url(#sSah)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="238" height="2" fill="#ffd45c"/>
+      <rect x="184" y="16" width="16" height="16" fill="#fff7cc"/>
+      <!-- Sweeping sand dunes with sunlit & shadow slopes -->
+      <path d="M1 72 L68 48 L142 74 L1 74 Z" fill="#e6a84c"/>
+      <path d="M68 48 L142 74 L68 74 Z" fill="#bd7b2d"/>
+      <path d="M94 82 L178 52 L237 78 L237 98 L94 98 Z" fill="#f0b656"/>
+      <path d="M178 52 L237 78 L237 98 L178 98 Z" fill="#c47e2b"/>
+      <path d="M1 74 L92 92 L1 98 Z" fill="#d99438"/>
+      <rect x="1" y="98" width="236" height="45" fill="#0b1724"/>
+    </g>
+    <text x="12" y="119" font-size="12" font-weight="800" fill="#f8fcff">SAHARA</text>
+    <text x="12" y="135" font-size="9" fill="#8fb4cc">Dune Sea · Sunlight</text>
+  </g>
+</svg>
