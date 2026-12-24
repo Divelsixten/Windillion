@@ -9,7 +9,7 @@ const worlds=[
  ['ireland','ireland.js','Irland – Wilde Atlantikbucht','Ireland – Wild Atlantic Bay'],
  ['plains','plains.js','American Plains – Bisons','American Plains – Bison'],
  ['havana','havana.js','Havanna – Malecón','Havana – Malecón'],
- ['alps','alps.js','Schweizer Alpen','Swiss Alps'],
+ ['alps','alps.js','Schweiz – Bern bis Alpen','Switzerland – Bern to the Alps'],
  ['santorini','santorini.js','Santorini – Ägäis','Santorini – Aegean'],
  ['wall','greatwall.js','Chinesische Mauer – Herbst','Great Wall – Autumn']
 ];
