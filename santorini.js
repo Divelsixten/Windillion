@@ -23,9 +23,10 @@ const ink={
  t0:'74412f',t1:'9c5a3d',t2:'bf7d4e',t3:'dcae7d',o0:'4a372f',o1:'6d5140',o2:'93704f',o3:'b89268',
  s0:'565664',s1:'757584',s2:'979aa4',s3:'bdbbbb',r1:'a94a3e',r2:'c96f56',y1:'d6b050',k0:'34405a',k1:'4a4654',
  q0:'2f7f9e',q1:'55a7b8',q2:'a5d3d6',l1:'59383a',l2:'7d4840',l3:'9d6350',l4:'ba9270',
- L0:'f09a48',L1:'f7c766',L2:'fdeab4',F0:'7d6a82',F1:'b58f78',Fm:'cba784',F2:'dcbc8c',F3:'f2dcb0',D0:'3a62a8',D1:'5f8fd0',D2:'9cc0ea'
+ L0:'f09a48',L1:'f7c766',L2:'fdeab4',F0:'7d6a82',F1:'b58f78',Fm:'cba784',F2:'dcbc8c',F3:'f2dcb0',D0:'3a62a8',D1:'5f8fd0',D2:'9cc0ea',
+ K0:'1d3a78',K1:'264f9c',K2:'3367bd',K3:'5a8fd8',K4:'a9cdf0',E0:'19377c',E1:'234da6',E2:'3569c9',E3:'5f95e6',E4:'a6cdf8',U0:'183494',U1:'1c48b8',U2:'2a64e2',U3:'528ef8'
 };
-const keys=Object.keys(ink),AP=keys.map(k=>ink[k]).join(' '),AG=['L0','L1','L2','F0','F1','Fm','F2','F3','D0','D1','D2'].map(k=>keys.indexOf(k)),I={};
+const keys=Object.keys(ink),AP=keys.map(k=>ink[k]).join(' '),AG=['L0','L1','L2','F0','F1','Fm','F2','F3','D0','D1','D2','E0','E1','E2','E3','E4'].map(k=>keys.indexOf(k)),I={};
 for(const k of keys)I[k]='#'+ink[k];
 const WHT=[I.wl,I.w1,I.w2,I.w3,I.w4,I.wm],OCH=[I.c0,I.c1,I.c2,I.c3,I.c4,I.cm],PNK=[I.p0,I.p1,I.p2,I.p3,I.w5,I.pm],FLD=[I.F3,I.F2,I.F1,I.F0,I.w5,I.Fm];
 // g = canvas, U = units per pixel, NT = 0 day · 1 dusk (lamps on) · 2 night (floodlit), wi = window counter
@@ -80,15 +81,24 @@ function dome(x,y,r,drum=6,q=WHT){if(REC)REC.push({t:2,x,y:-y,w:0,h:0,r,drum,q:Q
 // A dome seen from any height: base ellipse in front, swelling cap behind.
 function paintDome(r,drum,q){
  const x=0,y=0,s=SH,up=sqrt(1+s*s);
- const D=NT>1?[I.D0,I.D1,I.D2,I.D2,I.b3]:[I.b2,I.b1,I.b1,I.b0,I.b3],t=y-drum;
+ const D=NT>1?[I.E0,I.E1,I.E2,I.E3,I.E4]:NT?[I.U0,I.U1,I.U2,I.U3,I.K4]:[I.K0,I.K1,I.K2,I.K3,I.K4],t=y-drum;
  O(q[3],x+r*.02,y,r*.94,r*.94*s+.6);B(q[1],x-r*.92,t,r*1.84,drum);P(q[0],[x-r*.92,t,x-r*.2,t,x-r*.35,y,x-r*.92,y]);B(q[2],x+r*.35,t,r*.57,drum);B(q[3],x+r*.62,t,r*.30,drum);O(q[2],x+r*.1,y,r*.7,r*.94*s);
  for(let i=0;i<5;i++){const a=(i-2)*.62,wx=x+sin(a)*r*.9,wy=y+cos(a)*r*.92*s;vaultShape(NT&&i&1?I.L1:I.g0,wx-1.3*cos(a),wy-drum*.12,2.8*cos(a),drum*.72)}
  O(q[0],x,t+.8,r*1.03,r*1.03*s+1.2);O(q[2],x+r*.2,t+1.6,r*.8,r*s+.6);
- const cap=(c,dx,dy,kx,ky)=>{G.fillStyle=c;G.beginPath();G.ellipse(x+dx,t+dy,r*kx,r*up*ky,0,PI,2*PI);G.ellipse(x+dx,t+dy,r*kx,max(.01,r*s*ky),0,0,PI);G.fill()};
- cap(D[4],0,0,1,1);cap(I.b4,r*.14,0,.86,.94);cap(D[4],-r*.03,0,.92,.97);cap(D[0],-r*.10,-r*.02,.82,.90);
- O(D[1],x-r*.24,t-r*(.18+.30*s),r*.52,r*.62*up);O(D[3],x-r*.34,t-r*(.40+.38*s),r*.24,r*.27);
- const ay=t-r;for(let i=0;i<8;i++){const a=i*PI/4+.35,bx=x+cos(a)*r,by=t+sin(a)*r*s;if(sin(a)<-.05&&s<.9&&sin(a)*s<0)continue;curve(G,cos(a)<0?D[0]:I.b4,max(.7,U*.35),[bx,by,bx,by-r*.52,x+cos(a)*r*.55,ay+r*.08+sin(a)*r*.5*s,x,ay])}
- B(q[1],x-1.8,ay-3,3.6,3.6);O(D[0],x,ay-3,2.1,1.7);cross(x,ay-4.2,1)
+ // Cobalt cap in hard steps, lit by its true surface normal: from the upper left by day, from the drum at night.
+ const ribs=r/U>13,ay=t-r;
+ for(let py=-46+F((ay-r*.13+46)/U)*U;py<t+r*s;py+=U){let from=0,ink_=null;
+  for(let px=-30+F((30-r)/U)*U;px<=r+U;px+=U){
+   const a=(px+U*.5)/r,v=(t-py-U*.5)/r,q=1-a*a-v*v/(up*up);let c=null;
+   if(q>=0){const c_=sqrt(q),dp=v*s/(up*up)-c_/up,e=v/(up*up)+c_*s/up;
+    if(e>-.03){let l=NT>1?.36+.34*(1-e)-.40*a-.16*dp:-.52*a-.36*dp+.66*e;l+=.05*(((px/U+py/U)&1)-.5);
+     if(ribs){const w_=(atan2(dp,a)/PI*4+8.5)%1-.5;if(abs(w_)*PI/4*sqrt(max(0,1-e*e))<U*.55/r&&e<.97)l-=.17}
+     c=D[l>.86?4:l>.62?3:l>.28?2:l>.0?1:0]}}
+   if(c!==ink_){if(ink_)B(ink_,from,py,px-from+.02,U+.02);from=px;ink_=c}
+  }
+  if(ink_)B(ink_,from,py,r+U-from,U+.02)
+ }
+ B(q[1],x-2.1,ay-3,4.2,4);B(q[2],x+.6,ay-3,1.5,4);O(D[2],x,ay-3,2.4,1.9);cross(x,ay-4.2,1.15)
 }
 function bougain(x,y,a,b,s=1,big=0){if(REC)return;if(!big){a*=.62;b*=.62}
  const c=[I.m0,I.v1,I.m1,I.m1,I.m2,I.m3],k=C(9+a*b/9);
@@ -143,7 +153,7 @@ const HOUSES=[
  [22,()=>{ // arcade house
   block(-46,-32,86,28);for(let i=0;i<4;i++)win(-38+i*21,-42,9,12,'v1',{box:i&1?2:0})},()=>{base(-52,102,OCH);block(-52,0,102,33,OCH);for(let i=0;i<4;i++){const x=-48+i*24;vaultShape(I.c0,x-1.6,0,23.5,28);vaultShape(NT?I.F1:I.c4,x,0,20,25.5);vaultShape(NT?I.F0:I.k1,x+4,0,16,23);if(NT){O(I.L1,x+10,-19,2.1,2.4);O(I.L2,x+10,-19,1,1.2)}else P(I.c4,[x+4,0,x+4,-10,x+15,0])}B(I.wl,-54,-34,106,2.6);rail(-52,-34,102,6);pot(-26.5,0,.9,0);pot(21,0,.9,0)}],
  ()=>{ // chapel
-  const q=NT>1?FLD:WHT;base(-34,72,q);block(-2,0,42,26,q);dome(18,-26,16,6,q);vault(-36,0,38,34,q);door(-23,0,12,19,'b2');O(I.w3,-17,-27,2.8,2.8);O(I.b3,-17,-27,1.8,1.8);if(REC)solid(0,-28,-32,24,20,q,9);B(q[1],-28,-52,22,20);B(q[3],-8,-52,4,20);P(q[0],[-28,-52,-17,-60,-6,-52]);B(q[0],-29,-53,24,2);vaultShape(NT?I.L0:I.g2,-25,-35,7,14);vaultShape(NT?I.L0:I.g2,-15,-35,7,14);for(const x of [-21.5,-11.5]){P(I.y1,[x-2.2,-39,x-1.2,-44,x+1.2,-44,x+2.2,-39]);B(I.t1,x-.5,-39,1.2,1.4)}cross(-17,-59,1);win(12,-9,7,10,'b2',{sh:0,arch:1});pot(32,0,1.2,2);pot(-38,0,1,0)},
+  const q=NT>1?FLD:WHT;base(-34,72,q);block(-2,0,42,26,q);dome(19,-26,19,6,q);vault(-36,0,38,34,q);door(-23,0,12,19,'b2');O(I.w3,-17,-27,2.8,2.8);O(I.b3,-17,-27,1.8,1.8);if(REC)solid(0,-28,-32,24,20,q,9);B(q[1],-28,-52,22,20);B(q[3],-8,-52,4,20);P(q[0],[-28,-52,-17,-60,-6,-52]);B(q[0],-29,-53,24,2);vaultShape(NT?I.L0:I.g2,-25,-35,7,14);vaultShape(NT?I.L0:I.g2,-15,-35,7,14);for(const x of [-21.5,-11.5]){P(I.y1,[x-2.2,-39,x-1.2,-44,x+1.2,-44,x+2.2,-39]);B(I.t1,x-.5,-39,1.2,1.4)}cross(-17,-59,1);win(12,-9,7,10,'b2',{sh:0,arch:1});pot(32,0,1.2,2);pot(-38,0,1,0)},
  ()=>{ // two cubes, washing on the roof
   base(-50,98);block(0,0,48,50);win(8,-28,10,12,'q1',{box:1});win(29,-28,10,12,'q1');if(NT)pool(24,-15,12,12);door(16,0,12,18,'q1');win(35,-11,7,9,'q1',{sh:0});block(-50,0,52,30);win(-42,-11,10,11,'q1',{box:2});win(-20,-11,10,11,'q1');L(I.o1,1.4,[-46,-31,-46,-50]);L(I.o1,1.4,[-6,-31,-6,-50]);L(I.w4,.6,[-46,-49,-26,-46.5,-6,-49]);[[I.wl,I.w2],[I.r2,I.r1],[I.b1,I.b2],[I.y1,I.t2],[I.wl,I.w2]].forEach(([a,b],i)=>{B(b,-43+i*7.6,-47.4,5.6,10+(i&1)*2);B(a,-43+i*7.6,-47.4,3.4,9+(i&1)*2)});pot(5,0,1.1,1);pot(-28,0,.9,0)},
  ()=>{ // kafeneion under a vine
@@ -162,16 +172,20 @@ const HOUSE=stateful(HOUSES,{w:132,h:108,ox:64,oy:98,solid:.42});S.define('house
 
 // Large churches, the skyline of the village.
 const CHURCHES=stateful([
- ()=>{const q=NT>1?FLD:WHT;base(-70,140,q);block(-8,0,78,40,q,86);if(REC){SB=12;block(4,-40,54,12,q,60);SB=0;REC.push({t:2,x:30,y:52,w:0,h:0,r:25,drum:9,q:QS().indexOf(q),b:12,l:30})}else block(4,-40,54,12,q);block(-70,0,64,34,q,70);dome(-52,-34,11,5,q);if(REC)solid(0,-46,-34,38,58,q,14);
+ ()=>{const q=NT>1?FLD:WHT;base(-70,140,q);block(-8,0,78,40,q,86);if(REC){SB=12;block(4,-40,54,12,q,60);SB=0;REC.push({t:2,x:30,y:52,w:0,h:0,r:29,drum:9,q:QS().indexOf(q),b:12,l:30})}else block(4,-40,54,12,q);block(-70,0,64,34,q,70);dome(-52,-34,11,5,q);if(REC)solid(0,-46,-34,38,58,q,14);
   for(let i=0;i<3;i++)win(4+i*20,-16,8,14,'b2',{arch:1,sh:0});door(-32,0,14,22,'b2');O(I.w3,-25,-30,4,4);O(I.b2,-25,-30,2.8,2.8);win(-58,-12,8,13,'b2',{arch:1,sh:0});
   // bell wall with six bells in three storeys
   B(q[1],-46,-92,38,60);B(q[2],-13,-92,5,60);P(q[0],[-46,-92,-28,-92,-32,-34,-46,-34]);P(q[1],[-48,-91,-30,-106,-10,-91]);P(q[0],[-47,-91.5,-30,-104,-30,-92]);B(q[0],-48,-93,38,2.4);B(q[2],-46,-63,33,1.4);cross(-30,-104,1.3);
   [[-40,-68,2],[-25,-68,2],[-40,-39,2],[-25,-39,2]].forEach(([x,y])=>{vaultShape(q[2],x-1.6,y,12,21);vaultShape(NT?I.L0:I.g2,x,y,9,18.6);const c=x+4.5;P(I.t1,[c-3.4,y-5,c-1.7,y-12,c+1.7,y-12,c+3.4,y-5]);P(I.y1,[c-2.8,y-5.4,c-1.4,y-11.4,c,y-11.4,c-.8,y-5.4]);B(I.t0,c-.6,y-5,1.4,2)});
   bougain(66,-12,8,13,2);pot(-14,0,1.4,2);pot(-37,0,1.4,2)},
  ()=>{ // three domes in a row
-  const q=NT>1?FLD:WHT;base(-66,130,q);block(-66,0,130,36,q,80);dome(-42,-36,15,6,q);dome(40,-36,15,6,q);if(REC){SB=14;block(-22,-36,44,10,q,50);SB=0;REC.push({t:2,x:0,y:46,w:0,h:0,r:22,drum:8,q:QS().indexOf(q),b:14,l:25})}else block(-22,-36,44,10,q);for(let i=0;i<3;i++){vaultShape(q[2],-20+i*14,0,13,26);vaultShape(NT?I.L0:I.w4,-18.6+i*14,0,10,24)}door(-5,0,10,18,'b2');for(const x of [-56,-38,32,50])win(x,-12,8,14,'b2',{arch:1,sh:0});B(q[0],-66,-38,132,2.4);pot(-26,0,1.4,2);pot(26,0,1.4,2);bougain(-64,-14,7,14,4)},
+  const q=NT>1?FLD:WHT;base(-66,130,q);block(-66,0,130,36,q,80);dome(-44,-36,17,6,q);dome(42,-36,17,6,q);if(REC){SB=14;block(-22,-36,44,10,q,50);SB=0;REC.push({t:2,x:0,y:46,w:0,h:0,r:26,drum:8,q:QS().indexOf(q),b:14,l:25})}else block(-22,-36,44,10,q);for(let i=0;i<3;i++){vaultShape(q[2],-20+i*14,0,13,26);vaultShape(NT?I.L0:I.w4,-18.6+i*14,0,10,24)}door(-5,0,10,18,'b2');for(const x of [-56,-38,32,50])win(x,-12,8,14,'b2',{arch:1,sh:0});B(q[0],-66,-38,132,2.4);pot(-26,0,1.4,2);pot(26,0,1.4,2);bougain(-64,-14,7,14,4)},
  ()=>{ // ochre cathedral tower beside a white nave
-  const q=NT>1?FLD:OCH,w=NT>1?FLD:WHT;base(-62,124,w);block(-20,0,82,38,w,84);dome(24,-38,22,9,w);for(let i=0;i<4;i++)win(-10+i*17,-14,8,15,'b2',{arch:1,sh:0});block(-58,0,38,60,q,38);if(REC)SB=3;block(-55,-60,32,24,q,32);if(REC)SB=6;block(-51,-84,24,16,q,26);if(REC){SB=0;REC.push({t:2,x:-39,y:100,w:0,h:0,r:11,drum:1,q:QS().indexOf(q),b:6,l:13})}for(const y of [-63,-86]){const n_=y<-70?1:2;for(let i=0;i<n_;i++){const x=(n_>1?-51+i*14:-45);vaultShape(NT?I.L0:I.g2,x,y,n_>1?9:11,n_>1?18:12);const c=x+(n_>1?4.5:5.5);P(I.y1,[c-3,y-4,c-1.5,y-9,c+1.5,y-9,c+3,y-4])}}door(-46,0,14,23,'b2');O(I.wl,-39,-44,7,7);O(I.g0,-39,-44,5.4,5.4);L(I.wl,1,[-39,-44,-39,-48]);L(I.wl,1,[-39,-44,-36,-43]);pot(-14,0,1.4,2);bougain(56,-10,9,12,3)}
+  const q=NT>1?FLD:OCH,w=NT>1?FLD:WHT;base(-62,124,w);block(-20,0,82,38,w,84);dome(24,-38,30,9,w);for(let i=0;i<4;i++)win(-10+i*17,-14,8,15,'b2',{arch:1,sh:0});block(-58,0,38,60,q,38);if(REC)SB=3;block(-55,-60,32,24,q,32);if(REC)SB=6;block(-51,-84,24,16,q,26);if(REC){SB=0;REC.push({t:2,x:-39,y:100,w:0,h:0,r:11,drum:1,q:QS().indexOf(q),b:6,l:13})}for(const y of [-63,-86]){const n_=y<-70?1:2;for(let i=0;i<n_;i++){const x=(n_>1?-51+i*14:-45);vaultShape(NT?I.L0:I.g2,x,y,n_>1?9:11,n_>1?18:12);const c=x+(n_>1?4.5:5.5);P(I.y1,[c-3,y-4,c-1.5,y-9,c+1.5,y-9,c+3,y-4])}}door(-46,0,14,23,'b2');O(I.wl,-39,-44,7,7);O(I.g0,-39,-44,5.4,5.4);L(I.wl,1,[-39,-44,-39,-48]);L(I.wl,1,[-39,-44,-36,-43]);pot(-14,0,1.4,2);bougain(56,-10,9,12,3)},
+ ()=>{ // the great blue dome: a calm white cube under one wide cupola, bell gable to the left
+  const q=NT>1?FLD:WHT;base(-74,148,q);block(-74,0,148,30,q,92);if(REC){SB=4;block(-50,-30,100,15,q,84);SB=0;REC.push({t:2,x:0,y:45,w:0,h:0,r:45,drum:16,q:QS().indexOf(q),b:4,l:46});solid(0,-73,-30,24,40,q,12)}else block(-50,-30,100,15,q);
+  B(q[1],-73,-70,24,40);B(q[2],-54,-70,5,40);P(q[0],[-73,-70,-61,-79,-49,-70]);B(q[0],-74,-71,26,2.2);vaultShape(NT?I.L0:I.g2,-66,-40,10,22);P(I.y1,[-64.5,-46,-62.6,-54,-59.4,-54,-57.5,-46]);B(I.t1,-61.6,-46,1.4,2);cross(-61,-77,1.2);
+  if(NT)pool(0,-14,22,14);door(-7,0,14,20,'b2');for(const x of [-58,-34,26,50])win(x,-9,8,13,'b2',{arch:1,sh:0});B(q[0],-75,-32,150,2.4);B(q[3],-74,-29.6,148,1);pot(-18,0,1.4,2);pot(18,0,1.4,2)}
 ],{w:164,h:142,ox:80,oy:132,solid:.42});S.define('church',CHURCHES);
 // frame = 0 plain · 1 without drum, radius 25 units
 S.define('dome',{w:60,h:62,ox:30,oy:46,pal:AP,glow:AG,solid:.40,draw(g,f,u){G=g;U=u;NT=F(f/64)&3;SH=SL[f>>8];hs=3;wi=0;const q=[WHT,OCH,PNK,FLD][(f>>1)&3];paintDome(25,f&1?1.4:9,q)}});
@@ -518,7 +532,7 @@ function town(x,d,cu,rd){
 // Materials ------------------------------------------------------------
 const MATS=('none:000000 plaster:d9d7de paving:bdb3a8 block:7d7a83 dry:77707a lavaK:4b4650 lavaR:8a4a3e lavaO:ab8261 pumice:cfc5ba ash:80747a rust:69403d '+
  'talus:8b7868 maquis:69734f grass:ab9c6c scree:9d8671 vine:7a8a50 vineD:5d7349 gold:bfa668 soil:9c7a60 terrace:b5a27c road:cdc0a4 '+
- 'white:e6e3e4 dome:41699f sandK:55525a sandR:92523f sandP:cfbf9c shal1:2b7694 shal2:58a5ae foam:cfe2e6 '+
+ 'white:e6e3e4 dome:3367bd sandK:55525a sandR:92523f sandP:cfbf9c shal1:2b7694 shal2:58a5ae foam:cfe2e6 '+
  'neaK:3f3b46 neaB:5d4f54 sulphur:9e9054 lime:aea191 forest:4f6450 olive:7c8259 mount:87807c snow:e4e8ee plain:b8ab7c town:d8cfc6 '+
  'deep:194e78 mid:1d567f open:246388 turq:2f7a92 lagoon:4c98a4 glint:c4dbe4 under:44757f pale:78aca8').split(' ').map(s=>s.split(':'));
 const MT={};MATS.forEach(([k],i)=>MT[k]=i);
@@ -599,7 +613,7 @@ function sample(row,i){
    const a=n(x,d,900*q)+.5*n(x,d,320*q),b=n(x,d,130*q);
    if(rv<0){m=yo===2?(a>.1?olive:neaB):a+.6*b>.42?neaB:neaK;if(a>.62&&yo===1)m=sulphur;l=6.5+4*lit/(.3+abs(lit))+2*b}
    else if(rv<.115&&e>12*q){m=STRATA;sc=q<1?4.0:1.75;of=R(50*n(x,1,1900*q)+24*b);l=6.8+4.4*lit/(.5+abs(lit))}
-   else if(rv<.28&&n(x,d,1500*q)+.4*n(x,d,420*q)>-.10+rv*1.6&&r<.66){m=r<.04?domeM:r<.44?white:paving;l=9+b}
+   else if(rv<.28&&n(x,d,1500*q)+.4*n(x,d,420*q)>-.10+rv*1.6&&r<.66){m=r<.06?domeM:r<.44?white:paving;l=9+b}
    else if(e<17*q){m=n(x,d,2600*q)>.15?sandR:n(x,d,2600*q)>-.25?sandK:sandP;l=8}
    else{
     const wx=x+330*q*n(x,d,900*q),wd=d+330*q*n(x+7e3,d,900*q),c=430*q,lot=rand(F((wx+wd*.3)/c/1.5)*31+F((wd-wx*.22)/c/1.1)*977),y=n(x,d,2100*q);
@@ -743,7 +757,7 @@ function sea(air){
 }
 
 // ================================================================ objects
-let list=[],glows=[],wakes=[];
+let list=[],glows=[],wakes=[],cupolas=[];
 const ground=d=>mid+eye*f/d+f*d/diam;
 // name: [sprite height in units, metres per 100 units, has lamps, opens with height]
 const KIT={house:[108,10,1,0],church:[142,10,1,0],mill:[150,10,1,1],plant:[84,8,0,1],thing:[90,4,1,1],kaiki:[150,5,1,1],skiff:[60,5,1,1],sail:[236,4,1,1],pier:[128,3.5,1,1],cat:[104,1,0,0],donkey:[118,1.65,0,1],person:[112,1.74,0,0],seated:[100,1.74,0,0],gull:[92,1.3,0,0],dolphin:[80,1.75,0,0]};
@@ -777,7 +791,7 @@ function volume(o,part){
   const A0=hx+(xa-X)*k0,B0=hx+(xb-X)*k0,A1=hx+(xa-X)*k1,B1=hx+(xb-X)*k1,y=(e,k)=>mid+(eye-e)*k;
   if(v.t===2){ // dome
    const dc=o.d+v.l*u+v.b*u,k=f/dc,x=o.x+(o.flip?-v.x:v.x)*u,px=62*k*u*v.r/25;if(px<2)continue;
-   const s=S.get('dome',(v.drum>2?0:1)+2*v.q+ST+256*shearOf((eye-e0)/dc),px,false,hazeOf(dc));blit(s,R(hx+(x-X)*k-s.ax),R(y(e0,k)-s.ay));continue
+   const s=S.get('dome',(v.drum>2?0:1)+2*v.q+ST+256*shearOf((eye-e0)/dc),px,false,hazeOf(dc));const sx=R(hx+(x-X)*k-s.ax),sy=R(y(e0,k)-s.ay);blit(s,sx,sy);if(z<60&&v.r>24&&o.d<95)cupolas.push(sx,sy,s.width,R(s.ay));continue
   }
   if(v.t===3){if(eye>e0){quad(tint(ST===128?0x5f8fd0:0x3f8fa8,hz,1),A0,y(e0,k0),B0,y(e0,k0),B1,y(e0,k1),A1,y(e0,k1));for(let i=0;i<4;i++){const l=mix(k0,k1,.15+i*.22),x=mix(A0,B0,.1+.2*((seed+i*7)%4)),q=y(e0,l);rect(tint(0xa5d3d6,hz),R(x),R(q),max(1,R(1.6*l)),1)}}continue}
   const r=v.t===1?v.w*u/2:0,es=e1-r;
@@ -802,6 +816,18 @@ function building(o){
  const spec=o.name==='church'?CHURCHES:HOUSE,parts=volumes(spec,o.kind,ST===128?1:0),[H,u]=KIT[o.name];
  const go=i=>{const p=parts[i];volume(o,p);if(i+1<parts.length)go(i+1);const d=o.d+p.sb*.1*o.size,k=f/d,s=S.get(o.name,o.kind+ST+256*i,max(2,H*u*o.size*k/100),o.flip,hazeOf(o.d));blit(s,R(w*.5+(o.x-X)*k-s.ax),R(ground(d)-o.lift*k-s.ay))};go(0)
 }
+// The big churches on the caldera edge keep their blue cupolas readable from the middle altitudes.
+const crown=i=>cached('K'+i,()=>{const x=(i+.5)*150+(rand(i*19+3)-.5)*70,low_=mod(i,4)===1,d=low_?footD(x)+6:rimD(x)+14+30*rand(i*19+4),e=wallH(x,d);return e>3&&gapAt(x)>.6?{x,d,e,r:11+5*rand(i*19+5)}:null});
+function rimDomes(row,j,hz,vis){
+ const d0=j?FAR[j-1].d:0,half=w*.5*row.d/f+30;
+ for(let i=F((X-half)/150)-1;i<=(X+half)/150+1;i++){
+  const q=crown(i);if(!q||q.d>row.d||q.d<=max(1000,d0)||vis<.5&&rand(i*19+6)>vis*2)continue;
+  const k=f/q.d,W=R(q.r*3.1*k),H=max(2,R(8*k)),L=R(q.r*2.3*k*sat((eye-q.e)/q.d)),x=R(w*.5+(q.x-X)*k),y=R(ground(q.d)-q.e*k)+1,C_=WALLS[ST===128?3:0],T=c=>tint(c,hz,ST===128?1:0);
+  if(x<-W||x>w+W||W<3)continue;CLIP=row.clip;rect(T(C_[0]),x-(W>>1),y-H-L,W,L);rect(T(C_[1]),x-(W>>1),y-H,W,H);rect(T(C_[2]),x+(W>>1)-1-(W>9),y-H,1+(W>9),H);
+  for(let a=2;a<W-2;a+=3)rect(ST?T(0xf7c766):T(0x3b587c),x-(W>>1)+a,y-H+1,1,1);
+  const s=S.get('dome',ST+(ST===128?6:0)+256*shearOf((eye-q.e)/q.d),62*k*q.r/25,false,hazeOf(q.d)*.5);blit(s,R(x-s.ax),R(y-H-(L>>1)-s.ay));CLIP=null
+ }
+}
 // Cubes, domes and olive trees of the caldera rim: front, roof and side are separate even at four pixels.
 function rimVillage(){
  if(ground(1190)-215*f/1190>h)return;const vis=1-sm(1500,2900,z);if(vis<=0)return;
@@ -809,6 +835,7 @@ function rimVillage(){
   const row=FAR[r],d=row.d;if(d<330)break;const k=f/d,y0=ground(d);if(y0-215*k>h||row.sw*k<1.5)continue;
   let lowest=0;for(let x=0;x<w;x+=9)if(row.clip[x]>lowest)lowest=row.clip[x];if(y0-215*k>lowest)continue;
   const hz=R(hazeOf(d)*16),s_=(eye-110)/d,half=w*.5*d/f+12,sw=row.sw,T=(q,g_)=>tint(q,hz,g_);
+  if(d>1000)rimDomes(row,r,hz,vis);
   for(let i=F((X-half)/sw);i<=(X+half)/sw;i++){
    const q=plot(row,i);if(!q)continue;const sx=w*.5+(q.x-X)*k,xi=R(sx);if(xi<1||xi>=w-1)continue;const y=R(y0-q.e*k),clip=row.clip[xi];
    if(y>h+8)continue;if(vis<1&&rand(q.s+9)>vis)continue;
@@ -818,11 +845,13 @@ function rimVillage(){
    if(L){rect(T(C_[0]),x,top-L,W,L);if(L>2&&W>5){rect(T(FLOORS[kd%5]),x+1,top-L+1,W-2,L-2)}}
    if(W>3&&H>1&&cH>1){const on=ST&&rand(q.s+11)<.62;rect(on?T(0xf7c766,1):T(kd&1?0x3b587c:0x41699f),x+1,top+1,1,max(1,min(2,H-1)));if(W>5)rect(on?T(0xf7c766,1):T(0x3b587c),x+W-3,top+1,1,1)}
    else if(ST&&rand(q.s+11)<.45){rect(T(0xf7c766,1),x,top,1,1)}
-   if(kd>84){const a=max(2,R(5.4*k)),b=max(1,R(a*.6)),yy=top-(L>>1)-b;rect(T(0x30507f),x+1,yy,a,b+1);rect(T(ST===128?0x5f8fd0:0x6690c4,1),x+1,yy,max(1,a>>1),max(1,b>>1));if(a>3){rect(T(0x41699f),x+2,yy-1,a-2,1)}}
+   if(kd>84){const a=max(2,R(5.4*k)),b=max(1,R(a*.6)),yy=top-(L>>1)-b;rect(T(0x264f9c,1),x+1,yy,a,b+1);rect(T(0x5a8fd8,1),x+1,yy,max(1,a>>1),max(1,b>>1));if(a>3){rect(T(0x3367bd,1),x+2,yy-1,a-2,1)}}
    if(kd>97&&W>3){rect(T(0xa64a75),x,y-1,2,1)}
   }
  }
 }
+// Two great domes per stretch, 85 m apart, so that one is nearly always in view.
+const GREAT=89,greats=(k,c)=>k===CAPE?[]:k===CHURCH?[c+43]:[c-42,c+43];
 const span=(d,extra=0)=>w*.5*d/f+extra;
 const SCALE=ROW.map((d,r)=>d/ROW[[0,1,2,3,3,5,5,7,7,7][r]]);
 const UP=[0,2,13,1,16,3,8,4,11,2,5,15,0,8,3,6,1,14],FRONT={0:[7,9,7,17,10,1],1:[9,17,10,9,14,1],2:[9,14,1,10,6,17],3:[10,14,17,9,4,1]},CAVE=[12,8,2,13,3,0],pick=(L,i,s)=>L[mod(i*7+s,L.length)];
@@ -833,6 +862,7 @@ function houses(){
    const s=i*61+r*977,x=(i+.5)*sw+(rand(s)-.5)*1.8,si=segOf(x),k=kindOf(si),c=segX(si),u=abs(x-c),lift=headland(x,d);
    if(k===CAPE||(k===MILLS&&(r>0&&r<6||i%2))||(k===BEACH&&r<1&&i%3))continue;
    if(k===STAIRS&&u<9.6||k===CHURCH&&r===1&&u<17||k===CHURCH&&r===2&&u<11)continue;
+   if((r===1||r===2)&&greats(k,c).some(q=>abs(x-q)<(r===2?13:10.5)))continue;
    if(lift<.8)continue;
    if(rand(s+2)<(r?.12:.09)){const pk=r?[3,5,4,0,3,6][F(rand(s+3)*6)]:[7,3,4][F(rand(s+3)*3)];put('plant',pk+8*F(rand(s+4)*3),x,d+1,{lift,size:.8+.4*rand(s+5)});continue}
    const kind=k===CAVES?pick(CAVE,i,r):r===0?pick(FRONT[k]||UP,i,si):pick(UP,i,r*5+si);
@@ -848,9 +878,10 @@ function houses(){
  for(let i=segOf(X-240);i<=segOf(X+240);i++){
   const k=kindOf(i),c=segX(i),church=(q,x,d,size)=>{const e=headland(x,d);if(e<.8)return;put('church',q,x,d,{lift:e,size});lamp_(x,d-1,e+3,7)};
   if(k===CHURCH){church(mod(i,3)===1?2:0,c-2,79,1.06);lamp_(c+5,78,headland(c,79)+2,5)}
-  if(k!==CAPE&&k!==MILLS){const r=3+mod(i,3);church(mod(i+1,3),c-52+22*rand(i*7),ROW[r]-1,.95);if(k!==BEACH)church(1,c+44+20*rand(i*11),ROW[6]-1,1);church(mod(i,3),c+10*rand(i),ROW[8]-1,1)}
+  if(k!==CAPE&&k!==MILLS){if(k!==BEACH)church(1,c+44+20*rand(i*11),ROW[6]-1,1);church(mod(i,3),c+10*rand(i),ROW[8]-1,1)}
+  for(const x of greats(k,c)){church(3,x,GREAT,1.1);for(const q of [-9.6,9.8])put('plant',[3,6][q>0?1:0],x+q,GREAT-1,{lift:headland(x+q,GREAT-1),size:.8})}
   if(k===MILLS)for(let j=0;j<6;j++){const x=c-62+j*24+7*rand(i*31+j),d=[92,112,86,124,100,116][j],e=headland(x,d);put('mill',F((t*1.2+j*1.7)*8)&7,x,d,{lift:e-.3});lamp_(x,d,e+1.6,4)}
-  if(k===CAPE){const x=c-6,e=headland(x,70);put('house',15,x,70,{lift:e-.2,size:1.1});lamp_(x,70,e+2,6);for(let j=0;j<8;j++){const q=c-44+j*12+5*rand(i+j*5),dd=64+j%3*3;if(abs(q-x)>7)j%3===1?put('plant',[6,3,4][F(j/3)],q,dd+2,{lift:headland(q,dd+2),size:.75}):person(q,dd,headland(q,dd),i*71+j,1)}for(let j=0;j<4;j++)cat(c-22+j*13,63.4,headland(c-22+j*13,63.4),i*97+j)}
+  if(k===CAPE){const x=c-6,e=headland(x,70);put('church',3,x,70,{lift:e-.2,size:.62});lamp_(x,70,e+2,6);for(let j=0;j<8;j++){const q=c-44+j*12+5*rand(i+j*5),dd=64+j%3*3;if(abs(q-x)>7)j%3===1?put('plant',[6,3,4][F(j/3)],q,dd+2,{lift:headland(q,dd+2),size:.75}):person(q,dd,headland(q,dd),i*71+j,1)}for(let j=0;j<4;j++)cat(c-22+j*13,63.4,headland(c-22+j*13,63.4),i*97+j)}
  }
  // Lanes and gardens behind the crest, seen once the glider climbs.
  if(z>8)for(const row of FAR){if(row.d>330)break;const reach=span(row.d,8);for(let i=F((X-reach)/row.sw);i<=(X+reach)/row.sw;i++){const q=plot(row,i);if(!q)continue;const k=f/row.d,xi=R(w*.5+(q.x-X)*k);if(xi>=0&&xi<w&&ground(row.d)-(q.e+7)*k>row.clip[xi])continue;q.k<66?put('house',pick(UP,i,q.k),q.x,row.d,{lift:q.e-.3,flip:q.k&1,size:row.d/240}):put('plant',[3,4,5,0][q.k&3],q.x,row.d,{lift:q.e})}}
@@ -949,6 +980,9 @@ function reflections(vis){
  for(let x=0;x<w;x++)if(shoreY[x]&&shoreY[x]<y0)y0=shoreY[x];
  for(let y=y0;y<min(h,y0+L);y++){const u=(y-y0)/L;if(swell(y)>.62+.4*(1-u))continue;const a=F(force*(1-u)**1.3*16)/16;if(a<=0)continue;const dx=R(sway(y)*(.4+1.4*chop)*(.5+u*2));
   for(let x=0;x<w;x++){const q=x+dx;if(q<0||q>=w)continue;const s=shoreY[q];if(!s||y<shoreY[x])continue;const o=R(s-1-(y-s)*1.15);if(o<0||y<s)continue;const v=p[o*w+q]||pix[o*w+q];if(v)blend(y*w+x,v,a)}}
+ // The great domes stand higher than the shore strip and keep a blue patch of their own.
+ for(let i=0;i<cupolas.length;i+=4){const [cx,cy,cw,ch]=cupolas.slice(i,i+4),s=shoreY[max(0,min(w-1,cx+(cw>>1)))];if(!s)continue;
+  for(let y=R(s+(s-1-cy-ch)/1.15),e=min(h,R(s+(s-1-cy)/1.15));y<e;y++){if(swell(y)>.45)continue;const o=R(s-1-(y-s)*1.15),dx=R(sway(y)*(1.2+1.4*chop));if(o<0||y<s)continue;for(let x=max(0,cx,-dx);x<min(w,cx+cw,w-dx);x++){const v=p[o*w+x];if(v)blend(y*w+x+dx,v,(.24+.10*lamp.night)*vis*(1-.5*chop))}}}
 }
 // Lamps draw broken golden columns across the harbour.
 function lampColumns(vis){
@@ -958,7 +992,7 @@ function lampColumns(vis){
 function scene(out,W,H,alt,time,s,weather={}){
  if(!baked)bake();
  z=alt;t=time;we=weather;resize(W,H);eye=cameraEye(z);mid=h*midAt(z);f=WindWorld.lens(w,h);X=t*cr;
- paint(s);list=[];glows=[];wakes=[];
+ paint(s);list=[];glows=[];wakes=[];cupolas=[];
  const air=raster(s);sea(air);const low=z<130;
  // Far things first; the headland hides the foot of the caldera wall.
  PX=far_.px;PX.fill(0);CLIP=z<330?silhouettes[1]:null;rimVillage();ships();CLIP=null;
