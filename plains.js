@@ -630,7 +630,7 @@ function raster(s){
   }
  }
  // Close the seam between the last strip and the painted atmosphere.
- if(z>2500)for(let x=0;x<w;x++)if(edge[x]>0)pix[--edge[x]*w+x]=lut[30*M*16+9];
+ if(z>1500)for(let x=0;x<w;x++)if(edge[x]>0)pix[--edge[x]*w+x]=lut[30*M*16+9];
  while(cut<cuts.length)silhouettes[cut++].set(edge);
  return air
 }

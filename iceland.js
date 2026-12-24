@@ -705,7 +705,7 @@ function raster(items){
    edge[x]=top;was[x]=1
   }
  }
- const seam=lut[30*M*16+61*16+9];if(z>4000)for(let x=0;x<w;x++)if(edge[x]>0)pix[--edge[x]*w+x]=seam;
+ const seam=lut[30*M*16+61*16+9];if(z>1500)for(let x=0;x<w;x++)if(edge[x]>0)pix[--edge[x]*w+x]=seam;
  while(ptr<items.length)snap(items[ptr++]);while(cut<cuts.length)silhouettes[cut++].set(edge)
 }
 // Surf, wet black sand and open sea; also notes how much sky every pixel mirrors.
@@ -730,8 +730,8 @@ function water(){
      // bright lip, a torn veil just behind it, then clear water over sand
      let fo=0;if(a0>0)fo=a0<tw*(.8+.8*foam0)&&a1<1.2?2:foam0*(1.05-a0/(1.3+1.6*foam0))+.30*patch;if(a1>0)fo=max(fo,a1<tw*(.8+.8*foam1)&&a0<1.2?2:foam1*(1.05-a1/(1.3+1.6*foam1))+.30*patch);
      // breakers farther out, rolling in as broken lines
-     const ro=deep<3.5?0:sin((d+t*2.1+lp(nB,x))*.82),crest=sm(3.5,8,deep)*sm(.62,.97,ro)*(.62+1.3*lp(nC,x)),face=sm(3.5,8,deep)*sm(.1,.62,ro)*(1-sm(.62,.97,ro));fo=max(fo,min(.80,crest*sm(2.2,7,d)));
-     if(fo>1.5||fo>.30&&la>1.08-fo*.95){c=lut[fog+FOAM+(fo>1.5?(bit>.1?12:10):bit+.6*rip>.30?11:bit+.6*rip>-.12?8:bit<-.42?3:5)];mir=.06}
+     const ro=deep<3.5?0:sin((d+t*2.1+lp(nB,x))*.82),crest=sm(3.5,8,deep)*sm(.62,.97,ro)*(.62+1.3*lp(nC,x)),face=sm(3.5,8,deep)*sm(.1,.62,ro)*(1-sm(.62,.97,ro));fo=max(fo,min(.80,crest*sm(2.2,7,d)));if(fo<1.5)fo*=.30+.70*sm(7,15,d);
+     if(fo>1.5||fo>.36&&la>1.10-fo*.84){c=lut[fog+FOAM+(fo>1.5?(bit>.1?12:10):bit+.6*rip>.30?11:bit+.6*rip>-.12?8:bit<-.42?3:5)];mir=.06}
      else{const m=deep>5?54:deep<1.5&&rip>.1?3:53;c=lut[fog+m*16+max(0,min(15,R(7+(rip>.30?1.5:rip<-.25?-1.3:0)+chip-1.5*face+crest*2+(rip>.46&&bit>.1?2:0))))];mir=(.24-.08*wind-.05*rain)*(1-.5*face)}
     }else{
      const wet=d<lim?1:sm(lim+2.2,lim,d),peb=pebT[trow+tx],dens=lp(nD,x)+.25*sm(lim-2,lim+5,d),cls=(peb>>4)-1;let l=sandT[trow+tx],m=wet>.5?2:1;
@@ -774,6 +774,8 @@ function water(){
 let list=[],fronts=[],near=[];
 const ground=d=>mid+eye*f/d+f*d/diam;
 function put(name,frame,xw,d,size,{flip=false,lift=0,alpha=1,front=false,still=false}={}){
+ // Puffins sleep at night and mostly stay ashore in a storm.
+ if(name==='puffly'&&(lamp.night>.5||(we.rain||0)>.7&&R(d*10)&1))return;
  const k=f/d,px=size*k/100,sx=w*.5+(xw-X)*k,H=HEIGHT[name]*px,sy=ground(d)-lift*k;
  if(sx<-H*1.8-4||sx>w+H*1.8+4||sy<-4||sy-H>h||H<1.3)return;
  const o={name,frame,d,sx,sy,H,flip,k,lift,alpha:alpha*sat((H-1.1)/1.4),x0:sx-H*1.7,x1:sx+H*1.7,still};

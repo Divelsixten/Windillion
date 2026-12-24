@@ -728,11 +728,11 @@ function city(x,d,dx,base,kind,dens){
  const up_=dx>2.4?.5:1;let H=kind===0?11+up_*F(r*4.2)*3.9+up_*rand(ls+2)*2:kind===3?6+F(r*1.7)*3.4:r<.20?30+rand(ls+2)*48:11+up_*F(r*3.4)*3.9;
  if(d<300&&kind===1&&r<.3)H=22+rand(ls+2)*34;
  if(kind===0&&r>.985&&d>300)H=30+rand(ls)*18;
- gE=base+H;gH=H;gM=dx>2.4?ROOF[F(rand(bs+3)*12)]:ROOF[F(rand(ls+3)*12)];gW=H>25?[m.w9,m.w8,m.w6,m.w9][F(rand(ls+4)*4)]:WASHES[F(rand(seed+F(bi/3)*7+31)*6)][F(rand((dx>2.4?bs:ls)+4)**1.5*4)];gS=ls&255;const set_=kind===0&&row?3+4*rand(ls+8):yard;gF=min(255,(lv-set_)*4);
+ gE=base+H;gH=H;gM=far?ROOF[F(rand(F(bi/4)*71+F(bj/4)*907+seed)*12)]:dx>2.4?ROOF[F(rand(bs+3)*12)]:ROOF[F(rand(ls+3)*12)];gW=H>25?[m.w9,m.w8,m.w6,m.w9][F(rand(ls+4)*4)]:WASHES[F(rand(seed+F(bi/3)*7+31)*6)][F(rand((dx>2.4?bs:ls)+4)**1.5*4)];gS=ls&255;const set_=kind===0&&row?3+4*rand(ls+8):yard;gF=min(255,(lv-set_)*4);
  const lip=max(1.1,dx*1.05),front_=lv-set_,back_=(kind===0?depth-(row?0:4+5*rand(ls+7)):depth-yard*1.4)-lv;
  if(dx<3.4&&(fl-yard<lip||lw-yard-fl<lip||front_<lip*1.3||back_<lip*1.2)){gM=gW;gL=11;gE=base+H}
  else if(H>25&&dx<3&&abs(fl-lw*.5)<lw*.18&&abs(lv-depth*.5)<depth*.2){gE=base+H+4.5;gM=m.r4;gL=9}
- else{if(dx<3.4)roofs(x,d,ls);else{gL=7+R(1.6*(rand(ls+11)-.5));if(kind===3){const q=rand(ls+12);if(q<.42){gE=base+4;gM=q<.2?m.leaf2:m.grass;gL=6}else gM=q<.62?m.r0:q<.8?m.r3:m.r2}}if(fl-yard<lip*2.4)gL-=2}
+ else{if(dx<3.4)roofs(x,d,ls);else{gL=7+R(1.6*(rand(ls+11)-.5));if(far){const q=n(x,d,240)+.5*n(x,d,90);gL=7+R(.8*q);if(q>.30&&kind!==0){gM=m.leaf2;gE=base+4;gL=6}}else if(kind===3){const q=rand(ls+12);if(q<.42){gE=base+4;gM=q<.2?m.leaf2:m.grass;gL=6}else gM=q<.62?m.r0:q<.8?m.r3:m.r2}}if(fl-yard<lip*2.4)gL-=2}
 }
 function roofs(x,d,s){
  const cl=rand(F(x/1.6)*97+F(d/2.6)*57+s);gL=7+(cl<.16?-1:cl>.88?1:0)+R(1.2*n(x,d,9)+.8*(rand(s+11)-.5));
@@ -943,7 +943,7 @@ function raster(s){
    low[c]=worst
   }
  }
- if(z>3000)for(let x=0;x<w;x++)if(edge[x]>0)pix[--edge[x]*w+x]=lut[30*M*16+m.t2*16+9];
+ if(z>1500)for(let x=0;x<w;x++)if(edge[x]>0)pix[--edge[x]*w+x]=lut[30*M*16+m.t2*16+9];
  while(cut<cuts.length)silhouettes[cut++].set(edge);
  return air
 }
@@ -1128,6 +1128,7 @@ function seaLife(){
  for(let i=F((X-34)/170);i<=F((X+44)/170)+1;i++){const x=i*170+96+rand(i*13+3)*60;if(mod(i,3)===2)put('lancha',F(rand(i*7)*6),x+3*sin(t*.17+i),33.5,{y:.04+.10*sin(t*1.3+i),scale:.56,flip:i&1});else put('bote',F(t*1.4+i)&3,x,32+rand(i)*4,{y:.03+.08*sin(t*1.5+i),scale:.66,flip:i&1})}
  // a squadron of pelicans keeps the glider company
  const cyc=46,q=mod(t+31,cyc),on=sm(0,7,q)*(1-sm(31,38,q));
+ if(lamp.night>.5)return;
  if(on>0){const gone=mix(-34,0,sm(0,8,q))+sm(29,39,q)*46;for(let j=0;j<6;j++){const d=39-j*1.2,x=X+gone+17-j*3.4+.6*sin(t*.6+j*1.3),gl=mod(t*.35+j*.17,1)>.62;put('pelican',gl?8:F(t*9+j*1.7)&7,x,d,{y:0,scale:.78,lift:12.4-.5*j+.35*sin(t*.9+j*.8)})}}
  for(let i=F((X-120)/52);i<=F((X+120)/52)+1;i++){const s=i*59;if(rand(s)<.45)continue;put('frigate',F(t*1.4+i)&3,i*52+rand(s+1)*20+t*4+6*sin(t*.3+i),110+rand(s+2)*40,{y:0,lift:29+rand(s+3)*9+2*sin(t*.4+i*2),scale:1.1,flip:rand(s+4)<.3})}
 }

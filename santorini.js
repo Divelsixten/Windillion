@@ -712,7 +712,7 @@ function raster(s){
  }
  if(flat)settle(flat);
  // Close the seam between the last strip and the painted atmosphere.
- if(z>4000)for(let x=0;x<w;x++)if(edge[x]>0)pix[--edge[x]*w+x]=lut[30*M*16+white*16+4];
+ if(z>1500)for(let x=0;x<w;x++)if(edge[x]>0)pix[--edge[x]*w+x]=lut[30*M*16+white*16+4];
  while(cut<cuts.length)silhouettes[cut++].set(edge);while(vi<FAR.length)FAR[vi++].clip.set(edge);
  return air
 }
@@ -720,7 +720,7 @@ function raster(s){
 function sea(air){
  const first=max(0,F(mid)-2),wind=sat((we.wind||0)/60),rain=we.rain||0,A=waves[0],low=z<60;
  for(let y=first;y<h;y++){
-  const sl=(y+.5-mid)/f,qq=sl*sl-4*eye/diam;if(sl<=0||qq<0){if(z>4000)for(let x=0,o=y*w;x<w;x++,o++)if(!pix[o]&&y>=edge[x])pix[o]=lut[30*M*16+white*16+4];continue}
+  const sl=(y+.5-mid)/f,qq=sl*sl-4*eye/diam;if(sl<=0||qq<0){if(z>1500)for(let x=0,o=y*w;x<w;x++,o++)if(!pix[o]&&y>=edge[x])pix[o]=lut[30*M*16+white*16+4];continue}
   const d=2*eye/(sl+sqrt(qq)),px=d/f,fd=d*d/(eye*f),fog=min(31,R(31*sat(air(d))))*M*16,
    rx=2**F(Math.log2(.30/px)),ry=2**F(Math.log2(1.5/fd)),
    ra=(F(d*ry+t*.9)&(WN-1))*WN,rb=(F(d*ry*.5-t*.7+77)&(WN-1))*WN,ox=t*1.3,oy=-t*1.1+190,

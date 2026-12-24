@@ -843,11 +843,11 @@ function raster(s,queue){
    }else if(textured&&end-top>2){
     // Tall faces carry their own texture instead of a stretched column.
     const rock=m>=M_.rock0&&m<=M_.rock3,rk=m>=M_.crag0&&m<=M_.crag2,peak=high_&&rock&&m!==M_.rock0,wx=q*dx,ux=R(rk?wx*s1*.55:wx*s1),us=R(wx*s2)&255,snowInk=lut[fog+(tone>7?M_.snow2:M_.snow0)*16+8];
-    let u=(b-top)*up1;const layer_=rk?(d<260?15:1)/k:0,dip=wx*(d<260?1.6:.09)+rough[((R(wx*(d<260?.8:.05))&255)<<8)+77]*3;
+    let u=(b-top)*up1;const tones=rk?[fog+M_.crag0*16,fog+M_.crag1*16,fog+M_.crag2*16]:null,layer_=rk?(d<260?15:1)/k:0,dip=wx*(d<260?1.6:.09)+rough[((R(wx*(d<260?.8:.05))&255)<<8)+77]*3;
     for(let y=top;y<end;y++,o+=w,u-=up1){
      const v=rough[(((u*1.35+sd)&255)<<8)+((ux+u*.3)&255)]*.55+rough[(((u*.43+sd3)&255)<<8)+us]*.45;
      if(peak&&v+(b-y)*snowLine>3.3){pix[o]=snowInk;continue}
-     const c=(tone+(rk?v*.62+strata[((b-y)*layer_+dip)&255]:v)+.5)|0;pix[o]=lut[o0+(c<0?0:c>15?15:c)]
+     const c=(tone+(rk?v*.62+strata[((b-y)*layer_+dip)&255]:v)+.5)|0;pix[o]=lut[(tones?tones[v<-1.3?0:v>1.5?2:1]:o0)+(c<0?0:c>15?15:c)]
     }
    }else{const ink=lut[o0+tone];for(let y=top;y<end;y++,o+=w)pix[o]=ink}
    edge[x]=top
@@ -855,7 +855,7 @@ function raster(s,queue){
  }
  while(qi<queue.length)queue[qi++].cut=0;
  // Close the seam between the last strip and the painted atmosphere.
- if(z>4000)for(let x=0;x<w;x++)if(edge[x]>0)pix[--edge[x]*w+x]=lut[30*M*16+M_.plain0*16+9];
+ if(z>1500)for(let x=0;x<w;x++)if(edge[x]>0)pix[--edge[x]*w+x]=lut[30*M*16+M_.plain0*16+9];
  while(cut<cuts.length)silhouettes[cut++].set(edge);
  return air
 }
@@ -1144,9 +1144,9 @@ function railway(vis){
 }
 function flyers(vis){
  // Golden eagle beside the wing
- const a=61,q=mod(t-5,a);if(q<24){const on=sm(0,5,q),off=sm(17,24,q),x=X+mix(-26,9.5,on)+off*22+.8*sin(t*.6),fr=(q%7)<2.1?F(t*11)&7:8+(sin(t*.8)>0?1:0);put('eagle',fr,x,21,1.12,{lift:4.9+.5*sin(t*.7)+off*5,alpha:vis,front:false})}
+ const a=61,q=mod(t-5,a);if(q<24&&night<.5){const on=sm(0,5,q),off=sm(17,24,q),x=X+mix(-26,9.5,on)+off*22+.8*sin(t*.6),fr=(q%7)<2.1?F(t*11)&7:8+(sin(t*.8)>0?1:0);put('eagle',fr,x,21,1.12,{lift:4.9+.5*sin(t*.7)+off*5,alpha:vis,front:false})}
  // Alpine choughs tumble through
- const b=57,p=mod(t-31,b);if(p<22){const on=sm(0,6,p),off=sm(15,22,p);for(let j=0;j<7;j++){const s=j*71+F((t-31)/b)*13,x=X+mix(-34,-6+rand(s)*22,on)+off*30+1.6*sin(t*.9+j*2),d=17+rand(s+1)*17;put('chough',rand(s+2)<.3&&sin(t+j)>0?9:F((t*3+rand(s+3))*8)&7,x,d,.92,{lift:3.2+rand(s+4)*3.4+.7*sin(t*1.3+j*1.7)+off*4,alpha:vis,front:d<18})}}
+ const b=57,p=mod(t-31,b);if(p<22&&night<.5){const on=sm(0,6,p),off=sm(15,22,p);for(let j=0;j<7;j++){const s=j*71+F((t-31)/b)*13,x=X+mix(-34,-6+rand(s)*22,on)+off*30+1.6*sin(t*.9+j*2),d=17+rand(s+1)*17;put('chough',rand(s+2)<.3&&sin(t+j)>0?9:F((t*3+rand(s+3))*8)&7,x,d,.92,{lift:3.2+rand(s+4)*3.4+.7*sin(t*1.3+j*1.7)+off*4,alpha:vis,front:d<18})}}
 }
 function gliders(vis){
  over(620,520,i=>{const s=i*389+3;if(rand(s)<.3)return;const d=230+rand(s+1)*420,e=height(i*620,d)+22+rand(s+2)**2*620,q=t*.23+rand(s)*7;put('para',F(rand(s+4)*3),i*620+rand(s+5)*300+38*sin(q),d,1.1,{lift:e+7*sin(q*1.7),flip:cos(q)<0,alpha:vis*(1-lamp.night)*(1-(we.rain>.02?1:0))})})

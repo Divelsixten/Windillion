@@ -739,7 +739,7 @@ function raster(s){
   maxEdge=worst
  }
  // Close the seam between the last strip and the painted atmosphere.
- if(z>4000)for(let x=0;x<w;x++)if(edge[x]>0){const o=--edge[x]*w+x;pix[o]=lut[(30*M+MAT.mist)*16+8];zb[o]=6e5}
+ if(z>1500)for(let x=0;x<w;x++)if(edge[x]>0){const o=--edge[x]*w+x;pix[o]=lut[(30*M+MAT.mist)*16+8];zb[o]=6e5}
  while(cut<cuts.length)silhouettes[cut++].set(edge);
  edge0.set(edge)
 }
