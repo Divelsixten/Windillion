@@ -47,14 +47,14 @@ function fbm(x,y,s){
 }
 
 // --- SHARED 3D RAILWAY CURVE (Dramatic Sweeping Nine Arch Bridge Arc -> Scenic Tea-Hill S-Curves) ---
-// Left abutment sweeps deep back into the jungle gorge (d = 104 m); right abutment curves grandly close (d = 32 m),
+// Left abutment sweeps deep back into the jungle gorge (d = 102 m); right abutment approaches the camera (d = 60 m),
 // producing the unmistakable receding-left -> monumental-right sweeping perspective of Ella's Nine Arch Bridge!
 function trackD(x){
  const sCurve=62+18*sin((x-154)*.0135-.8)+8*cos((x-154)*.024+.5);
  const bm=sm(BRIDGE_X0-65,BRIDGE_X0+10,x)*(1-sm(BRIDGE_X1-10,BRIDGE_X1+65,x));
  const u=sat((x-BRIDGE_X0)/(BRIDGE_X1-BRIDGE_X0));
  // Sweeping convex bow toward camera on the right, tucking back into the misty ravine on the left
- const bridgeD=104-72*pow(u,.76)+11*sin(u*PI);
+ const bridgeD=102-42*sm(0,1,u)+5*sin(u*PI)**2;
  return sCurve*(1-bm)+bridgeD*bm;
 }
 function trackSlope(x){return (trackD(x+2)-trackD(x-2))*.25}
@@ -97,7 +97,7 @@ function saveEdge(i){
  for(let x=0;x<W;x++)b.edge[x]=min(occ[x],crowns[x]);
 }
 
-// --- HARMONIOUS HUE-SHIFTED PIXEL-ART PALETTE (Owlboy / Eastward Painterly Discipline) ---
+// --- HARMONIOUS HUE-SHIFTED PIXEL-ART PALETTE ---
 // Shadows cool into deep pine-teal & indigo; sunlit tops warm into golden-olive & ochre;
 // Distant tropical hills recede cleanly through emerald -> misty jade -> slate-teal -> soft aerial azure (ZERO alpine snow!).
 const PAINTS=[
@@ -161,87 +161,17 @@ function rebuildLUT(fogR,fogG,fogB,wetDark){
 }
 rebuildLUT(154,196,210,0);
 
-// --- PRE-BAKED HAND-CRAFTED 64x64 PIXEL-CLUSTER SURFACE PATTERNS (Replaces Comanche Noise & Repetitive Stripes!) ---
-// Deliberate, velvety multi-pixel tea cushions & overlapping rainforest canopy pillows anchored in world space.
-const PAT_S=64;
-function bakeClusterPattern(draw){
- const toneOff=new Int8Array(PAT_S*PAT_S);
- const shadeOff=new Int8Array(PAT_S*PAT_S);
- const set=(x,y,tO,sO)=>{
-  const px=mod(R(x),PAT_S),py=mod(R(y),PAT_S);
-  toneOff[py*PAT_S+px]=tO;shadeOff[py*PAT_S+px]=sO;
- };
- const dome=(cx,cy,rx,ry,bodyT,hiT,shT)=>{
-  for(let dy=-ry;dy<=ry;dy++){
-   const v=dy/max(1,ry);
-   const span=R(rx*sqrt(max(0,1-v*v)));
-   for(let dx=-span;dx<=span;dx++){
-    const u=dx/max(1,rx);
-    if(dy<=-ry+1&&u<.40)set(cx+dx,cy+dy,hiT,2);
-    else if(dy>=ry-1&&u>-.20)set(cx+dx,cy+dy,shT,-2);
-    else set(cx+dx,cy+dy,bodyT,u<0?1:0);
-   }
-  }
- };
- draw({set,dome});
- return {toneOff,shadeOff};
-}
-
-// 1) Velvety Sri Lankan tea-bush slopes (irregular staggered rounded bush cushions — ZERO harsh zebra stripes!)
-const PAT_TEA=bakeClusterPattern(({set,dome})=>{
- // Calm mid-tone tea foliage base so zero dark horizontal gaps split the hill into stripes!
- for(let y=0;y<PAT_S;y++)for(let x=0;x<PAT_S;x++)set(x,y,0,-1);
- const bushes=[
-  [6,9,7,4],[19,12,8,4],[33,8,7,4],[47,11,9,4],[60,9,6,4],
-  [12,22,9,4],[27,25,7,4],[41,21,8,5],[55,24,8,4],[1,24,6,4],
-  [7,36,8,4],[21,39,9,4],[36,35,7,4],[50,38,8,5],[62,36,6,4],
-  [14,51,8,5],[29,54,9,4],[44,50,7,4],[58,53,8,4],[2,52,7,4]
- ];
- for(let k=0;k<bushes.length;k++){
-  const [cx,cy,rx,ry]=bushes[k];
-  dome(cx,cy,rx,ry,0,k%3===0?1:0,-1);
- }
- // Delicate sunlit 2px young tea-shoot highlights on select upper-left bush rims
- for(const [x,y] of [[4,5],[5,5],[17,8],[18,8],[39,16],[40,16],[19,35],[20,35],[27,50],[28,50],[48,33],[49,33]]){
-  set(x,y,1,3);
- }
-});
-
-// 2) Painterly Owlboy-style rainforest canopy billows (lush overlapping foliage pillows for wooded hills!)
-const PAT_CANOPY=bakeClusterPattern(({set,dome})=>{
- for(let y=0;y<PAT_S;y++)for(let x=0;x<PAT_S;x++)set(x,y,-1,-2);
- const domes=[
-  [9,14,10,7],[26,11,11,7],[44,16,10,7],[60,12,9,6],
-  [16,30,11,7],[35,28,12,8],[53,33,10,7],[3,32,9,7],
-  [10,48,10,7],[28,52,12,8],[47,47,11,7],[62,51,9,7]
- ];
- for(let k=0;k<domes.length;k++){
-  const [cx,cy,rx,ry]=domes[k];
-  dome(cx,cy,rx,ry,0,k%2===0?1:0,-1);
- }
-});
-
-// 3) Shadowed ravine ferns & mossy foliage ledges for deep gorge slopes
-const PAT_GORGE=bakeClusterPattern(({set,dome})=>{
- for(let y=0;y<PAT_S;y++)for(let x=0;x<PAT_S;x++)set(x,y,-1,-2);
- const tufts=[
-  [8,12,8,6],[24,9,9,5],[41,14,8,6],[57,10,8,5],
-  [14,28,9,6],[32,26,10,6],[50,31,9,6],[2,30,8,5],
-  [9,47,9,6],[27,50,10,6],[45,45,9,6],[60,49,8,6]
- ];
- for(const [cx,cy,rx,ry] of tufts)dome(cx,cy,rx,ry,0,1,-1);
-});
-
 // --- UNIFIED 3D GEOGRAPHY & HYDROLOGY (0 m to 760 km — ZERO DISCONNECTED BACKDROP LAYERS!) ---
 
 // Winding Mahaweli / Kirindi Oya highland river system (continuous from mid-valley all the way to the Indian Ocean)
 function riverX(d){
+ const span=sm(8500,30000,d);
  const main=520*cos(d*.00150+.40)+170*sin(d*.00302)+64*sin(d*.0053);
  const detail=(1-sm(1050,3800,d))*(32*sin(d*.0105)+8*sin(d*.021));
- return main+detail+sm(4500,16000,d)*d*(.150*sin(d*.000215)+.036*sin(d*.00062));
+ return main*(1-span)+detail+sm(4500,16000,d)*d*(.15*sin(5*Math.log1p(d/8500))+.032*sin(12*Math.log1p(d/8500)));
 }
 function tribX(d){
- return -1480+620*sin(d*.00116-.65)+210*cos(d*.0024)-sm(4500,20000,d)*d*.090*cos(d*.00025);
+ return -1480+(620*sin(d*.00116-.65)+210*cos(d*.0024))*(1-sm(7500,22000,d))-sm(4500,20000,d)*d*.090*cos(6*Math.log1p(d/9000));
 }
 
 // Sculpted lush rounded Ella Highland hills & forested escarpments (Ella Rock, Little Adam's Peak, Namunukula)
@@ -269,9 +199,9 @@ function tropicalRidgeH(x,d,a,m){
   const r2=(dx/p[3])**2+(dz/p[4])**2;
   if(r2>=1.35)continue;
   // Softly domed, lush tropical hill silhouette (broad rainforest shoulders + gentle wooded gullies)
-  const dome=pow(max(0,1-r2*.76),1.28);
+  const dome=pow(max(0,1-r2*.76),1.42);
   const gully=.12*sin(dx*.0028+dz*.0016+m*1.6)+.07*a;
-  const h=p[2]*dome*(1+gully);
+  const h=p[2]*dome*(1+gully+.12*m+.038*N(x,d,200)+.017*N(x,d,85));
   if(h>best)best=h;
  }
  return best;
@@ -326,7 +256,7 @@ function nearValleyH(x,d){
  const routeHills=sm(160,260,x)*(10.5+5.0*sin(x*.019+.6)+3.4*cos(x*.031+d*.012));
  const baseRise=min(12.5,pow(hillDist/115,.92)*10.2*(.84+.20*nBroad));
  const farDip=1-sm(165,330,hillDist)*.42;
- const backHill=(baseRise+heroHill+eastSpur+westSpur+routeHills)*farDip+nMed*1.8*sm(0,25,hillDist);
+ const backHill=(baseRise+(heroHill+eastSpur+westSpur+routeHills)*sm(0,24,hillDist))*farDip+nMed*1.8*sm(0,25,hillDist);
 
  // 3) Foreground gorge slope sloping naturally downward toward the ravine stream in front of the track
  const frontSlope=fromTrack<-4.0?-(abs(fromTrack+4.0)*.46+max(0,nMed)*1.6):0;
@@ -357,25 +287,14 @@ function nearValleyH(x,d){
  return h;
 }
 
-// Static depth slices from near gorge (12 m) to 32 km horizon (760 km)
-function makeRows(){
- const list=[];
- for(let d=12;d<760000;){
-  const dx=d<110?max(.16,d/430):d<4400?max(.56,d/450):max(3.2,d/486);
-  list.push({d,dx,river:riverX(d),trib:tribX(d),first:1,last:0,high:-1e9,
-   h:new Float32Array(BAND_SIZE),col:new Uint8Array(BAND_SIZE),
-   shade:new Int8Array(BAND_SIZE),prop:new Uint8Array(BAND_SIZE),surf:new Uint8Array(BAND_SIZE)});
-  d+=d<42?max(.42,d*.025):d<140?d*.015:d<680?d*.012:d<1600?d*.008:d<5500?d*.0048:d<16300?d*.0045:d<42000?d*.0080:d*.0108;
- }
- return list;
-}
 let rows=null;
 
 // Unified continuous terrain sampler (smoothly blends near 3D Ella valley into mid-highlands & 32 km Sri Lanka island!)
 function samplePoint(r,i){
  const p=i&MASK,d=r.d,x=i*r.dx;
+ r.light[p]=NaN;
  const id=i*37+R(d*11)*97+19,gr=rand(id);
- let h=0,tone=3,shade=0,prop=0,surf=0; // surf: 0=plain/distant, 1=tea-cluster, 2=canopy-cluster, 3=gorge-cluster
+ let h=0,tone=3,shade=0,surf=0; // surf: 0=plain/distant, 1=tea-cluster, 2=canopy-cluster, 3=gorge-cluster
 
  // --- FAR COASTAL BLEND & INDIAN OCEAN (> 28 km) ---
  const coast=d>28000?islandMetric(x,d):-1;
@@ -385,7 +304,7 @@ function samplePoint(r,i){
   h=0;
   tone=shelf<.014?25:shelf<.058?24:shelf<.15?23:shelf<.38?22:21;
   shade=R(1.4*a+small);
-  r.h[p]=h;r.high=max(r.high,h);r.col[p]=tone;r.shade[p]=shade;r.prop[p]=0;r.surf[p]=0;
+  r.h[p]=h;r.col[p]=tone;r.shade[p]=shade;r.surf[p]=0;
   return;
  }
 
@@ -406,7 +325,7 @@ function samplePoint(r,i){
 
   // Solid gravel railway shoulder outside the bridge
   const onBridge=sm(BRIDGE_X0-5,BRIDGE_X0+5,x)*(1-sm(BRIDGE_X1-5,BRIDGE_X1+6,x));
-  const onBallast=(1-onBridge)&&abs(fromTrack)<3.2;
+  const onBallast=onBridge<.5&&abs(fromTrack)<3.2;
 
   // Sculpted tea clearings on the central Demodara slopes framed by lush darker rainforest pockets on flanks & crest!
   const teaClearing=fromTrack>5&&d<195&&nearH>RAIL_Y-1&&(abs(x-80)<54||nBroad>.04);
@@ -431,45 +350,6 @@ function samplePoint(r,i){
    nearTone=nBroad>.22?3:nMed>-.15?2:1;nearShade=R(nBroad*2);nearSurf=2;
   }
 
-  // Hand-placed regional Sri Lankan buildings (exact single-cell anchor, zero clones!)
-  if(d>88&&d<142){
-   for(const b of BUILDINGS){
-    if(abs(x-b.wx)<r.dx*.51&&abs(d-b.wd)<d*.0076){prop=b.kind;break}
-   }
-  }
-
-  // Natural non-repetitive tropical flora layout (5 distinct species, lush framing around café & foreground left palms!)
-  if(!prop&&!inBrook&&!onBank&&!onBallast){
-   const grove=fbm(x+35,d-18,46);
-   const microGrove=N(x-22,d+41,17);
-   // Hero left-foreground Areca palms & wild banana framing the sweeping left side of the Nine Arch Bridge (like image.png!)
-   const heroPalmLeft=(abs(x-30)<r.dx*.51&&abs(d-30)<d*.012)||(abs(x-52)<r.dx*.51&&abs(d-38)<d*.012);
-   if(heroPalmLeft){
-    prop=1;
-   }else if(d>=16&&d<=38&&nearH<RAIL_Y-1.5){
-    const leftFrame=x<BRIDGE_X0+55?1.6:.75;
-    if(grove>.08&&gr<.010*r.dx*leftFrame)prop=1;      // Tall slender Areca palm
-    else if(microGrove>.18&&gr>.958)prop=3;           // Lush broadleaf wild banana
-   }else if(spanBowl>.18&&fromTrack>-16&&fromTrack<22&&d>32&&d<92){
-    // Deep ravine jungle canopy, palms & bamboo framing & partially tucking around the bridge pier footings!
-    if(gr<.013*r.dx)prop=gr<.0060*r.dx?1:gr<.0100*r.dx?2:5;
-    else if(gr>.942)prop=3;
-   }else if(d>86&&d<172&&fromTrack>16){
-    // Lush forested pockets framing the sunny tea clearings (keeping buildings & tea pickers cleanly visible!)
-    let nearBldg=false;
-    for(const b of BUILDINGS)if(hypot(x-b.wx,d-b.wd)<b.padR+7){nearBldg=true;break}
-    const edgeForest=abs(x-78)>36?1.45:.85;
-    if(!nearBldg&&grove>-.04&&gr<.012*r.dx*edgeForest){
-     prop=microGrove>.36?1:microGrove<-.28?5:2;
-    }
-   }else if(d>=172&&d<268){
-    // Soaring asymmetrical Ella hilltop emergent eucalyptus/albizia & broadleaf skyline groves (with valley gaps for distant Ella peaks!)
-    const valleyWindow=abs(x-42)<26||abs(x-132)<24?.55:1.25;
-    if(grove>-.08&&gr<.017*r.dx*valleyWindow){
-     prop=microGrove>-.05?4:2;
-    }
-   }
-  }
  }
 
  // --- MID-TO-FAR CONTINUOUS CENTRAL HIGHLANDS -> LOWLANDS -> SRI LANKA ISLAND ---
@@ -502,17 +382,24 @@ function samplePoint(r,i){
   const rolling=max(0,.52+.36*a+.28*broad+.14*m);
   const ridgeH=d>4200&&d<21000?tropicalRidgeH(x,d,a,m):0;
   const crest=massif*(82+195*rolling+32*m)
-      +ridgeH*sm(4200,7200,d)*(1-sm(17500,22000,d))
+      +ridgeH*.78*sm(4200,7200,d)*(1-sm(17500,22000,d))
       +farRange*(155+440*pow(rolling,1.25)+38*m);
 
   const saddle=sm(260,520,d)*(1-sm(600,1550,d));
-  const foothills=sm(460,2500,d)*(50+64*max(0,a+.25)+22*m);
+  const foothills=sm(340,1550,d)*(84+98*max(0,a+.25)+44*m+21*small+9*patch)
+   +sm(520,1000,d)*(1-sm(2300,5000,d))*max(0,110+122*sin(x*.004+d*.002)+55*m);
   const bench=sm(2100,5200,d)*(88+64*broad+34*m);
   const coastalDrop=coast>-.18?sat(-coast/.18):1;
   let farH=max(1,((34*(1-.42*saddle)+foothills+bench)*(1-.62*high)+crest)*coastalDrop);
   // Gentle broad river valley carving (never chops vertical spire walls into tall peaks!)
-  const gorge=1-spring+spring*(.28*sm(.96,4.8,flood)+.72*sm(2.4,12.5,flood));
-  farH*=gorge;
+  // Lower a broad catchment continuously. The water material must never cut a cliff.
+  const mainDist=max(0,abs(runMain)-halfMain),tribDist=max(0,abs(x-r.trib)-halfTrib);
+  const catchment=max(1-sm(0,420+d*.105,mainDist),
+    sm(900,2100,d)*(1-sm(0,360+d*.078,tribDist)));
+  const benchY=24+48*sm(350,3400,d)*(1-sm(7000,30000,d));
+  farH+=(benchY-farH)*spring*catchment;
+  const pool=sm(7000,17000,d)*(1-sm(tankMask,tankMask+.10,basinVal));
+  farH+=(benchY-farH)*pool;
 
   // Winding pale highland road
   const roadX=145*sin(d*.0040+.15)+42*cos(d*.0092)-95+sm(500,4500,d)*380;
@@ -525,7 +412,7 @@ function samplePoint(r,i){
   if(coast>-.018){
    farTone=25;farShade=R(1+small);farSurf=0;
   }else if(d>330&&flood<1){
-   farH=0;farTone=flood<.58&&abs(bend)>halfMain*.24?22:23;farShade=R(1.5*small);farSurf=0;
+   farTone=flood<.58&&abs(bend)>halfMain*.24?22:23;farShade=R(1.5*small);farSurf=0;
   }else if(d>330&&flood<1.19){
    farTone=25;farShade=R(patch);farSurf=0; // Clean pale sandy riverbanks & reservoir shores
   }else if(onRoad){
@@ -535,12 +422,12 @@ function samplePoint(r,i){
   }else if(farH>520+55*m){
    // True lush tropical rainforest peaks (dark pine-teal & misty jade — real atmospheric haze turns them blue-green at 0 m,
    // while keeping them rich lush emerald-forest mountains at 6 km instead of icy-blue glaciers!)
-   farTone=farH>820?(a>.15?11:10):(m>.18?2:1);
-   farShade=R(a*1.8+m*1.6);farSurf=0;
+   farTone=10;
+   farShade=R(a*2.4+m*2.5+small*1.6);farSurf=0;
   }else if(farH>230+45*m+25*small){
    // Upper montane tropical forest ridges (lush pine-emerald & misty sage-teal)
-   farTone=small>.30?11:m>.15?2:10;
-   farShade=R(a*1.6+small*1.4);farSurf=d<1700?2:0;
+   farTone=10;
+   farShade=R(a*2.4+m*2.5+small*1.6);farSurf=d<1700?2:0;
   }else{
    // Serene, rich 6 km Sri Lankan lowland & mid-valley tapestry (golden paddy fields, olive tea estates, emerald rainforest!)
    farTone=field>.52?2:field>.24?3:field>.02?4:field>-.20?7:field>-.46?5:8;
@@ -566,16 +453,11 @@ function samplePoint(r,i){
    shade=R(nearShade*(1-farBlend)+farShade*farBlend);
    surf=farBlend>.5?farSurf:nearSurf;
   }
-  // Rounded tropical rainforest tree clusters across mid-valley foothills (replaces pine-tree triangles at 150 m!)
-  if(d>=270&&d<2400&&tone<=8&&tone!==25&&h>18&&!prop){
-   const grove=N(x+35,d-18,64);
-   if(grove>.02&&gr<.011*r.dx*(1-sm(750,2400,d)))prop=gr<.0042*r.dx?4:2;
-  }
  }else{
   h=nearH;tone=nearTone;shade=nearShade;surf=nearSurf;
  }
 
- r.h[p]=h;r.high=max(r.high,h);r.col[p]=tone;r.shade[p]=shade;r.prop[p]=prop;r.surf[p]=surf;
+ r.h[p]=h;r.col[p]=tone;r.shade[p]=shade;r.surf[p]=surf;
 }
 
 function cacheStrip(r,a,b){
@@ -684,39 +566,6 @@ function getPropSprite(kind,variant,wFrame){
     }
    }
   });
- }else if(kind===2){
-  // 2) Owlboy-style Tropical Rainforest / Banyan / Jackfruit Tree — calm rounded multi-dome pixel clusters! (120x96)
-  sp=makeIndexed(120,96,({line,oval,leafCluster})=>{
-   const skew=(rnd()-.5)*14+bend*4.5;
-   const cx=60+skew*.35;
-   // Buttressed tropical trunk & organic spreading limbs
-   line(59,95,cx,46,27,5);line(58,95,cx-1,48,28,1);
-   line(55,95,59,82,27,3);line(64,95,60,82,27,3);
-   line(cx,58,cx-22+bend*3,38,27,3);line(cx,54,cx+20+bend*3,40,27,3);
-   line(cx,48,cx-4+bend*4,26,27,2);
-   // Back shadow silhouette pillow mass
-   oval(cx-16+bend*3,46,24,15,0);
-   oval(cx+18+bend*3,48,22,14,0);
-   oval(cx+bend*4,34,26,18,0);
-   // Deliberate asymmetrical cel-shaded leaf pillows (back -> front, dark -> sunlit top-left!)
-   const pillows=[
-    [cx+22+bend*3.5,46,18,12,0,1,2,0],
-    [cx-22+bend*3.5,45,19,12,0,1,3,4],
-    [cx+12+bend*4.2,34,19,13,0,2,3,4],
-    [cx-14+bend*4.4,32,20,13,1,2,4,5],
-    [cx+bend*5.0,22,18,12,1,3,4,5],
-    [cx-28+bend*3.8,38,13,9,1,2,3,5],
-    [cx+28+bend*3.6,40,12,8,0,1,2,3],
-    [cx-4+bend*4.5,40,17,11,0,2,3,4]
-   ];
-   for(const [px,py,rx,ry,c0,c1,c2,c3] of pillows){
-    const jx=(rnd()-.5)*4,jy=(rnd()-.5)*3;
-    leafCluster(px+jx,py+jy,rx*(.88+.22*rnd()),ry*(.88+.22*rnd()),c0,c1,c2,c3);
-   }
-   // Grounded tropical fern & shrub undergrowth hugging the buttressed trunk base (no bare lollipop sticks!)
-   leafCluster(52,88,16,8,0,1,2,3);
-   leafCluster(69,89,14,7,0,1,2,0);
-  });
  }else if(kind===3){
   // 3) Lush Broadleaf Wild Banana & Ravine Fern Cluster (80x60)
   sp=makeIndexed(80,60,({put,line,oval})=>{
@@ -736,36 +585,6 @@ function getPropSprite(kind,variant,wFrame){
      put(lx,ly,2); // Central leaf rib
     }
    }
-  });
- }else if(kind===4){
-  // 4) Tall Emergent Ella Hilltop Albizia / Eucalyptus — organic forked branches + soft rounded cloud-crowns (ZERO flat pancakes!) (116x152)
-  sp=makeIndexed(116,152,({line,leafCluster})=>{
-   const lean=(rnd()-.5)*16+bend*7.5;
-   const trunkMidX=58+lean*.44,trunkTopX=58+lean;
-   line(58,151,trunkMidX,82,27,4);line(trunkMidX,82,trunkTopX,34,27,3);
-   line(57,151,trunkMidX-1,84,28,1);
-   // Organic ascending Y-limbs at varied heights & angles (like the tall ridge trees in image.png!)
-   const limbs=[
-    [trunkMidX,92,trunkMidX-24+bend*3,64,16,11],
-    [trunkMidX+lean*.12,80,trunkMidX+24+bend*3.5,58,17,11],
-    [trunkMidX+lean*.34,58,trunkTopX-22+bend*5,38,18,12],
-    [trunkMidX+lean*.42,52,trunkTopX+20+bend*5,42,16,11],
-    [trunkTopX,36,trunkTopX-6+bend*6.5,20,19,13],
-    [trunkTopX,36,trunkTopX+10+bend*6,26,15,10]
-   ];
-   for(const [x0,y0,bx,by,rx,ry] of limbs){
-    line(x0,y0,bx,by+4,27,2);
-   }
-   for(const [, ,bx,by,rx,ry] of limbs){
-    const sR=.84+.30*rnd();
-    const ox=(rnd()-.5)*5,oy=(rnd()-.5)*4;
-    leafCluster(bx+ox,by+oy,rx*sR,ry*sR,0,1,3,5);
-    leafCluster(bx+ox-rx*.45,by+oy+3,rx*.65*sR,ry*.68*sR,0,2,4,5);
-    leafCluster(bx+ox+rx*.42,by+oy+4,rx*.60*sR,ry*.65*sR,0,1,2,3);
-   }
-   // Lush hillside undergrowth shrubs anchoring the tall emergent trunk into the canopy
-   leafCluster(50,142,18,10,0,1,2,3);
-   leafCluster(68,144,16,9,0,1,2,0);
   });
  }else if(kind===5){
   // 5) Graceful Arching Sri Lankan Bamboo Clump (84x112)
@@ -860,63 +679,54 @@ function getPropSprite(kind,variant,wFrame){
  return sp;
 }
 
-function stampProp(x,y,kind,k,seed,fog,d,lampAmt){
- const variant=seed&7;
- const isBldg=kind>=6;
- const breeze=min(1,.26+wind/42);
- const wave=sin(t*(1.45+wind*.035)+seed*.73+x*.018)*breeze;
- const wFrame=isBldg?0:R((wave*.5+.5)*(WIND_FRAMES-1));
- const sp=getPropSprite(kind,variant,wFrame);
- const r0=rand(seed+13);
- // Authentic real-world heights in metres (relative to 30 m Nine Arch Bridge & 3.7 m train!)
- const metersH=kind===1?15.0+r0*5.5:kind===2?10.5+r0*4.2:kind===3?3.8+r0*1.4:kind===4?18.5+r0*6.5:kind===5?9.5+r0*3.2
-  :kind===6?9.4:kind===7?7.2:kind===8?5.8:4.8;
- const ph=min(220,max(3,R(metersH*k)));
- if(ph<3||y-ph>=H||y<-10)return;
- const pw=max(2,R(ph*sp.w/sp.h));
- // Sink buildings slightly by ~12% into the hill slope so timber stilts & retaining walls visibly bury into the earth!
- const sink=isBldg?R(ph*.12):R(ph*.04);
- const left=R(x-pw*.5),top=y-ph+sink;
- if(left>=W||left+pw<=0)return;
- const shadeBase=min(23,max(9,15+R((rand(seed+71)-.5)*3.5)));
- const src=sp.data,sw=sp.w,sh=sp.h;
- const y0=max(0,top),y1=min(H,top+ph);
- const x0=max(0,left),x1=min(W,left+pw);
- for(let py=y0;py<y1;py++){
-  const v=(py-top)/ph;
-  const sy=min(sh-1,F(v*sh))*sw;
-  const rowOff=py*W;
-  for(let px=x0;px<x1;px++){
-   const sx=min(sw-1,F((px-left)*sw/pw));
-   const m=src[sy+sx];
-   if(!m)continue;
-   const off=rowOff+px;
-   if(d>=zbuf[off])continue;
-   if(isBldg&&m===31){
-    rgba[off]=lampAmt>.22?packRGB(252,212,114):paintTable[fog+16*32+14];
-    zbuf[off]=d;
-    if(lampAmt>.22&&((px+py)&1)===0)glows.push({x:px,y:py,r:0,kind:'winpx'});
-   }else{
-    rgba[off]=paintTable[fog+m*32+shadeBase];
-    zbuf[off]=d;
+// Atlas shapes use material indices. Index zero is reserved for transparency.
+function forestSprite(kind,v){
+ let seed=1931+v*439+kind*891,r=()=>rand(++seed);
+ const tea=kind===10,low=kind===11,tall=kind===4;
+ const w=tea?36:low?80:120,h=tea?22:low?62:tall?152:105;
+ return makeIndexed(w,h,({put,line,box})=>{
+  // Each bough splits into layered fans. Clusters have an uneven broken edge,
+  // a cold shadow, a midtone and occasional warm shoots on their upper rim.
+  function bough(x,y,size,light){
+   const n=C(size*1.65);
+   const fans=[];
+   for(let j=0;j<n;j++){
+    const dx=(r()+r()-1)*size,dy=(r()-.6)*size*.63+.22*abs(dx);
+    fans.push([x+dx,y+dy,size*(.12+r()*.19)+.8,light+(r()>.76?1:0)]);
    }
-   if(py<crowns[px])crowns[px]=py;
-  }
- }
- // Subtle curling hearth smoke on cottage (kind===8) & café (kind===6) — single delicate wisp!
- if((kind===6||kind===8)&&ph>=16){
-  const chimX=x+R(pw*.12),chimY=top+R(ph*.15);
-  for(let pf=0;pf<7;pf++){
-   const f=mod(t*.20+pf/7+r0,1);
-   const sy=chimY-R(f*ph*.45),sx=chimX+R((.26+wind*.022)*f*f*ph+sin(f*7+t)*ph*.05);
-   if(sx>=0&&sx<W&&sy>=0&&sy<H&&d<=zbuf[sy*W+sx]+2){
-    const off=sy*W+sx;
-    rgba[off]=rgba[off]?mixInk(rgba[off],packRGB(232,230,222),.42*(1-f)):packRGB(224,228,226);
+   fans.sort((a,b)=>b[1]-a[1]);
+   for(let pass=0;pass<2;pass++)for(const [cx,cy,a,l] of fans){
+    const base=pass?min(5,l):1;
+    for(let j=-C(a*.6);j<=a*.6;j++){
+     const span=a*sqrt(max(0,1-(j/(a*.68))**2))*(.8+.28*r());
+     const k=pass&&j<-a*.24?min(6,base+1):base;
+     box(R(cx-span),R(cy+j+(pass?0:2)),max(1,R(span*1.9)),1,k);
+     if(pass&&j<0&&r()>.57)box(cx-span-1,cy+j-1,2,1,min(6,k+1));
+    }
    }
   }
- }
+  if(tea||low){
+   for(let i=0;i<7;i++)bough(w*(.18+.64*r()),h*(.41+.27*r()),w*(.14+.09*r()),tea?3+(i%2):2+(i%2));
+   return;
+  }
+  const lean=(r()-.5)*26,root=w/2,head=h*(tall?.27:.33),fork=root+lean*.48;
+  line(root,h-1,fork,h*.64,27,4);line(root-1,h-1,fork-1,h*.64,28);
+  line(fork,h*.64,root+lean,head,27,3);
+  for(let i=0;i<5;i++)line(root-5+r()*11,h-1,root+lean*.12,h*.87,i%2?27:28);
+  const limbs=[];
+  for(let i=0;i<16;i++){
+   const a=(i*.618+v*.13)%1,dx=(a-.5)*78;
+   const x=root+lean*.6+dx,y=head+abs(dx)*.39+(r()-.5)*h*.28;
+   const joint=fork+dx*.49,jy=y+10+r()*9;
+   line(fork,h*(.56+r()*.18),joint,jy,27,2);
+   line(joint,jy,x,y,27,2);
+   line(joint,jy,x+(r()-.5)*24,y-4,28);
+   limbs.push([x,y,12+r()*10]);
+  }
+  limbs.sort((a,b)=>b[1]-a[1]);
+  limbs.forEach(([x,y,a],i)=>bough(x,y,a,i<6?1:i<12?2:3));
+ });
 }
-
 // --- CALM PIXEL-CLUSTER TEA-BUSH & FOREGROUND FERN PASS (Zero Random Pixel Confetti!) ---
 // Adds subtle wind-rippling foreground ferns framing the ravine & crisp tea-picker figures on sunny terraces.
 const SARI_COLS=[packRGB(214,68,58),packRGB(238,192,72),packRGB(194,76,138),packRGB(56,162,154)];
@@ -1006,6 +816,7 @@ function drawBlendZ(x,y,d,col,alpha){
  if(x<0||x>=W||y<0||y>=H||alpha<=.02)return;
  const off=y*W+x;
  if(d<=zbuf[off]+.8){
+  zbuf[off]=min(zbuf[off],d);
   rgba[off]=rgba[off]?mixInk(rgba[off],col,alpha):col;
  }
 }
@@ -1169,7 +980,7 @@ function drawNineArchBridge(cam,air,fogR,fogG,fogB){
     const brickX=F(u*1.25+(course&1)*.5);
     const mortarH=((deckTop-wy)*2.4-course)<.10;
     const mortarV=(u*1.25+(course&1)*.5-brickX)<.07;
-    const bVar=((brickX*31+course*17)&7)/7;
+    const bVar=rand(brickX*31+course*173);
     const dampBase=isPier&&wy<terrainFoot+5.0;
     const rainWash=N(u,wy*.24,2.6);
     const onMoss=(dampBase&&rainWash>-.04)||(rainWash>.46&&wy<RAIL_Y-.8&&curveSun<.68);
@@ -1197,7 +1008,7 @@ function drawNineArchBridge(cam,air,fogR,fogG,fogB){
     }else if((mortarH||mortarV)&&sc>5.2){
      col=curveSun>.60?pal.mid:pal.shd;
     }else{
-     const lit=curveSun*.82+bVar*.12-(rainWash>.22?.14:0);
+     const lit=curveSun*.61+bVar*.28+.11*rainWash-(rainWash>.22?.14:0);
      col=lit>.72?pal.hi:lit>.48?pal.warm:lit>.28?pal.mid:pal.shd;
     }
 
@@ -1309,7 +1120,7 @@ function drawTrain(cam,s,air,fogR,fogG,fogB){
  const lampAmt=sat(night*1.25+warm*.72);
 
  // Keep the Class S12 power-car gliding prominently along the sunlit curving right span of the Nine Arch Bridge!
- const paceLead=18.0+5.0*sin(t*.24)+2.0*cos(t*.52);
+ const paceLead=26+5*sin(t*.24)+2*cos(t*.52);
  const locoFrontX=cam.along+paceLead;
 
  // Diverse realistic Sri Lankan Class S12 consist (16.5 m power-car, 2nd-class, 3rd-class open-door coaches, observation tail!)
@@ -1327,7 +1138,12 @@ function drawTrain(cam,s,air,fogR,fogG,fogB){
 
  for(let ci=0;ci<cars.length;ci++){
   const car=cars[ci];
-  const xFront=cursor,xRear=cursor-car.len;
+  const xFront=cursor;
+  let xRear=cursor-car.len;
+  for(let n=0;n<4;n++){
+   const run=xFront-xRear;
+   xRear=xFront-run*car.len/hypot(run,trackD(xFront)-trackD(xRear));
+  }
   cursor=xRear-car.gap;
   if(xFront<cam.along-halfSpan||xRear>cam.along+halfSpan)continue;
 
@@ -1472,7 +1288,7 @@ function drawTrain(cam,s,air,fogR,fogG,fogB){
    }
    const lampMain=local(len-.16,-halfW*.35,1.76),beamEnd=local(len+12,-halfW*.35,.65);
    if(lampAmt>.15&&lampMain&&beamEnd&&lampMain[0]>=0&&lampMain[0]<W&&lampMain[1]>=0&&lampMain[1]<H){
-    glows.push({x:R(lampMain[0]),y:R(lampMain[1]),x2:R(beamEnd[0]),y2:R(beamEnd[1]),r:min(14,max(4,R(kCar*.7))),kind:'headlight'});
+    glows.push({depth:lampMain[2],x:R(lampMain[0]),y:R(lampMain[1]),x2:R(beamEnd[0]),y2:R(beamEnd[1]),r:min(14,max(4,R(kCar*.7))),kind:'headlight'});
    }
 
    // --- PAINTERLY CEL-SHADED PIXEL-ART DIESEL EXHAUST PLUME ---
@@ -1608,7 +1424,7 @@ function drawTrain(cam,s,air,fogR,fogG,fogB){
     }
     if(lampAmt>.30&&kCar>2.5){
      const wp=local(wu+wWidth*.5,-halfW-.07,2.54);
-     if(wp&&wp[0]>=0&&wp[0]<W&&wp[1]>=0&&wp[1]<H)glows.push({x:R(wp[0]),y:R(wp[1]),r:max(1,min(2,R(kCar*.14))),kind:'coach'});
+     if(wp&&wp[0]>=0&&wp[0]<W&&wp[1]>=0&&wp[1]<H)glows.push({depth:wp[2],x:R(wp[0]),y:R(wp[1]),r:max(1,min(2,R(kCar*.14))),kind:'coach'});
     }
    }
    // Observation car panoramic rear glass + twin red tail lamps
@@ -1645,8 +1461,310 @@ function drawBirds(cam,s){
 }
 
 // --- MAIN UNIFIED 3D PIXEL-CLUSTER TERRAIN RASTERIZER (ZERO COMANCHE VOXEL STATIC!) ---
+// Camera-facing depth rings share vertices and fixed world sample locations.
+// Only the leading edge of each ring needs sampling during lateral travel.
+const NX=193,HALF=96,STRIDE=9;
+let mesh,indices,plants,plantCount=0,firstRing,lastRing,backend='canvas';
+const tiles=[],atlasPixels=new Uint8Array(1024*1312);
+function createAtlas(){
+ for(let kind=1;kind<=11;kind++){
+  const n=kind>=6&&kind<=9?1:8;
+  for(let v=0;v<n;v++){
+   const img=[2,4,10,11].includes(kind)?forestSprite(kind,v):getPropSprite(kind,v,2);
+   const id=tiles.length,ax=(id%8)*128,ay=F(id/8)*164;
+   if(ay+img.h>1312)throw Error('Ella atlas overflow');
+   tiles.push({kind,v,ax,ay,...img});
+   for(let y=0;y<img.h;y++)atlasPixels.set(img.data.subarray(img.w*y,img.w*(y+1)),ax+(ay+y)*1024);
+  }
+ }
+}
+function makeMesh(){
+ createAtlas();rows=[];
+ for(let d=12;d<790000;d*=d<210?1.021:d<5500?1.033:1.026){
+  rows.push({d,dx:d/128,river:riverX(d),trib:tribX(d),first:1,last:0,
+   h:new Float32Array(BAND_SIZE),col:new Uint8Array(BAND_SIZE),shade:new Int8Array(BAND_SIZE),
+   surf:new Uint8Array(BAND_SIZE),light:new Float32Array(BAND_SIZE)});
+ }
+ const count=rows.length*NX;
+ mesh=new Float32Array(count*STRIDE);
+ indices=new Uint32Array((rows.length-1)*(NX-1)*6);
+ let j=0;
+ for(let y=0;y<rows.length-1;y++)for(let x=0;x<NX-1;x++){
+  const i=y*NX+x;
+  indices[j++]=i;indices[j++]=i+1;indices[j++]=i+NX;
+  indices[j++]=i+NX;indices[j++]=i+1;indices[j++]=i+NX+1;
+ }
+ plants=new Float32Array(16384*12);
+}
+function heightAt(row,x){
+ const q=x/row.dx,i=F(q);
+ return row.h[i&MASK]+(q-i)*(row.h[(i+1)&MASK]-row.h[i&MASK]);
+}
+function foliage(x,d,y,kind,size,key,fog,shade=0){
+ const k=cam.focus/d,ph=R(size*k);
+ if(ph<2)return;
+ const id=kind<=5?(kind-1)*8+(key&7):kind<=9?40+kind-6:44+8*(kind-10)+(key&7);
+ const tile=tiles[id],pw=max(2,R(ph*tile.w/tile.h));
+ const px=R(W*.5+(x-cam.along)*k-pw*.5);
+ const py=R(cam.mid+(cam.eye-y)*k+cam.focus*d/R2-ph*(kind>=6&&kind<=9?.88:.92));
+ if(px>=W||px+pw<0||py>=H||py+ph<0)return;
+ const sway=kind<6?min(6,ph*.035)*sin(t*1.34+key*.73+x*.08)*min(1,.17+wind*.025):0;
+ if(plantCount*12>=plants.length){
+  const bigger=new Float32Array(plants.length*2);bigger.set(plants);plants=bigger;
+ }
+ let i=plantCount++*12;
+ plants[i++]=px;plants[i++]=py;plants[i++]=pw;plants[i++]=ph;
+ plants[i++]=tile.ax;plants[i++]=tile.ay;plants[i++]=tile.w;plants[i++]=tile.h;
+ plants[i++]=d;plants[i++]=fog;plants[i++]=max(4,min(28,15+shade));plants[i++]=sway;
+ if(ph>6)for(let a=max(0,px+R(.27*pw));a<min(W,px+R(.73*pw));a++)crowns[a]=min(crowns[a],max(0,py+R(ph*.16)));
+}
+function assemble(air,s){
+ if(!rows)makeMesh();
+ const {focus,mid,eye,along}=cam,half=W*.5,far=max(42000,WindWorld.horizon(eye+750));
+ plantCount=0;firstRing=0;lastRing=rows.length-1;
+ while(firstRing<lastRing-2){
+  const d=rows[firstRing+1].d;
+  const peak=d<240?180:d<3200?700:2800;
+  if(d>=max(12,(eye-peak)*focus/(H-mid+64)))break;
+  firstRing++;
+ }
+ while(lastRing>firstRing+2&&rows[lastRing-1].d>far)lastRing--;
+ for(let j=max(0,firstRing-1);j<=min(rows.length-1,lastRing+1);j++){
+  const r=rows[j];r.origin=R(along/r.dx)-HALF;
+  cacheStrip(r,r.origin-12,r.origin+NX+12);
+ }
+ let band=0;
+ for(let j=firstRing;j<=lastRing;j++){
+  const r=rows[j],d=r.d,k=focus/d,prev=rows[j-1]||r,next=rows[j+1]||r;
+  while(band<silhouettes.length&&d>=silhouettes[band].range)saveEdge(band++);
+  const haze=air(d),mist=(.22*sm(120,1800,d)+.24*sm(1800,12000,d))*(1-sm(800,11000,z));
+  const fog=R(63*sat(haze+mist*(1-haze))),fi=fog*1024;
+  let offset=j*NX*STRIDE,lastX=-999,lastY=H;
+  for(let n=0;n<NX;n++){
+   const id=r.origin+n,p=id&MASK,x=id*r.dx,y=r.h[p],tone=r.col[p],mat=r.surf[p];
+   const u=(x-along)*k,px=half+u,py=mid+(eye-y)*k+focus*d/R2*(1+u*u/(focus*focus));
+   let lit=r.light[p];
+   if(lit!==lit){
+    const gx=(r.h[(p+1)&MASK]-r.h[(p-1)&MASK])/(2*r.dx);
+    const gd=(heightAt(next,x)-heightAt(prev,x))/(next.d-prev.d);
+    lit=r.light[p]=(.72+gx*.59+gd*.37)/sqrt(1+gx*gx+gd*gd);
+   }
+   const shade=R((lit-.66)*11*(1-.58*(s.cover||0)))+r.shade[p];
+   const water=tone>=21&&tone<=24;
+   const color=paintTable[fi+tone*32+max(0,min(31,15+(water?0:shade)))];
+   mesh[offset++]=px;mesh[offset++]=py;mesh[offset++]=d;
+   mesh[offset++]=color&255;mesh[offset++]=(color>>8)&255;mesh[offset++]=(color>>16)&255;
+   mesh[offset++]=x;mesh[offset++]=y;
+   mesh[offset++]=water?0:(1-fog/63)*(d<260?1.2:1.6);
+   if(n&&px>=0&&lastX<W&&min(py,lastY)<H){
+    for(let a=max(0,C(lastX));a<min(W,C(px));a++)occ[a]=min(occ[a],max(0,R(lastY+(py-lastY)*(a-lastX)/(px-lastX))));
+   }
+   lastX=px;lastY=py;
+   if(d>5200||px<-200||px>W+200||py>H+28*k||water||tone===25||tone===17)continue;
+   const key=Math.imul(id,7919)+j*379,rv=rand(key),gap=d-trackD(x);
+   if(d<280&&abs(gap)<4.2)continue;
+   if(d<210&&BUILDINGS.some(b=>abs(x-b.wx)<b.padR+2&&abs(d-b.wd)<b.padR+2))continue;
+   if(mat===1&&d<208){
+    // Plant individual bushes on contours, with paths left between blocks.
+    const y2=heightAt(next,x);
+    for(let q=0;q<3;q++){
+     const depth=d+(next.d-d)*q/3,level=y+(y2-y)*q/3;
+     const terrace=level*.76+sin(x*.062)*.22+depth*.088;
+     if(abs(terrace-R(terrace))<.22&&abs(mod(x+depth*.17,27)-13)>1.05&&rand(key+q)<.94)
+      foliage(x,depth,level,10,1.15+rand(key+q+2)*.58,key+q,fog,shade-1);
+    }
+   }else if(d<290){
+    const ravine=y<27,area=r.dx*d*.021;
+    if(d<30&&gap<0)continue;
+    if(rv<min(.86,area*(ravine?.32:.14))){
+     const small=rand(key+51),type=small<.69?11:small<.78?3:small<.84?1:small<.94?2:small<.97?5:4;
+     const ht=type===11?3.6:type===3?4.7:type===1?13:type===4?16:10;
+     foliage(x,d,y,type,ht*(.71+.55*rand(key+1)),key,fog,shade-2);
+    }
+   }else if(tone<=5||tone===10||tone===11){
+    const weight=1-sm(1800,5100,d);
+    if(rv<.80*weight){
+     const f=rand(key+4);
+     foliage(x,d+(next.d-d)*f,y+(heightAt(next,x)-y)*f,11,(13+11*rand(key+3))*weight,key,fog,shade-2);
+    }
+    if(rv<.075*weight)foliage(x,d,y,2,(16+12*rand(key+1))*weight,key+1,fog,shade-1);
+   }
+  }
+ }
+ while(band<silhouettes.length)saveEdge(band++);
+ for(const b of BUILDINGS){
+  if(abs(b.wx-along)>b.wd||eye>165)continue;
+  const fog=R(air(b.wd)*63);
+  foliage(b.wx,b.wd,nearValleyH(b.wx,b.wd),b.kind,[9.4,7.2,5.8,4.8][b.kind-6],0,fog);
+  // Low hedges wrap the foundations, keeping the porch and stairs visible.
+  for(let i=-7;i<=7;i++){
+   const key=b.wx*173+i,x=b.wx+b.padR*i*.145,d=b.wd-1.4-rand(key)*1.8;
+   if(abs(i)<2&&b.kind!==8)continue;
+   foliage(x,d,nearValleyH(x,d),11,1.3+rand(key+41)*1.4,key,fog,-2);
+  }
+ }
+}
+// A small, seamless bank of leaf masses with paired light/shadow edges.
+// Two octaves are cross-faded in world space as their projected scale changes.
+const grove=new Uint8Array(256*256);
+for(let i=0;i<2500;i++){
+ const x=F(rand(7*i)*256),y=F(rand(7*i+1)*256),r=2+F(9*rand(i*7+2)),a=rand(i*7+3);
+ for(let u=-r;u<=r;u++){
+  const h=R(sqrt(r*r-u*u)*(.54+.18*rand(i*23+u)));
+  for(let v=-h;v<=h;v++){
+   const offset=((y+v)&255)*256+((x+u)&255);
+   grove[offset]=R(108+38*a+(v<-h*.52?34:v>h*.47?-24:0)-10*u/r);
+  }
+ }
+}
+function cpuMesh(){
+ // The fallback scan-converts the same indexed triangles as WebGL.
+ const end=lastRing*(NX-1)*6;
+ for(let j=firstRing*(NX-1)*6;j<end;j+=3){
+  const a=indices[j]*STRIDE,b=indices[j+1]*STRIDE,c=indices[j+2]*STRIDE;
+  const ax=mesh[a],ay=mesh[a+1],bx=mesh[b],by=mesh[b+1],cx=mesh[c],cy=mesh[c+1];
+  const y0=max(0,C(min(ay,by,cy)-.5)),y1=min(H-1,F(max(ay,by,cy)-.5));
+  if(y1<y0)continue;
+  const x0=max(0,C(min(ax,bx,cx)-.5)),x1=min(W-1,F(max(ax,bx,cx)-.5));
+  if(x1<x0)continue;
+  const det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(abs(det)<.000001)continue;
+  const l=Math.log2(mesh[a+2]/110),sc=2**(-F(l)),f=l-F(l);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const u=((by-cy)*(x+.5-cx)+(cx-bx)*(y+.5-cy))/det;
+   const v=((cy-ay)*(x+.5-cx)+(ax-cx)*(y+.5-cy))/det,w=1-u-v;
+   if(u<-.00001||v<-.00001||w<-.00001)continue;
+   const p=y*W+x,d=mesh[a+2]*u+mesh[b+2]*v+mesh[c+2]*w;
+   if(zbuf[p]<d)continue;
+   const xx=(mesh[a+6]*u+mesh[b+6]*v+mesh[c+6]*w)*sc;
+   const yy=(mesh[a+7]*u+mesh[b+7]*v+mesh[c+7]*w-d*.68)*sc;
+   const grain=(grove[(F(xx)&255)+256*(F(yy)&255)]*(1-f)+grove[(F(xx*.5)&255)+256*(F(yy*.5)&255)]*f-128)*mesh[a+8]*.34;
+   const r=mesh[a+3]*u+mesh[b+3]*v+mesh[c+3]*w+grain;
+   const g=mesh[a+4]*u+mesh[b+4]*v+mesh[c+4]*w+grain;
+   const blue=mesh[a+5]*u+mesh[b+5]*v+mesh[c+5]*w+grain*.45;
+   rgba[p]=packRGB(R(r/4)*4,R(g/4)*4,R(blue/4)*4);zbuf[p]=d;
+  }
+ }
+ for(let i=0;i<plantCount*12;i+=12){
+  const x=plants[i],y=plants[i+1],w=plants[i+2],h=plants[i+3],d=plants[i+8];
+  const pal=plants[i+9]*1024+plants[i+10];
+  for(let py=max(0,y);py<min(H,y+h);py++){
+   const v=(py+.5-y)/h,dx=x+R((1-v)*plants[i+11]);
+   const start=(plants[i+5]+F(v*plants[i+7]))*1024+plants[i+4];
+   for(let px=max(0,dx);px<min(W,dx+w);px++){
+    const p=py*W+px;if(zbuf[p]<d)continue;
+    const m=atlasPixels[start+F((px+.5-dx)*plants[i+6]/w)];
+    if(m){rgba[p]=paintTable[pal+m*32];zbuf[p]=d}
+   }
+  }
+ }
+ g.putImageData(frameImg,0,0);
+}
+// Private depth attachment on the existing WindClouds context. No readback.
+function ellaGL(gl,canvas){
+ const vao=gl.createVertexArray(),vb=gl.createBuffer(),ib=gl.createBuffer(),sb=gl.createBuffer();
+ const fb=gl.createFramebuffer(),color=gl.createRenderbuffer(),depth=gl.createRenderbuffer();
+ let width=0;
+ function program(v,f){
+  const p=gl.createProgram();
+  for(const [type,src] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){
+   const sh=gl.createShader(type);
+   gl.shaderSource(sh,'#version 300 es\nprecision highp float;precision highp int;uniform vec2 size;\n'+src);
+   gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+   gl.attachShader(p,sh);gl.deleteShader(sh);
+  }
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+  return p;
+ }
+ const header='vec4 at(vec2 p,float d){return vec4((p/size*2.-1.)*vec2(1.,-1.),log2(d)*.09-1.,1.);}';
+ const land=program(header+`
+ layout(location=0) in vec3 pos;layout(location=1) in vec3 tint;layout(location=2) in vec3 uv;
+ out vec3 shade;out vec4 world;
+ void main(){gl_Position=at(pos.xy,pos.z);shade=tint;world=vec4(uv.xy,pos.z,uv.z);}`,`
+ uniform highp sampler2D leaves;in vec3 shade;in vec4 world;out vec4 pixel;
+ void main(){
+  float l=log2(world.z/110.);
+  vec2 coord=vec2(world.x,world.y-.68*world.z)*exp2(-floor(l))/256.;
+  float cover=mix(texture(leaves,coord).r,texture(leaves,coord*.5).r,fract(l));
+  vec3 c=shade+(cover*255.-128.)*.34*world.w*vec3(1.,1.,.45);
+  pixel=vec4(round(c*.25)*4./255.,1.);
+ }`);
+ const leaves=program(header+`
+ layout(location=0) in vec4 box;layout(location=1) in vec4 tile;layout(location=2) in vec4 info;
+ out vec2 uv;flat out ivec2 light;
+ void main(){
+  vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);
+  vec2 xy=box.xy+q*box.zw;xy.x+=(1.-q.y)*info.w;
+  gl_Position=at(xy,info.x);uv=tile.xy+tile.zw*q;light=ivec2(info.yz);
+ }`,`
+ uniform highp sampler2D atlas,ramp;in vec2 uv;flat in ivec2 light;out vec4 pixel;
+ void main(){int m=int(round(texelFetch(atlas,ivec2(uv),0).r*255.));if(m==0)discard;
+ pixel=texelFetch(ramp,ivec2(m*32+light.y,light.x),0);}`);
+ const rail=program(`void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}`,`
+ uniform highp sampler2D train,distanceMap;out vec4 pixel;
+ void main(){
+  ivec2 p=ivec2(gl_FragCoord.x,size.y-gl_FragCoord.y);
+  pixel=texelFetch(train,p,0);if(pixel.a==0.)discard;
+  gl_FragDepth=log2(max(1.,texelFetch(distanceMap,p,0).r))*.045;
+ }`);
+ const tex=[];
+ function upload(p,n,name,w,h,data,fmt=gl.RGBA,type=gl.UNSIGNED_BYTE,internal=gl.RGBA){
+  gl.useProgram(p);gl.uniform1i(gl.getUniformLocation(p,name),n);
+  gl.activeTexture(gl.TEXTURE0+n);gl.bindTexture(gl.TEXTURE_2D,tex[n]??=gl.createTexture());
+  for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);
+  gl.texImage2D(gl.TEXTURE_2D,0,internal,w,h,0,fmt,type,data);
+ }
+ upload(land,10,'leaves',256,256,grove,gl.RED,gl.UNSIGNED_BYTE,gl.R8);
+ upload(leaves,11,'atlas',1024,1312,atlasPixels,gl.RED,gl.UNSIGNED_BYTE,gl.R8);
+ const rampBytes=new Uint8Array(paintTable.buffer);
+ let paletteKey='';
+ function use(p){
+  gl.useProgram(p);gl.uniform2f(gl.getUniformLocation(p,'size'),W,H);
+ }
+ function attributes(buffer,data,width,div){
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW);
+  for(let i=0;i<3;i++){
+   gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,width,gl.FLOAT,false,12*width,i*width*4);
+   gl.vertexAttribDivisor(i,div);
+  }
+ }
+ return (w,h,key)=>{
+  try{
+   gl.bindVertexArray(vao);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+   if(width!==w){
+    for(const [rb,fmt,slot] of [[color,gl.RGBA8,gl.COLOR_ATTACHMENT0],[depth,gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT]]){
+     gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,fmt,w,h);
+     gl.framebufferRenderbuffer(gl.FRAMEBUFFER,slot,gl.RENDERBUFFER,rb);
+    }
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Ella framebuffer');
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);width=w;
+   }
+   if(paletteKey!==key){upload(leaves,12,'ramp',1024,64,rampBytes);paletteKey=key}
+   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
+   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   use(land);attributes(vb,mesh.subarray(0,(lastRing+1)*NX*STRIDE),3,0);
+   gl.drawElements(gl.TRIANGLES,(lastRing-firstRing)*(NX-1)*6,gl.UNSIGNED_INT,firstRing*(NX-1)*24);
+   if(plantCount){
+    use(leaves);attributes(sb,plants.subarray(0,plantCount*12),4,1);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,plantCount);
+   }
+   if(z<320){
+    gl.bindVertexArray(null);
+    upload(rail,13,'train',w,h,new Uint8Array(rgba.buffer));
+    upload(rail,14,'distanceMap',w,h,zbuf,gl.RED,gl.FLOAT,gl.R32F);
+    use(rail);gl.drawArrays(gl.TRIANGLES,0,3);
+   }
+   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);
+   gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+   if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('Ella GPU pass');
+   g.clearRect(0,0,w,h);g.drawImage(canvas,0,canvas.height-h,w,h,0,0,w,h);
+  }finally{
+   gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+   gl.disable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.activeTexture(gl.TEXTURE0);
+  }
+ };
+}
+
 function drawTerrain(cam,s,wetDark){
- if(!rows)rows=makeRows();
  if(!frameImg||frameImg.width!==W||frameImg.height!==H){
   frameImg=g.createImageData(W,H);
   rgba=new Uint32Array(frameImg.data.buffer);
@@ -1666,115 +1784,35 @@ function drawTerrain(cam,s,wetDark){
  rebuildLUT(fogR,fogG,fogB,wetDark);
 
  const air=WindWorld.atmosphere(eye,s);
- const half=W*.5,maxD=WindWorld.horizon(eye+4200);
- let band=0,bottom=H;
-
- for(let j=0;j<rows.length;j++){
-  const r=rows[j],d=r.d;
-  if(d>maxD)break;
-  while(band<silhouettes.length&&d>=silhouettes[band].range)saveEdge(band++);
-  const k=focus/d,base=mid+eye*k+focus*d/R2;
-  const ceilMax=d<280?95:d<2600?520:d<26000?2200:2400;
-  if(j%12===0){bottom=0;for(let x=0;x<W;x++)bottom=max(bottom,occ[x])}
-  if(base-k*ceilMax>bottom+2)continue;
-
-  const step=1/(k*r.dx),start=along/r.dx-half*step;
-  const pad=d<2400?3+C(12/r.dx):3;
-  cacheStrip(r,F(start)-pad,C(start+step*W)+pad);
-  if(base-k*(r.high+30)>bottom+2)continue;
-
-  const lat=d/(R2*focus),fade=air(d);
-  // Progressive atmospheric color perspective across the layered Ella hills (clean depth separation!)
-  const mist=(.14*sm(240,2800,d)+.18*sm(3800,18000,d))*(1-sm(1800,9500,z));
-  const fog=R(63*sat(fade+mist*(1-fade)))*1024;
-  const rh=r.h,cols=r.col,shades=r.shade,props=r.prop,surfs=r.surf;
-
-  if(d<2400&&r.high>1){
-   const margin=1+C(10/r.dx),ci0=F(start)-margin,ci1=C(start+step*W)+margin;
-   for(let ci=ci0;ci<=ci1;ci++){
-    const cp=ci&MASK,det=props[cp];
-    if(!det)continue;
-    const px=R((ci-start)/step);
-    if(px<-72||px>=W+72)continue;
-    const cx=min(W-1,max(0,px));
-    const py=R(base+lat*(px-half)*(px-half)-rh[cp]*k);
-    if(py<=occ[cx]+52*k){
-     stampProp(px,py,det,k,ci*53+31*j,fog,d,lampAmt);
-    }
-   }
-  }
-
-  const rowCeil=base-k*r.high;
-
-  for(let x=0;x<W;x++){
-   const end=occ[x];if(!end||rowCeil>end+.5)continue;
-   const q=start+x*step,i=F(q),v=q-i,p=i&MASK,idx=R(q)&MASK;
-   const elev=rh[p]+(rh[(i+1)&MASK]-rh[p])*v;
-   const top=max(0,R(base+lat*(x-half)*(x-half)-elev*k));
-   if(top>=end)continue;
-
-   // Smooth 3D directional lighting from horizontal slope (left-lit morning sun)
-   const slope=(rh[(idx+1)&MASK]-rh[(idx-1)&MASK])/(2*r.dx);
-   const sun=R(4.2*slope/(.28+abs(slope)));
-   const tone=cols[idx];
-   const surfKind=surfs[idx];
-   const isWater=(tone>=21&&tone<=24)||tone===26;
-   const level=min(31,max(0,15+shades[idx]+(isWater?0:sun)));
-
-   if(surfKind>0&&d<1100&&end-top>=2&&tone<=6){
-    // --- DELIBERATE 64x64 PIXEL-CLUSTER SURFACE SHADING (Replaces Comanche Voxel Columns & Stripes!) ---
-    const pat=surfKind===1?PAT_TEA:surfKind===2?PAT_CANOPY:PAT_GORGE;
-    const tOff=pat.toneOff,sOff=pat.shadeOff;
-    const wx=q*r.dx,invK=1/k,centre=base+lat*(x-half)*(x-half);
-    const tileScale=surfKind===1?(d<160?2.1:1.3):(d<180?1.7:.95);
-    // Gentle organic world-space contour flow so tea-bush rows curve naturally around hills without tiled stripes
-    const contourWarp=surfKind===1?3.4*sin(wx*.055+d*.028):2.2*sin(wx*.045);
-    const tx=mod(F(wx*tileScale),PAT_S);
-    const isCrest=end-top>=3&&d<360;
-
-    for(let y=top,off=y*W+x;y<end;y++,off+=W){
-     if(rgba[off])continue;
-     const wy=(centre-y)*invK;
-     const ty=mod(F(wy*tileScale*(surfKind===1?1.85:1.55)+d*.34+contourWarp),PAT_S);
-     const pi=ty*PAT_S+tx;
-     const gorgeDepthSh=wy<RAIL_Y-4?min(2,F((RAIL_Y-4-wy)*.10)):0;
-     const crestRim=isCrest&&y===top&&sun>=-1?1:0;
-     const rTone=max(0,min(6,tone-gorgeDepthSh+tOff[pi]+crestRim));
-     const rLev=min(31,max(0,level+sOff[pi]+crestRim*2-gorgeDepthSh*2));
-     rgba[off]=paintTable[fog+rTone*32+rLev];zbuf[off]=d;
-    }
-   }else{
-    // Silky-smooth painterly atmospheric ridges, rivers, golden paddy tapestry & Sri Lanka island (zero contour scan-lines!)
-    const col=paintTable[fog+tone*32+level];
-    for(let y=top,off=y*W+x;y<end;y++,off+=W){
-     if(!rgba[off]){rgba[off]=col;zbuf[off]=d}
-    }
-   }
-   occ[x]=top;
-  }
+ assemble(air,s);
+ if(z<320){
+  drawForegroundLife(cam,air);
+  drawNineArchBridge(cam,air,fogR,fogG,fogB);
+  drawTrack(cam,air,fogR,fogG,fogB);
+  drawTrain(cam,s,air,fogR,fogG,fogB);
+  drawBirds(cam,s);
  }
- while(band<silhouettes.length)saveEdge(band++);
-
- // Overlap 1 px upward so no dashed gap appears against WindClouds's curved planetary limb at 18k-32k m
- const hCol=packRGB(fogR*(1-high*.25)+26*high*.25,fogG*(1-high*.25)+88*high*.25,fogB*(1-high*.25)+132*high*.25);
- for(let x=0;x<W;x++){
-  const hy=max(0,min(H,F(mid+(horizon-mid)*sqrt(1+((x-half)/focus)**2))-1));
-  for(let y=hy;y<occ[x];y++){
-   const off=y*W+x;if(!rgba[off])rgba[off]=hCol;
-  }
- }
-
- // Shared 3D z-buffered foreground life, curved Nine Arch Bridge, tracks, Class S12 blue train & soaring birds
- drawForegroundLife(cam,air);
- drawNineArchBridge(cam,air,fogR,fogG,fogB);
- drawTrack(cam,air,fogR,fogG,fogB);
- drawTrain(cam,s,air,fogR,fogG,fogB);
- drawBirds(cam,s);
-
- g.putImageData(frameImg,0,0);
+ const ok=typeof WindClouds!=='undefined'&&WindClouds.terrain?.(ellaGL,W,H,lutKey);
+ backend=ok?'webgl2':'canvas';
+ if(!ok)cpuMesh();
 }
 
-// Crisp pixel-art dusk/night glows
+// Test light sources against the same terrain and atlas without a GPU readback.
+function blockedLight(x,y,depth){
+ if(x<0||x>=W||y<0||y>=H||zbuf[x+y*W]<depth-1)return true;
+ for(let j=firstRing;j<=lastRing&&rows[j].d<depth;j++){
+  const d=rows[j].d,wx=cam.along+(x+.5-W*.5)*d/cam.focus;
+  if(cam.mid+(cam.eye-heightAt(rows[j],wx))*cam.focus/d+cam.focus*d/R2<y)return true;
+ }
+ for(let i=0;i<plantCount*12;i+=12){
+  if(plants[i+8]>=depth)continue;
+  const v=(y+.5-plants[i+1])/plants[i+3];
+  if(v<0||v>=1)continue;
+  const u=(x+.5-plants[i]-(1-v)*plants[i+11])/plants[i+2];
+  if(u>=0&&u<1&&atlasPixels[(plants[i+5]+F(v*plants[i+7]))*1024+plants[i+4]+F(u*plants[i+6])])return true;
+ }
+ return false;
+}
 function drawGlows(s){
  if(!glows.length)return;
  const night=sat(s.night||0),warm=max(s.dusk||0,s.dawn||0);
@@ -1782,6 +1820,7 @@ function drawGlows(s){
  if(a<.12)return;
  g.save();
  for(const gl of glows){
+  if(blockedLight(gl.x,gl.y,gl.depth))continue;
   if(gl.kind==='headlight'){
    const dx=max(14,gl.x2-gl.x),dy=gl.y2-gl.y;
    const steps=min(64,max(16,R(dx*.65)));
@@ -1922,7 +1961,7 @@ function showFlight(out,time,w,h,s,alt,auto,windSpeed){
 }
 
 return {
- revision:REVISION,sky,scene,plane,cameraOffset,present,showFlight,
+ get renderer(){return backend},revision:REVISION,sky,scene,plane,cameraOffset,present,showFlight,
  close,midAt,cameraEye,framing,cloudBand,
  cloudEdge:b=>({line:silhouettes[b].edge,range:silhouettes[b].range,height:H}),
  clipClouds,reset,update,
