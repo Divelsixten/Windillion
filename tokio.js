@@ -20,10 +20,21 @@ window.Tokio048 = (() => {
   // Only decode the sprite bank if the city is selected. The LZ4 block is
   // local to this build, including the Japanese lettering and walking poses.
   const atlas = Object.create(null);
-  let palette = null, failed = false;
+  let palette = null, failed = false, fetching = false;
+  // The sprite bank is two thirds of all script bytes. Fetch it on first use only.
+  function fetchSprites(){
+    if(fetching)return;
+    fetching=true;
+    const script=document.createElement('script');
+    script.src='tokio-pixel.js?v='+version;
+    script.onload=()=>{fetching=false};
+    script.onerror=()=>{script.remove();setTimeout(()=>{fetching=false},3000)};
+    document.head.append(script);
+  }
   function ready(){
     if(palette)return true;
     if(failed)return false;
+    if(!window.SumidaPixels){fetchSprites();return false}
     try {
       const src=window.SumidaPixels;
       if(!src || src.version!==version)throw Error('tokio-pixel.js');

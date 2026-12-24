@@ -60,7 +60,9 @@ window.Kilimanjaro = (() => {
  if(typeof Image!=='undefined'){
   const img=new Image();
   img.onload=()=>{if(img.naturalWidth===1600&&img.naturalHeight===1074)sheet=img};
-  img.src='kilimanjaro-pixel.png?v=0.4.13.1'
+  // Let the page start first; sprites fall back to their drawing code until then.
+  const load=()=>{img.src='kilimanjaro-pixel.png?v=0.4.70'};
+  if(document.readyState==='complete')load();else addEventListener('load',load,{once:true})
  }
  function sprite(id,w,h,fn){
   let r=atlas.get(id);

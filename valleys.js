@@ -20,7 +20,10 @@ function oval(x,y,a,b,c){
 // The optional atlas caches the procedural sprites. A local copy without
 // the atlas can still draw every asset using its original paint routine.
 const atlas=typeof Image==='function'?new Image():null;
-if(atlas)atlas.src='valleys-pixel.png?v=0.4.19';
+if(atlas){
+ const load=()=>{atlas.src='valleys-pixel.png?v=0.4.70'};
+ if(document.readyState==='complete')load();else addEventListener('load',load,{once:true})
+}
 function stamp(key,w,h,paint,x0,y0){
  if(!cache.has(key)){
   const old=g,a=make(w,h);g=a.getContext('2d');try{
