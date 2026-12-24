@@ -190,7 +190,7 @@ body[data-screen=error-screen] .masthead{margin-bottom:0!important}
 <button class="primary" hidden="" id="next">Nächste Runde <span aria-hidden="true">→</span></button></section>
 <section class="panel finish" hidden="" id="finish"><span class="eyebrow">FLUG ABGESCHLOSSEN</span><h1 id="finish-title" tabindex="-1">Dein Flug</h1><div class="final-score"><strong id="final-total">0</strong><span id="final-max"></span></div><div hidden="" id="leaderboard"></div><h2>Flugprotokoll</h2><ol class="summary" id="summary"></ol><button class="primary" id="replay">Neues Spiel / Einstellungen <span aria-hidden="true">↻</span></button></section>
 </main>
-<script src="world036.js?v=0.4.61"></script><script src="spelling.js?v=20.6"></script><script src="pool.js?v=0.4.11"></script><script src="flags.js?v=20.6"></script><script src="account20.js?v=0.4.13"></script><script src="ai.js?v=0.4.11"></script><script src="environment.js?v=0.4.51"></script><script src="flight01.js?v=0.4.65"></script><script src="mixed.js?v=0.3.5"></script><script src="airframe2067.js?v=20.6.10"></script><script src="aircraft040.js?v=0.4.1"></script><script src="special042.js?v=0.4.11"></script><script src="objects03.js?v=0.4.11"></script><script src="tokio-pixel.js?v=0.4.8"></script><script src="tokio.js?v=0.4.60.4"></script><script src="kilimanjaro.js?v=0.4.61.1"></script><script src="canyon.js?v=0.4.60.4"></script><script src="valleys.js?v=0.4.60.3"></script><script src="maldives.js?v=0.4.60.8"></script><script src="enf.js?v=0.4.60.3"></script><script src="steppe-horses.js?v=0.4.39"></script><script src="steppe.js?v=0.4.60.3"></script><script src="horizons043.js?v=0.4.60.3"></script><script src="antarctica.js?v=0.4.60.7"></script><script src="scenery.js?v=0.4.61.1"></script><script src="questions.js?v=20.6"></script><script src="review.js?v=0.4.63"></script><script src="controls.js?v=0.3.2"></script><script src="graphics035.js?v=0.4.61.1"></script><script>'use strict';
+<script src="world036.js?v=0.4.61"></script><script src="spelling.js?v=20.6"></script><script src="pool.js?v=0.4.11"></script><script src="flags.js?v=20.6"></script><script src="account20.js?v=0.4.13"></script><script src="ai.js?v=0.4.11"></script><script src="environment.js?v=0.4.51"></script><script src="flight01.js?v=0.4.65"></script><script src="mixed.js?v=0.3.5"></script><script src="airframe2067.js?v=20.6.10"></script><script src="aircraft040.js?v=0.4.1"></script><script src="special042.js?v=0.4.11"></script><script src="objects03.js?v=0.4.11"></script><script src="tokio-pixel.js?v=0.4.8"></script><script src="tokio.js?v=0.4.60.4"></script><script src="kilimanjaro.js?v=0.4.61.1"></script><script src="canyon.js?v=0.4.60.4"></script><script src="valleys.js?v=0.4.60.3"></script><script src="maldives.js?v=0.4.60.8"></script><script src="enf.js?v=0.4.60.3"></script><script src="steppe-horses.js?v=0.4.39"></script><script src="steppe.js?v=0.4.60.3"></script><script src="horizons043.js?v=0.4.60.3"></script><script src="antarctica.js?v=0.4.60.7"></script><script src="scenery.js?v=0.4.67"></script><script src="questions.js?v=20.6"></script><script src="review.js?v=0.4.63"></script><script src="controls.js?v=0.3.2"></script><script src="graphics035.js?v=0.4.61.1"></script><script>'use strict';
 
 function toneMeta(score){const en=window.gameLanguage?.()==='en';const names=en?['INVALID','OBVIOUS','FAMILIAR','UNUSUAL','RARE','VERY RARE','1 IN A WINDILLION']:['FALSCH','OFFENSICHTLICH','BEKANNT','UNGEWÖHNLICH','SELTEN','EXTREM SELTEN','1 IN A WINDILLION'];const i=score<=0?0:score<=20?1:score<=40?2:score<=60?3:score<=80?4:score<100?5:6;return [names[i],rarityColors[i]];}
 function styleResult(score,answer,meters){const [label,tone]=toneMeta(score);document.documentElement.style.setProperty('--rarity',tone);$('verdict').textContent=label;$('round-score').textContent=`${score}/100 · ${meters>0?'+':''}${Math.round(meters)} m ${meters>0?'↑':meters<0?'↓':'·'}`;$('given-answer').textContent=answer?`“${answer}”`:(window.gameLanguage?.()==='en'?'No valid answer':'Keine gültige Antwort');$('round-score').style.color=tone;$('given-answer').style.color=tone;const seg=$('segments').children[round];if(seg){seg.classList.add('done');seg.style.setProperty('--answer-tone',tone);}}
@@ -372,13 +372,13 @@ const rand=i=>{const x=Math.sin(i*127.1+91.7)*43758.5453;return x-Math.floor(x)}
 const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t)),rgb=a=>`rgb(${a.join(',')})`;
 function altitudeDelta(s){return WindWorld.lift(s)}
 function altitudeFor(results){return WindWorld.total(results)}
-// Align to a true side profile before changing altitude, then ease back to cruising.
-const ALIGN_MS=1250, RECOVER_MS=1700;
+// Launch straight into a monotonic upward Aero-Katapult climb (zero downward dip), then ease back to cruise.
+const ALIGN_MS=0, RECOVER_MS=900;
 let climbProfile=0,alignStart=0,alignFrom=0,recoverStart=0,aligning=false,recovering=false,climbActive=false,sinkStart=0,sinkDuration=0;
 function advanceDepth(now){
- if(aligning){const f=clamp((now-alignStart)/ALIGN_MS);climbProfile=alignFrom+(1-alignFrom)*ease(f);if(f<1)return 0;aligning=false;climbProfile=1;}
+ if(aligning){aligning=false;climbProfile=1;}
  const u=diveDuration?clamp((now-diveStart)/diveDuration):1;
- if(diveDuration){depth=fromDepth+(targetDepth-fromDepth)*ease(u);if(u===1){depth=targetDepth;diveDuration=0;if(climbActive){climbActive=false;recovering=true;recoverStart=now;}}}
+ if(diveDuration){depth=fromDepth+(targetDepth-fromDepth)*ease(Math.pow(u,.92));if(u===1){depth=targetDepth;diveDuration=0;if(climbActive){climbActive=false;recovering=true;recoverStart=now;}}}
  if(recovering){const f=clamp((now-recoverStart)/RECOVER_MS);climbProfile=1-ease(f);if(f===1){recovering=false;climbProfile=0;}}
  return u;
 }
@@ -388,8 +388,8 @@ function setDive(value,instant=false,score=null){
  if(score!==null){flightScore=score;sinkDuration=0;}
  fromDepth=depth;targetDepth=value;recovering=false;aligning=false;climbActive=false;
  if(instant||reduce){depth=value;fromDepth=value;diveDuration=0;climbProfile=0;windUntil=0;sinkDuration=0;flightPulse=0;return;}
- diveDuration=score===100?3000:score!==null&&score>=80?3600:4800;
- if(value>depth){climbActive=true;aligning=true;alignStart=now;alignFrom=climbProfile;diveStart=now+ALIGN_MS;windUntil=diveStart+diveDuration+500;}
+ diveDuration=(typeof aeroTier206==='function'&&score!==null)?aeroTier206(score).dur:(score===100?3900:score!==null&&score>=80?3400:3000);
+ if(value>depth){climbActive=true;aligning=false;climbProfile=1;diveStart=now;windUntil=diveStart+diveDuration+500;}
  else{climbProfile=0;diveStart=now;windUntil=now+4200;if(score===0){sinkStart=now;sinkDuration=2300;}}
 }
 function resizeSea(){if((!innerWidth||!innerHeight)&&W>0&&H>0)return;const pixel=innerWidth<700?2:Math.max(2,Math.ceil(innerWidth/760));W=Math.max(1,Math.ceil(innerWidth/pixel));H=Math.max(1,Math.ceil(innerHeight/pixel));sea.width=W*2;sea.height=H*2;worldCanvas.width=W;worldCanvas.height=H;worldCtx.imageSmoothingEnabled=false;displayCtx.setTransform(2,0,0,2,0,0);displayCtx.imageSmoothingEnabled=false;}
@@ -444,18 +444,33 @@ function frame(now){if(new URLSearchParams(location.search).has("viewer")||!core
  if(enf)enf.pose({x:x/W,pitch:flightPitch*.29+.017,roll:flightRoll*.17,yaw:flightYaw*.09,zoom});
  ctx=worldCtx;v16Landscape(t,flightPulse,dt);
  if(playing){ctx.fillStyle=tokyo&&depth<1600?'rgba(4,15,31,.04)':(savanna||canyon||valley||maldives||enf||steppe||horizon043)?'rgba(4,15,31,'+(.13-.09*near)+')':'rgba(4,15,31,.13)';ctx.fillRect(0,0,W,H);}
- const py=planeY+heave*(1-.65*near),bodyLength=73*Math.min(W*.0032,H*.0057)*zoom;
- Special042.step(ctx,W,H,depth,dt,{x,y:py},bodyLength,weather206?.humidity??65,v16Scene?.night??0,playing&&!reduce,!aligning&&!climbActive&&!recovering&&!diveDuration&&!sinkDuration&&Math.abs(depth-targetDepth)<.5&&Math.abs(flightPulse)<.06,weather206);Special042.drawBlue(ctx,bodyLength,weather206?.humidity??65,v16Scene?.night??0);v164AirEffects(t,x,py,dt,power,down,downPhase);v16PlaneEffects(t,x,py,dt,power);
- const posePitch=flightPitch*(1-sideProfile)+(.12+flightPulse*.12)*sideProfile;
+ const aeroClimbing=!reduce&&flightScore>0&&targetDepth>fromDepth&&diveDuration>0&&typeof aeroTier206==='function';
+ const aeroT=aeroClimbing?aeroTier206(flightScore):null;
+ const aeroRamp=aeroClimbing?Math.sin(Math.pow(clamp(u),.72)*Math.PI):0;
+ const aeroCamLagY=aeroClimbing?-aeroRamp*(.022+.095*(aeroT.score/100))*H*(1-.55*near):0;
+ const aeroZoomMul=aeroClimbing?(1-aeroRamp*aeroT.zoomPunch*(1-.65*near)):1;
+ const aeroShake=aeroClimbing?aeroRamp*(u<.56?1:.35)*aeroT.shake*(1-.4*near):0;
+ const aeroSX=aeroShake?Math.sin(t*52+aeroT.score)*aeroShake:0;
+ const aeroSY=aeroShake?Math.cos(t*61+aeroT.score)*aeroShake:0;
+ const aeroForce=aeroClimbing?Math.max(force,aeroRamp*(.28+2.55*(aeroT.score/100))):force;
+ const aeroPitch=aeroClimbing?aeroRamp*(aeroT.pitchDeg*Math.PI/180):0;
+ const aeroRoll=aeroClimbing&&aeroT.score>=60?Math.sin(clamp(u)*Math.PI)*(.08+.14*(aeroT.score/100)):0;
+ const renderRoll=flightRoll+aeroRoll;
+ const py=planeY+heave*(1-.65*near)+aeroCamLagY+aeroSY,px=x+aeroSX,bodyLength=73*Math.min(W*.0032,H*.0057)*zoom*aeroZoomMul;
+ const posePitch=aeroClimbing?(flightPitch*.35+.025+aeroPitch):(flightPitch*(1-sideProfile)+(.12+flightPulse*.12)*sideProfile);
+ const aeroSide=aeroClimbing?0:sideProfile;
+ Special042.step(ctx,W,H,depth,dt,{x:px,y:py},bodyLength,weather206?.humidity??65,v16Scene?.night??0,playing&&!reduce,!aligning&&!climbActive&&!recovering&&!diveDuration&&!sinkDuration&&Math.abs(depth-targetDepth)<.5&&Math.abs(flightPulse)<.06,weather206);Special042.drawBlue(ctx,bodyLength,weather206?.humidity??65,v16Scene?.night??0);
+ v164AirEffects(t,px,py,dt,power,down,downPhase,'back',aeroClimbing?u:-1,posePitch,renderRoll,flightYaw*(1-aeroSide*.85),zoom*aeroZoomMul,aeroSide);
+ v16PlaneEffects(t,px,py,dt,power);
  WindWorld.camera.placeQuestion(playing);
  v16WeatherBack(t,dt);
- if(closeView)lowFlight.plane(ctx,x,py,t,near,posePitch,flightRoll,flightYaw,force,sideProfile,flightPulse,zoom);
+ if(closeView){lowFlight.plane(ctx,px,py,t,near,posePitch,renderRoll,flightYaw,aeroForce,aeroSide,flightPulse,zoom*aeroZoomMul);v164AirEffects(t,px,py,dt,power,down,downPhase,'front',aeroClimbing?u:-1,posePitch,renderRoll,flightYaw*(1-aeroSide*.85),zoom*aeroZoomMul,aeroSide);}
  const lowShake=(!steppe&&lowFlight&&near>.04&&!reduce)?near*near*(playing?1.1:1.7)*(1+Math.min(.5,(weather206?.wind||8)/36)):0;
  const camSX=lowShake?Math.round((Math.sin(t*23.5)*.55+Math.sin(t*41.2+1.3)*.45)*lowShake):0;
  const camSY=lowShake?Math.round((Math.cos(t*27.1+.7)*.60+Math.sin(t*47.8+2.1)*.40)*lowShake):0;
  if(steppe)steppe.present(displayCtx,worldCanvas,reduce);
  else if(lowShake)displayCtx.drawImage(worldCanvas,camSX-2,camSY-2,W+4,H+4);else displayCtx.drawImage(worldCanvas,0,0,W,H);
- if(!closeView){ctx=displayCtx;ctx.save();ctx.globalAlpha=1;glider(x,py,t,posePitch,flightRoll,flightYaw*(1-sideProfile*.85),force,sideProfile);ctx.restore();ctx=worldCtx;}
+ if(!closeView){ctx=displayCtx;ctx.save();ctx.globalAlpha=1;glider(px,py,t,posePitch,renderRoll,flightYaw*(1-aeroSide*.85),aeroForce,aeroSide,aeroZoomMul);ctx.restore();v164AirEffects(t,px,py,dt,power,down,downPhase,'front',aeroClimbing?u:-1,posePitch,renderRoll,flightYaw*(1-aeroSide*.85),zoom*aeroZoomMul,aeroSide);ctx=worldCtx;}
  ctx.clearRect(0,0,W,H);v164CloudFront();v164DrawPuffs();v16WeatherFront(t,dt);screenWeather206(dt);if(maldives)maldives.overlay(ctx,W,H,depth,maldives.time,v16Scene);
  if(playing&&!(localMode&&players.length>1)){const xx=W-9;rect(xx,0,1,H,'#b6d5e36b');ctx.font='10px KrillionPixel, monospace';ctx.textAlign='right';const step=depth>10000?1000:500;for(let a=Math.max(0,Math.floor((depth-900)/step)*step);a<=depth+900;a+=step){const yy=H*.46+(depth-a)*H/1900;rect(xx-5,yy,6,1,'#b5d2e3aa');ctx.fillStyle='#d2e6f1';ctx.fillText(a+'m',xx-8,yy+3);}ctx.textAlign='left';rect(xx-3,H*.46-2,5,4,'#ffcf70');}
  displayCtx.drawImage(worldCanvas,0,0,W,H);$('depth-value').textContent=format(Math.round(depth))+' m';$('zone').textContent=lowFlight&&depth<220?activeBiome.label:depth<1600?`${zone(depth)} · ${activeBiome.label}`:zone(depth);requestAnimationFrame(frame);}

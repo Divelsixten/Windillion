@@ -1401,10 +1401,18 @@ body[data-screen=finish] #finish .fin-row-pts{
 body[data-screen=finish] #finish .fin-row-pts.zero{color:#9eb8c9!important}
 /* Legacy unstyled full export button hidden (handled by header EXPORT dropdown) */
 body[data-screen=finish] #finish #export-all-047{display:none!important}
-/* Option A glass primary CTA & guest wait banner */
-body[data-screen=finish] #finish #replay{
- width:100%!important;
+/* Option A glass primary CTA, secondary lobby button & guest wait banner */
+body[data-screen=finish] #finish .fin-actions{
+ display:flex!important;
+ flex-wrap:wrap!important;
+ align-items:stretch!important;
+ gap:10px!important;
  margin:16px 0 0!important;
+}
+body[data-screen=finish] #finish #replay{
+ flex:1 1 240px!important;
+ width:auto!important;
+ margin:0!important;
  padding:13px 18px!important;
  background:rgba(18,34,48,0.67)!important;
  backdrop-filter:blur(1px)!important;
@@ -1421,6 +1429,28 @@ body[data-screen=finish] #finish #replay:hover:not(:disabled){
  border-color:rgba(220,238,248,0.74)!important;
  color:#ffffff!important;
 }
+body[data-screen=finish] #finish #back-lobby{
+ flex:0 1 auto!important;
+ margin:0!important;
+ padding:13px 16px!important;
+ background:rgba(10,22,34,0.52)!important;
+ backdrop-filter:blur(1px)!important;
+ -webkit-backdrop-filter:blur(1px)!important;
+ border:1px solid rgba(186,214,232,0.34)!important;
+ border-top:2px solid rgba(186,214,232,0.55)!important;
+ color:#dceef8!important;
+ letter-spacing:.07em!important;
+ font-size:11px!important;
+ cursor:pointer!important;
+ box-shadow:none!important;
+}
+body[data-screen=finish] #finish #back-lobby:hover:not(:disabled){
+ background:rgba(34,58,78,0.76)!important;
+ border-color:rgba(220,238,248,0.68)!important;
+ color:#ffffff!important;
+}
+body[data-screen=finish] #finish #replay[hidden],
+body[data-screen=finish] #finish #back-lobby[hidden]{display:none!important}
 body[data-screen=finish] #finish #finish-wait{
  margin:16px 0 0!important;
  padding:12px 14px!important;
@@ -1436,6 +1466,8 @@ body[data-screen=finish] #finish #finish-wait{
  body[data-screen=finish] #finish .fin-kpi strong{font-size:11px!important}
  body[data-screen=finish] #finish #leaderboard .mp-board-row{grid-template-columns:26px minmax(0,1fr) auto!important}
  body[data-screen=finish] #finish .mp-pts{display:none!important}
+ body[data-screen=finish] #finish .fin-actions{flex-direction:column!important}
+ body[data-screen=finish] #finish #replay,body[data-screen=finish] #finish #back-lobby{width:100%!important}
 }
 
 /* ——— In-Game Multiplayer Live Leaderboard (#live01) · Option A Milchglas-Dunkel ——— */
@@ -1579,11 +1611,28 @@ body[data-screen=finish] #finish #finish-wait{
  color:#FF4055!important;
  background:rgba(255,64,85,0.14)!important;
 }
+/* Unified round-end answers merged directly inside #live01 (retire redundant bottom-right #round-results box) */
+body.multi01 #game #round-results{display:none!important}
+#live01.has-results{width:min(276px,68vw)!important;transition:width .16s ease!important}
+#live01-list .live01-row.with-res{row-gap:3px!important;padding-bottom:6px!important}
+#live01-list .live01-res{
+ grid-column:2 / -1!important;
+ font-size:9.5px!important;
+ line-height:1.25!important;
+ letter-spacing:.02em!important;
+ color:var(--tone,#9eb8c9)!important;
+ overflow:hidden!important;
+ text-overflow:ellipsis!important;
+ white-space:nowrap!important;
+ padding-left:12px!important;
+}
 @media(max-width:450px){
  #live01{left:8px!important;top:8px!important;width:min(176px,50vw)!important}
+ #live01.has-results{width:min(238px,74vw)!important}
  #live01 summary{padding:6px 8px!important;font-size:8.5px!important}
- #live01-list{max-height:132px!important}
+ #live01-list{max-height:142px!important}
  #live01-list .live01-row{min-height:24px!important;padding:4px 7px 4px 6px!important;font-size:10px!important;grid-template-columns:16px minmax(0,1fr) auto!important}
+ #live01-list .live01-res{font-size:8.5px!important;padding-left:0!important}
 }
 `;
 

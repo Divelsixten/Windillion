@@ -1408,36 +1408,170 @@ function v164DrawPuffs(){
  }
  ctx.restore()
 }
-function v164AirEffects(t,x,y,dt,power,down,phase){if(reduce||power<.02)return;const k=Math.min(W*.0032,H*.0057),lift=flightScore>0&&targetDepth>fromDepth&&(diveDuration||aligning),gold=flightScore===100;
+// 6-tier Aero-Katapult specification — distinct physics, contour-ring count & pixel flair per rarity level.
+function aeroTier206(score){
+ const s=Math.max(0,Math.min(100,Number(score)||0));
+ if(s>=100)return {score:100,col:'#FFD45C',hi:'#fffbe0',sh:'#b87616',pitchDeg:27,rings:7,ringThick:2,ringScale:1.32,shake:1.50,zoomPunch:.10,dur:3900};
+ if(s>=90) return {score:95, col:'#A58AFF',hi:'#eee6ff',sh:'#4c3899',pitchDeg:23,rings:6,ringThick:2,ringScale:1.24,shake:1.10,zoomPunch:.075,dur:3600};
+ if(s>=75) return {score:80, col:'#FF4055',hi:'#ffd4da',sh:'#941c31',pitchDeg:19,rings:5,ringThick:2,ringScale:1.18,shake:.85, zoomPunch:.05, dur:3400};
+ if(s>=55) return {score:60, col:'#57B9FF',hi:'#dcf2ff',sh:'#1e5b9c',pitchDeg:14,rings:4,ringThick:1,ringScale:1.12,shake:.30, zoomPunch:.03, dur:3200};
+ if(s>=35) return {score:40, col:'#50F5B0',hi:'#dbfff0',sh:'#1b8562',pitchDeg:9, rings:3,ringThick:1,ringScale:1.06,shake:0,   zoomPunch:.015,dur:3000};
+ return           {score:20, col:'#C5D2DE',hi:'#f4f9ff',sh:'#687d91',pitchDeg:5, rings:2,ringThick:1,ringScale:1.00,shake:0,   zoomPunch:0,   dur:2800};
+}
+const AERO_ENV_RV=[[38,2.2],[33,4.0],[27,7.6],[19,10.6],[10,12.2],[2,16.5],[-6,15.0],[-14,8.2],[-24,5.2],[-30,8.2],[-36,12.8],[-42,9.0],[-52,3.8]];
+const AERO_ENV_RZ=[[38,2.2],[33,3.8],[26,6.2],[18,8.2],[9,11.5],[1,20.0],[-5,16.0],[-14,6.8],[-25,4.2],[-32,8.6],[-37,10.0],[-43,6.0],[-52,3.2]];
+const AERO_ENV_ZOFF=[[38,.8],[30,1.4],[20,2.4],[8,.6],[0,.2],[-12,.4],[-26,1.2],[-35,5.6],[-42,4.8],[-52,3.0]];
+function aeroInterp206(pts,y){
+ if(y>=pts[0][0])return pts[0][1];
+ for(let i=1;i<pts.length;i++)if(y>=pts[i][0]){const [y0,v0]=pts[i-1],[y1,v1]=pts[i];return v0+(v1-v0)*(y-y0)/(y1-y0);}
+ return pts[pts.length-1][1];
+}
+function aeroDiamond206(x,y,r,hiCol,midCol,alpha){
+ if(r<1||alpha<.05)return;
+ const rx=Math.round(x),ry=Math.round(y);
+ ctx.globalAlpha=Math.min(1,alpha);
+ ctx.fillStyle=midCol;
+ ctx.fillRect(rx-r,ry,r*2+1,1);ctx.fillRect(rx,ry-r,1,r*2+1);
+ if(r>=3)ctx.fillRect(rx-1,ry-1,3,3);
+ ctx.fillStyle=hiCol;ctx.fillRect(rx,ry,1,1);
+ if(r>=2){ctx.fillRect(rx-1,ry,3,1);ctx.fillRect(rx,ry-1,1,3);}
+}
+function aeroSeg206(x0,y0,x1,y1,col,thick,alpha){
+ if(alpha<.04)return;
+ ctx.globalAlpha=Math.min(1,alpha);ctx.fillStyle=col;
+ const dx=x1-x0,dy=y1-y0,steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))));
+ for(let s=0;s<=steps;s++)ctx.fillRect(Math.round(x0+dx*(s/steps)),Math.round(y0+dy*(s/steps)),thick,thick);
+}
+function v164AirEffects(t,x,y,dt,power,down,phase,pass='back',climbU=-1,pitch=0,roll=0,yaw=0,zoom=1,sideProfile=0){
+ if(reduce||power<.02)return;
+ const k=zoom*Math.min(W*.0032,H*.0057);
+ const lift=flightScore>0&&targetDepth>fromDepth&&(diveDuration||aligning||climbU>=0&&climbU<1);
  if(!down&&!lift)return;
- if(lift){
-  ctx.save();
-  const tier=Math.ceil(flightScore/20),level=(flightScore%20||20)/5;
-  const tint=toneMeta(flightScore)[1];
-  const goldLift=flightScore===100;
-  for(let j=0;j<3+tier+level;j++){
-   const side=j%2?1:-1,seed=rand(91+j),f=(t*(.42+.035*tier)+seed+j*.13)%1;
-   const pts=[];
-   for(let i=0;i<=16;i++){
-    const u=i/16,h=f-u*.24,a=h*8+t*1.8+j*2.4;
-    let dx,dy;
-    if(tier===1){dx=.22-h*.43;dy=(seed-.5)*.14+.014*Math.sin(a)-h*.035;}
-    else if(tier<=4){dx=side*(.04+.16*(1-h)**2)+.014*Math.sin(a);dy=.23-h*.32;}
-    else if(!goldLift){dx=side*(.085+.036*Math.cos(a))+.018*Math.sin(h*9);dy=.29-h*.41;}
-    else{dx=(.06+.12*h)*Math.sin(a);dy=.33-h*.48;}
-    pts.push([x+W*dx,y+H*dy]);
-   }
-   const opacity=power*Math.sin(Math.PI*f)*(.36+tier*.085);
-   const color=tint;
-   ctx.globalAlpha=opacity*.18;line(pts,color,4);
-   ctx.globalAlpha=opacity;line(pts.slice(0,8+level*2),color,goldLift?2:1);
-   const [px,py]=pts[0];rect(px,py,level,1,tint);
-   if(goldLift){rect(px+1,py-2,1,5,'#fff5bd');rect(px-1,py,5,1,'#fff5bd');}
+ if(down){
+  if(pass!=='front')return;
+  ctx.save();const count=24,strength=Math.sin(Math.PI*phase),c=toneMeta(flightScore)[1];
+  for(let i=0;i<count;i++){
+   const r=rand(i+41),f=(t*(.55+r*.5)+rand(i+73))%1;
+   const xx=x+k*45+W*.10-f*W*.32,yy=y+(rand(i+17)-.5)*H*.16+Math.sin(f*8+i)*H*.018,len=4+r*13;
+   ctx.globalAlpha=strength*Math.sin(Math.PI*f)*(.35+r*.4);
+   line([[xx,yy],[xx-len*.55,yy+2],[xx-len,yy+1]],c,1);
+   if(i%5===0){rect(xx,yy-2,3,2,c);rect(xx-4,yy-3,2,1,c);}
   }
-  ctx.restore();
-  if(!goldLift)return;
+  ctx.restore();return;
  }
- ctx.save();const count=down?24:Math.round(10+flightScore/5),strength=down?Math.sin(Math.PI*phase):power*(flightScore/100);for(let i=0;i<count;i++){const r=rand(i+41),f=(t*(.55+r*.5)+rand(i+73))%1;let xx,yy,len;if(down){xx=x+k*45+W*.10-f*W*.32;yy=y+(rand(i+17)-.5)*H*.16+Math.sin(f*8+i)*H*.018;len=4+r*13;}else{xx=x+(rand(i+17)-.5)*W*.24-f*W*.065;yy=y+H*.20*(1-f)+k*3;len=3+r*9;}ctx.globalAlpha=strength*Math.sin(Math.PI*f)*(.35+r*.4);const c=toneMeta(flightScore)[1];if(down){line([[xx,yy],[xx-len*.55,yy+2],[xx-len,yy+1]],c,1);if(i%5===0){rect(xx,yy-2,3,2,c);rect(xx-4,yy-3,2,1,c);}}else{line([[xx,yy],[xx-2,yy+len*.5],[xx-4,yy+len]],c,gold?2:1);}}ctx.restore();}
+ const tier=aeroTier206(flightScore);
+ const u=climbU>=0&&climbU<=1?climbU:Math.max(0,Math.min(1,1-power));
+ if(u<=0||u>=1)return;
+ const cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
+ const side=(.075+yaw*.30)*(1-sideProfile),view=Math.sqrt(Math.max(.01,1-side*side)),tilt=.045*(1-sideProfile);
+ const proj=(px0,py0,pz0)=>{const xx=px0*cr-pz0*sr,zz=px0*sr+pz0*cr,yy=py0*cp-zz*sp,hh=py0*sp+zz*cp;return [x+k*(yy*view-xx*side),y+k*(-hh+xx*tilt),xx*view+yy*side+hh*view*tilt];};
+ const isFrontPass=pass==='front';
+ const flowSpeed=tier.score>=95?1.55:tier.score>=60?1.38:1.18;
+ ctx.save();
+ // Variable 3D aircraft-hugging contour rings: small at nose -> wide over wings -> tight at tail boom -> T-tail bump.
+ for(let ri=0;ri<tier.rings;ri++){
+  const delay=ri*(.62/Math.max(1,tier.rings));
+  const localU=(u*flowSpeed-delay)/.62;
+  if(localU<=0||localU>=1)continue;
+  const along=38-localU*90;
+  const rV=aeroInterp206(AERO_ENV_RV,along)*tier.ringScale;
+  const rZ=aeroInterp206(AERO_ENV_RZ,along)*tier.ringScale;
+  const zOff=aeroInterp206(AERO_ENV_ZOFF,along);
+  const fadeIn=Math.min(1,localU/.14),fadeOut=Math.min(1,(1-localU)/.24);
+  const alphaEnv=fadeIn*fadeOut*(.52+.48*power);
+  const RSTEPS=Math.max(20,Math.round(18+(rV+rZ)*1.15));
+  for(let i=0;i<RSTEPS;i++){
+   const a=(i/RSTEPS)*Math.PI*2;
+   const [px,py,camZ]=proj(Math.sin(a)*rZ,along,zOff+Math.cos(a)*rV);
+   if((camZ>0)!==isFrontPass)continue;
+   if(tier.score===20&&i%3===0)continue;
+   if(localU>.78&&((i+ri)&1))continue;
+   const sz=isFrontPass&&along<16&&along>-18?tier.ringThick:1;
+   const rx=Math.round(px),ry=Math.round(py);
+   ctx.globalAlpha=alphaEnv*(isFrontPass?(tier.score===20?.68:.94):(tier.score===20?.28:.44));
+   ctx.fillStyle=(tier.score===100&&(i+ri)%3===0)?tier.hi:(tier.score<=20?tier.col:'#f4fbff');
+   ctx.fillRect(rx,ry,sz,sz);
+   if(tier.score>=40){
+    ctx.globalAlpha=alphaEnv*(isFrontPass?.80:.34);
+    ctx.fillStyle=(i+ri)%4===0?tier.hi:tier.col;
+    ctx.fillRect(rx-(tier.score>=80?2:1),ry,tier.score>=80?2:1,1);
+   }
+  }
+ }
+ // Pitch-aligned directional speed streaks (front pass only).
+ if(isFrontPass&&u>.06&&u<.90){
+  const se=Math.sin(((u-.06)/.84)*Math.PI),slope=Math.tan(pitch);
+  const sCount=tier.score===20?4:tier.score===40?6:tier.score===60?9:tier.score===80?12:tier.score===95?14:16;
+  for(let i=0;i<sCount;i++){
+   const prog=((t*(1.8+(tier.score/100)*1.6+rand(i*13)*.8)+i*.19)%1);
+   const spread=(rand(i*37)-.5)*H*.70;
+   const len=10+Math.round(rand(i*11)*(10+(tier.score/100)*22));
+   const x0=W*(1.05-prog*1.32),y0=y+spread+(x0-x)*slope*.45;
+   const col=i%3===0?tier.col:i%3===1?tier.hi:'#eef7ff';
+   aeroSeg206(x0,y0,x0-len,y0+len*slope,col,tier.score>=95&&i%4===0?2:1,se*(.20+.45*rand(i+3)));
+  }
+ }
+ // Tier 40 (Mint): airy buoyant pixels drifting gently around the wings.
+ if(tier.score===40&&isFrontPass){
+  for(let i=0;i<8;i++){
+   const prog=((t*1.15+i*.17)%1);
+   const x0=x+k*(14-prog*56)+(rand(i*11)-.5)*18,y0=y+k*(10-prog*18);
+   ctx.globalAlpha=power*Math.sin(prog*Math.PI)*.68;ctx.fillStyle=i%2?tier.hi:tier.col;
+   ctx.fillRect(Math.round(x0),Math.round(y0),1,1);
+  }
+ }
+ // Tier 80 (Red): hot friction sparks shattering off the wing contour rings.
+ if(tier.score===80&&u>.10&&u<.88){
+  const se=Math.sin(((u-.10)/.78)*Math.PI);
+  for(let i=0;i<20;i++){
+   if(((i%2)===0)!==isFrontPass)continue;
+   const life=((t*2.2+rand(i*17))%1),ang=(rand(i*29)-.5)*2.2;
+   const sx=x+k*(6-life*50)+Math.cos(ang)*life*10,sy=y+Math.sin(ang)*k*(8+life*22)+life*6;
+   ctx.globalAlpha=se*(1-life)*.95;ctx.fillStyle=life<.35?'#fff0c8':i%2?tier.col:'#ff8a5c';
+   ctx.fillRect(Math.round(sx),Math.round(sy),life<.4?2:1,1);
+  }
+ }
+ // Tier 95 (Violet): curling ionized wake wisps + cool diamond star flashes.
+ if(tier.score===95&&u>.08&&u<.92){
+  const se=Math.sin(((u-.08)/.84)*Math.PI);
+  for(let i=0;i<24;i++){
+   if(((i%3)===0)!==isFrontPass)continue;
+   const life=((t*1.65+rand(i*23))%1),swirl=Math.sin(life*10+i*2.1)*k*(3+life*8);
+   const sx=x+k*(8-life*58),sy=y+(rand(i*19)-.5)*k*28+swirl;
+   const tw=.5+.5*Math.sin(t*18+i*7);
+   if(i%5===0)aeroDiamond206(sx,sy,tw>.62?2:1,'#ffffff',tier.hi,se*(1-life*.72)*tw);
+   else{ctx.globalAlpha=se*(1-life)*.85;ctx.fillStyle=i%2?tier.hi:tier.col;ctx.fillRect(Math.round(sx),Math.round(sy),2,1);}
+  }
+ }
+ // Tier 100 (Gold): 44 twinkling pixel glitters + specular sheen sweep + cockpit star flash.
+ if(tier.score===100&&u>.06&&u<.96){
+  const se=Math.sin(((u-.06)/.90)*Math.PI);
+  for(let i=0;i<44;i++){
+   if(((i%3)===0)!==isFrontPass)continue;
+   const life=((t*(1.25+rand(i*11)*.85)+rand(i*31))%1);
+   const sx=x+k*(18-life*76)+(rand(i*7)-.5)*14;
+   const sy=y+(rand(i*17)-.5)*k*(20+life*24)+Math.sin(life*8+i)*3;
+   const tw=.5+.5*Math.sin(t*(16+rand(i)*12)+i*5.1);
+   if(i%4===0&&tw>.44)aeroDiamond206(sx,sy,tw>.82?3:tw>.60?2:1,'#ffffff',i%8===0?'#fff5b4':tier.col,se*(1-life*.55)*tw);
+   else{ctx.globalAlpha=se*(1-life*.7)*(.45+tw*.55);ctx.fillStyle=tw>.72?'#ffffff':i%2?'#fff4b0':tier.col;ctx.fillRect(Math.round(sx),Math.round(sy),tw>.8?2:1,1);}
+  }
+  if(isFrontPass){
+   if(u>.14&&u<.62){
+    const spP=(u-.14)/.48,sx=x+k*(-34+spP*70);
+    ctx.globalAlpha=Math.sin(spP*Math.PI)*.94;
+    for(let dy=-6;dy<=5;dy++){
+     ctx.fillStyle=dy%2===0?'#ffffff':'#fff2a8';
+     ctx.fillRect(Math.round(sx-dy*.85),Math.round(y+dy*k*.75),dy>-3&&dy<3?2:1,1);
+    }
+   }
+   if(u>.14&&u<.42){
+    const fp=(u-.14)/.28,fr=Math.max(1,Math.round(k*5.2*Math.sin(fp*Math.PI)));
+    aeroDiamond206(x+k*14,y-k*4.5,fr,'#ffffff','#ffe985',Math.sin(fp*Math.PI));
+   }
+  }
+ }
+ ctx.restore();
+}
 let precipTravel206=[0,0,0,0,0,0],rainDrops206=[],waterSplashes206=[],waterDropSeed206=41,waterDropBiome206='',rainStepStamp206=-1;
 // Relative precipitation velocity in the side-view chase camera frame (~100 km/h airspeed rightwards).
 // Rain falls at ~7-10 m/s while the glider & camera move ~28 m/s through the air mass,
@@ -1936,8 +2070,48 @@ let weather206=null,weather206Clock=0;
 function updateWeather206(dt){const e=V16env.state(),q=weatherTarget206(e,depth,activeBiome.id);if(e.settings.weatherMode!=='manual'){const f=1-ease((depth-30000)/55000);q.wind*=f;q.gust*=f;q.humidity*=f;}if(activeBiome.id==='sahara'){q.rain=q.snow=0;}if(!weather206)weather206={...q};const f=1-Math.exp(-dt*2);for(const k of ['wind','gust','humidity','rain','snow'])weather206[k]=w206mix(weather206[k],q[k],f);weather206.direction=(weather206.direction+((((q.direction-weather206.direction)+540)%360)-180)*f+360)%360;weather206.screen=q.screen;weather206Clock+=dt;return weather206;}
 function gust206(t){const w=weather206||{wind:0,gust:0},amp=w206clamp((w.gust-w.wind)/65+w.wind/260);return amp*(.65*Math.sin(t*1.7)+.25*Math.sin(t*3.3+.7)+.10*Math.sin(t*5.7));}
 let trails206=[[],[]],trailTime206=-1,trailW206=0,trailH206=0,trailGold206=0,trailAlpha206=0,trailScreen206='';
-function drawTrails206(tips,t,roll,force){if(reduce)return;const screen=document.body.dataset.screen;if(screen!==trailScreen206||W!==trailW206||H!==trailH206||t-trailTime206>.3){trails206=[[],[]];trailTime206=t;trailW206=W;trailH206=H;trailScreen206=screen;}const dt=Math.max(0,Math.min(.05,t-trailTime206));if(dt===0&&trails206[0].length)return;trailTime206=t;const w=weather206||{humidity:60},gold=screen==='game'&&coat195.gold;trailGold206=w206mix(trailGold206,gold?1:0,1-Math.exp(-dt*5));const target=gold?.9:w206clamp((w.humidity-55)/35)*w206clamp(.22+Math.abs(roll)*2.5+force*.65);trailAlpha206=w206mix(trailAlpha206,target,1-Math.exp(-dt*3));
- ctx.save();ctx.lineCap='round';ctx.lineJoin='round';const rgbc=[255,Math.round(w206mix(255,201,trailGold206)),Math.round(w206mix(255,66,trailGold206))];for(let i=0;i<2;i++){const a=trails206[i];for(const p of a){p.x-=W*.29*dt;p.age+=dt;}while(a.length&&(a[0].age>1.15||a.length>90))a.shift();a.push({x:tips[i][0],y:tips[i][1],age:0});for(let j=1;j<a.length;j++){const p=a[j-1],q=a[j],alpha=trailAlpha206*Math.pow(1-p.age/1.16,1.7);if(alpha<.005)continue;ctx.strokeStyle=`rgba(${rgbc.join(',')},${alpha})`;ctx.lineWidth=.85;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();}}ctx.restore();}
+function drawTrails206(tips,t,roll,force){
+ if(reduce)return;
+ const screen=document.body.dataset.screen;
+ if(screen!==trailScreen206||W!==trailW206||H!==trailH206||t-trailTime206>.3){trails206=[[],[]];trailTime206=t;trailW206=W;trailH206=H;trailScreen206=screen;}
+ const dt=Math.max(0,Math.min(.05,t-trailTime206));if(dt===0&&trails206[0].length)return;trailTime206=t;
+ const w=weather206||{humidity:60},inGame=screen==='game';
+ const climbing=inGame&&typeof diveDuration!=='undefined'&&diveDuration>0&&targetDepth>fromDepth&&flightScore>0;
+ const gold=inGame&&coat195.gold;
+ const tier=climbing?aeroTier206(flightScore):(gold?aeroTier206(100):null);
+ trailGold206=w206mix(trailGold206,gold?1:0,1-Math.exp(-dt*5));
+ const humBase=w206clamp((w.humidity-55)/35)*w206clamp(.22+Math.abs(roll)*2.5+force*.65);
+ const target=gold?.92:climbing?Math.max(humBase,.35+.55*(tier.score/100)):humBase;
+ trailAlpha206=w206mix(trailAlpha206,target,1-Math.exp(-dt*4));
+ const maxAge=tier?(tier.score===100?1.25:tier.score>=80?1.05:tier.score>=40?.85:.62):1.15;
+ const str=tier?(.25+(tier.score/100)*.75):.3;
+ const vyDrift=climbing?(.8+1.8*(tier.score/100))*16*dt:0;
+ ctx.save();
+ for(let i=0;i<2;i++){
+  const a=trails206[i];
+  for(const p of a){p.x-=W*.29*dt;p.y+=vyDrift;p.age+=dt;}
+  while(a.length&&(a[0].age>maxAge||a.length>76))a.shift();
+  a.push({x:tips[i][0],y:tips[i][1],age:0});
+  for(let j=1;j<a.length;j++){
+   const p=a[j-1],q=a[j],f=p.age/maxAge;
+   if(f>=1)continue;
+   if(f>.54&&(j+i)%3===0)continue;
+   if(f>.78&&(j+i)%2===0)continue;
+   const al=trailAlpha206*Math.pow(1-f,1.35);
+   if(al<.03)continue;
+   let col=depth>12000?'#e6f5ff':'#d8eaf7';
+   if(tier&&f<(.42+.24*str))col=(f<.16&&tier.score>=60)?tier.hi:tier.col;
+   else if(trailGold206>.2&&f<.55)col='#ffd45c';
+   const thick=(tier&&tier.score>=80&&f<.26)?2:1;
+   aeroSeg206(p.x,p.y,q.x,q.y,col,thick,al);
+   if(gold&&j%5===0&&rand(j*17+Math.floor(t*8))>.55){
+    ctx.globalAlpha=Math.min(1,al*.95);ctx.fillStyle='#ffffff';
+    ctx.fillRect(Math.round(q.x),Math.round(q.y+(i?1:-1)),1,1);
+   }
+  }
+ }
+ ctx.restore();
+}
 let drops206=[],dropCredit206=0,dropSize206='';
 // Edge-biased spawn so canopy/lens water frames the outer glass while keeping center glider & UI clear.
 function spawnEdgeLensPos206(w,h,rnd=Math.random){
