@@ -293,11 +293,20 @@ vm.runInNewContext(load('tokio.js'),root);
 vm.runInNewContext(load('canyon.js'),root);
 vm.runInNewContext(load('valleys.js'),root);
 vm.runInNewContext(load('maldives.js'),root);
+vm.runInNewContext(load('srilanka.js'),root);
+const lanka=root.SriLanka;
+assert(lanka&&lanka.revision==='0.4.57','SriLanka module missing or revision mismatch');
+lanka.update(true,true,0,false);lanka.update(true,true,.04,false);lanka.update(true,true,4,true);
+assert.equal(lanka.time,.04);assert.equal(lanka.close(0),1);assert.equal(lanka.close(650),0);
+const [bx0,bx1]=lanka.bridgeBounds();
+assert(bx0>0&&bx1>bx0+80,'Nine Arch Bridge must be a single finite landmark');
+assert(Math.abs(lanka.trackD(bx0)-lanka.trackD((bx0+bx1)/2))>3,'railway must curve smoothly across the bridge');
+for(const file of ['index.html','solo.html','online.js','scenery.js','viewer03.js'])assert(load(file).includes('srilanka'),file+' missing srilanka wiring');
 forest.reset();
 const standardMaps=[
  ['urban',root.Tokio048],['sav',sav],['barren',root.GrandCanyon],['crop',root.Valleys],
  ['water',root.Maldives],['enf',forest],['grass',steppe],
- ['sahara',maps43.sahara],['pantanal',maps43.pantanal],['snow',snowMap]
+ ['sahara',maps43.sahara],['pantanal',maps43.pantanal],['snow',snowMap],['srilanka',lanka]
 ];
 for(const [id,m] of standardMaps){
  assert.equal(m.close(0),1,id+' close(0)');
@@ -310,7 +319,7 @@ for(const [id,m] of standardMaps){
 for(const file of ['index.html','solo.html','viewer03.js']){
  assert(!load(file).includes('valley ? .125')&&!load(file).includes('valley?.125'),file+' still has legacy valley offset');
 }
-console.log('OK · Option-A uniform start position across all 10 maps');
+console.log('OK · Option-A uniform start position across all 11 maps (incl. Sri Lanka)');
 
 // Removed ambient traffic: no hot air balloon, no airliners (V184Traffic), no C-130 Hercules.
 assert(!fs.existsSync(__dirname+'/traffic.js'),'traffic.js should be deleted');
@@ -565,8 +574,12 @@ console.log('OK · hot air balloon, airliners and C-130 removed (Blue Angels pre
   assert.equal(surf.particleWake(out,{material:'sand',palette:'sand',x:320,surfaceY:234,alt:2,scale:3.4,time:1,env:{...env,rain:.8},...cam}),false);
   assert(clips.length>=4&&clips.every(([y])=>y===181),'all surface passes must clip strictly below clipTop');
  }
- for(const file of ['maldives.js','horizons043.js','antarctica.js','steppe.js','enf.js','valleys.js','kilimanjaro.js','tokio.js','canyon.js']){
+ for(const file of ['maldives.js','horizons043.js','antarctica.js','steppe.js','enf.js','valleys.js','kilimanjaro.js','tokio.js','canyon.js','srilanka.js']){
   assert(load(file).includes('WindWorld.surface.shadow'),file+' missing WindWorld.surface.shadow');
+ }
+ // Smoke-test SriLanka scene across low flight (Nine Arch Bridge + train), 6 km highlands and 32,000 m island view.
+ for(const [alt,tm] of [[0,0],[0,4.5],[0,14],[600,6],[6000,7],[12000,8],[32000,10]]){
+  lanka.scene(root.document.createElement().getContext(),640,360,alt,tm,{night:0,cover:0,dusk:0,dawn:0,kind:'clear'},{wind:12},true);
  }
  {
   const tokioSrc=load('tokio.js'),canyonSrc=load('canyon.js'),scSrc=load('scenery.js'),antSrc=load('antarctica.js');
@@ -579,6 +592,6 @@ console.log('OK · hot air balloon, airliners and C-130 removed (Blue Angels pre
   assert(scSrc.includes("globalCompositeOperation='screen'"),'Milky Way should screen-blend smoothly onto deep night sky');
   assert(antSrc.includes('auroraBayer')&&antSrc.includes('Math.pow(1-v,1.65)'),'antarctica.js should use upgraded 3-layer aurora');
  }
- console.log('OK · unified WindWorld.surface active across all 10 biomes');
+ console.log('OK · unified WindWorld.surface active across all 11 biomes (incl. Sri Lanka)');
 }
 

@@ -7,7 +7,7 @@ function result(p,valid=false,score=0,answer='',corrected_answer=null,comment='Z
 // Changes on every host restore. Model calls started before a reconnect must not touch the restored game.
 let hostRun=0;
 // worlds.js loads later, so the list is read when a game starts.
-const biomeIds=()=>['sahara','pantanal','enf','sav','grass','crop','urban','snow','barren','water',...(window.WindWorlds?.list||[]).map(b=>b.id)];
+const biomeIds=()=>['sahara','pantanal','enf','sav','grass','crop','urban','snow','barren','water','srilanka',...(window.WindWorlds?.list||[]).map(b=>b.id)];
 const auditing047=new WeakSet();
 async function auditResult047(p,r){
  const id=game.id,answer=r.valid?r.answer:r.reason==='timeout'?r.review_attempts?.at(-1)?.answer:null;

@@ -40,7 +40,7 @@
  </div>
  <p id="ovbuild" role="status"></p>
  <div class="controls">
-  <button id="ovsahara">Sahara</button><button id="ovpantanal">Pantanal</button><button id="ovsnow">Eis & Schnee</button><button id="ovmaldives">Malediven</button><button id="ovprov">Provence</button><button id="ovcanyon">Grand Canyon</button><button id="ovkili">Kilimandscharo</button><button id="ovtokio">Tokio</button><button id="ovsteppe">Steppe</button><button id="ovenf">Nadelwald</button>
+  <button id="ovsahara">Sahara</button><button id="ovpantanal">Pantanal</button><button id="ovsnow">Eis & Schnee</button><button id="ovmaldives">Malediven</button><button id="ovprov">Provence</button><button id="ovcanyon">Grand Canyon</button><button id="ovkili">Kilimandscharo</button><button id="ovtokio">Tokio</button><button id="ovsteppe">Steppe</button><button id="ovenf">Nadelwald</button><button id="ovsrilanka">Sri Lanka</button>
   <span id="ovworlds" style="display:contents"></span>
   <span style="opacity:.35">|</span>
   <button id="ovblue">Blue Angels</button>
@@ -87,7 +87,7 @@
  const $v=id=>document.getElementById(id),canvas=$v('ovcanvas'),vc=canvas.getContext('2d');
  const options={dir:1,elev:0,roll:0,humid:85,height:0,wind:15};
  const stamp=$v('ovbuild');
- const current=typeof Objects03!=='undefined'&&Objects03.version==='0.4.2.1'&&Objects03.revision==='0.4.11'&&typeof Aircraft040!=='undefined'&&Aircraft040.version==='0.4.0'&&typeof Special042!=='undefined'&&Special042.version==='0.4.2.1'&&Special042.revision==='0.4.11'&&window.Tokio048?.version==='0.4.8'&&window.Tokio048?.revision==='0.4.57'&&typeof sceneryBuild2067!=='undefined'&&sceneryBuild2067==='0.4.60'&&window.Horizons043?.revision==='0.4.57'&&window.Antarctica?.revision==='0.4.57'&&window.Steppe?.revision==='0.4.57'&&window.Maldives?.revision==='0.4.42'&&window.Valleys?.revision==='0.4.57'&&window.EvergreenForest?.revision==='0.4.57'&&window.Kilimanjaro?.revision==='0.4.57'&&window.GrandCanyon?.revision==='0.4.43';
+ const current=typeof Objects03!=='undefined'&&Objects03.version==='0.4.2.1'&&Objects03.revision==='0.4.11'&&typeof Aircraft040!=='undefined'&&Aircraft040.version==='0.4.0'&&typeof Special042!=='undefined'&&Special042.version==='0.4.2.1'&&Special042.revision==='0.4.11'&&window.Tokio048?.version==='0.4.8'&&window.Tokio048?.revision==='0.4.57'&&typeof sceneryBuild2067!=='undefined'&&sceneryBuild2067==='0.4.60'&&window.Horizons043?.revision==='0.4.57'&&window.Antarctica?.revision==='0.4.57'&&window.SriLanka?.revision==='0.4.57'&&window.Steppe?.revision==='0.4.57'&&window.Maldives?.revision==='0.4.42'&&window.Valleys?.revision==='0.4.57'&&window.EvergreenForest?.revision==='0.4.57'&&window.Kilimanjaro?.revision==='0.4.57'&&window.GrandCanyon?.revision==='0.4.43';
  stamp.textContent=current?'V0.4.60 · alle Renderer synchron · Live-Katalog aktiv':'Hinweis: Einzelne Renderer-Versionen weichen ab – Anzeige läuft mit vorhandenen Modulen.';
  if(!current)stamp.style.color='#ffbd92';
 
@@ -118,7 +118,7 @@
      cat:'Alle Biome (Live-Spiel)',
      id:'biome-'+b.id,
      name:b.label+' ('+b.id+')',
-     info:b.id==='pantanal'?'Hyazintharas und Tukane im Tiefflug · Jahreszeit und Flughöhe frei wählen':b.id==='snow'?'Antarktis · Polarsommer und Polarwinter':b.id==='grass'?'Gras, Pferde und Wasserstellen im Tiefflug · Freie Höhenwahl bis 32’000 m':'Echter Spiel-Renderer · '+b.tag,
+     info:b.id==='pantanal'?'Hyazintharas und Tukane im Tiefflug · Jahreszeit und Flughöhe frei wählen':b.id==='snow'?'Antarktis · Polarsommer und Polarwinter':b.id==='grass'?'Gras, Pferde und Wasserstellen im Tiefflug · Freie Höhenwahl bis 32’000 m':b.id==='srilanka'?'Nine Arch Bridge & blauer Hochlandzug im Kurven-Tiefflug · Aufstieg bis zur Insel aus 32’000 m':'Echter Spiel-Renderer · '+b.tag,
      scale:0,
      biome:b,
      fn:(c,t,dt)=>{
@@ -127,7 +127,7 @@
        activeBiome=b;
        const skyFade=1-Math.max(0,Math.min(1,(depth-(v16Scene.kind==='storm'?9300:3600))/4000));
        weather206.rain*=skyFade;weather206.snow*=skyFade;
-       if(b.id==='pantanal'&&depth<4000&&weather206.snow){weather206.rain=weather206.snow;weather206.snow=0;v16Scene.kind='rain'}
+       if((b.id==='pantanal'||b.id==='srilanka')&&depth<4000&&weather206.snow){weather206.rain=weather206.snow;weather206.snow=0;v16Scene.kind='rain'}
        if(!paused)weather206Clock+=dt;
        flightDistance=t*W*.108;
        const s=v16Scene;
@@ -144,10 +144,11 @@
        const canyon=b.id==='barren'&&window.GrandCanyon?.ready()&&window.GrandCanyon;
        const mald=b.id==='water'&&window.Maldives;
        const steppe=b.id==='grass'&&window.Steppe;
+       const lanka=b.id==='srilanka'&&window.SriLanka;
        const extra=window.Horizons043[b.id];
-       const lf=extra||tokyo||sav||canyon||valley||mald||enf||steppe;
+       const lf=extra||tokyo||sav||canyon||valley||mald||enf||steppe||lanka;
        const near=lf?lf.close(depth):0;
-       const closeView=tokyo||((sav||canyon||valley||mald||enf||steppe||extra)&&near>0);
+       const closeView=tokyo||((sav||canyon||valley||mald||enf||steppe||lanka||extra)&&near>0);
        const fr=closeView?lf.framing(near,true,dt):null;
        const zoom=fr?.zoom??1;
        const py=H*(.25*(1-near)+near*(fr?.centre??0));
@@ -180,8 +181,8 @@
  const cat=$v('ovcat'),obj=$v('ovobj');
  for(const k of new Set(entries.map(x=>x.cat)))cat.add(new Option(k,k));
  let oldHeight=12000,cityView=false,liftAnim=null;
- const isAutoFlight=id=>['steppe-flight','maldives-flight','cappadocia-flight','provence-flight','enf-flight','tokio-flight','kilimanjaro-flight','grand-canyon-flight'].includes(id);
- const isLandscape=id=>id.startsWith('biome-')||['steppe','steppe-flight','maldives','maldives-flight','provence','provence-flight','enf','enf-flight','cappadocia','cappadocia-flight','tokio','tokio-flight','kilimanjaro','kilimanjaro-flight','grand-canyon','grand-canyon-flight'].includes(id);
+ const isAutoFlight=id=>['steppe-flight','maldives-flight','cappadocia-flight','provence-flight','enf-flight','tokio-flight','kilimanjaro-flight','grand-canyon-flight','srilanka-flight'].includes(id);
+ const isLandscape=id=>id.startsWith('biome-')||['steppe','steppe-flight','maldives','maldives-flight','provence','provence-flight','enf','enf-flight','cappadocia','cappadocia-flight','tokio','tokio-flight','kilimanjaro','kilimanjaro-flight','grand-canyon','grand-canyon-flight','srilanka','srilanka-flight'].includes(id);
 
  function syncMotion(){
   const land=isLandscape(obj.value);
@@ -219,10 +220,11 @@
   for(const key of ['sahara','pantanal','snow'])Horizons043[key]?.update(false,false,0,false);
    if(a.id==='biome-grass')window.Steppe?.reset();
   if(a.id==='biome-enf')window.EvergreenForest?.reset?.();
+  if(a.id==='biome-srilanka')window.SriLanka?.reset?.();
   syncMotion();shareSelection();
  }
  cat.onchange=()=>{change();shareSelection();};
- obj.onchange=()=>{time=0;liftAnim=null;for(const key of ['sahara','pantanal','snow'])Horizons043[key]?.update(false,false,0,false);if(obj.value==='biome-grass')window.Steppe?.reset();if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();syncMotion();shareSelection();};
+ obj.onchange=()=>{time=0;liftAnim=null;for(const key of ['sahara','pantanal','snow'])Horizons043[key]?.update(false,false,0,false);if(obj.value==='biome-grass')window.Steppe?.reset();if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();if(obj.value==='biome-srilanka')window.SriLanka?.reset?.();syncMotion();shareSelection();};
  $v('ovview').onchange=()=>time=0;
  $v('ovdir').onchange=()=>time=0;
  $v('ovwind').oninput=()=>{$v('ovwindval').textContent=$v('ovwind').value;};
@@ -240,6 +242,7 @@
  $v('ovpantanal').onclick=()=>selectObject('biome-pantanal');
  $v('ovsnow').onclick=()=>selectObject('biome-snow');
  $v('ovenf').onclick=()=>selectObject('biome-enf');
+ $v('ovsrilanka').onclick=()=>selectObject('biome-srilanka');
  for(const b of WindWorlds.list){
   const button=document.createElement('button');button.textContent=b.label.split(' – ')[0];
   button.onclick=()=>selectObject('biome-'+b.id);$v('ovworlds').append(button);
@@ -268,10 +271,10 @@
  $v('ovpause').onclick=()=>{paused=!paused;$v('ovpause').textContent=paused?'Abspielen':'Pause'};
  $v('ovreset').onclick=()=>{
   time=0;liftAnim=null;
-  for(const key of ['sahara','pantanal','snow'])Horizons043[key]?.update(false,false,0,false);if(obj.value==='biome-grass')window.Steppe?.reset();if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();
+  for(const key of ['sahara','pantanal','snow'])Horizons043[key]?.update(false,false,0,false);if(obj.value==='biome-grass')window.Steppe?.reset();if(obj.value==='biome-enf')window.EvergreenForest?.reset?.();if(obj.value==='biome-srilanka')window.SriLanka?.reset?.();
   if(isLandscape(obj.value)&&!isAutoFlight(obj.value))setAlt(0);
  };
- $v('ovstep').onclick=()=>{paused=true;time+=1/60;Horizons043[obj.value.slice(6)]?.update(true,true,1/60,false);if(obj.value==='biome-enf')window.EvergreenForest?.update?.(true,true,1/60,false);if(obj.value==='biome-grass')window.Steppe?.update(true,true,1/60,false);$v('ovpause').textContent='Abspielen'};
+ $v('ovstep').onclick=()=>{paused=true;time+=1/60;Horizons043[obj.value.slice(6)]?.update(true,true,1/60,false);if(obj.value==='biome-enf')window.EvergreenForest?.update?.(true,true,1/60,false);if(obj.value==='biome-grass')window.Steppe?.update(true,true,1/60,false);if(obj.value==='biome-srilanka')window.SriLanka?.update?.(true,true,1/60,false);$v('ovpause').textContent='Abspielen'};
 
  function frame(now){
   for(const key of Object.keys(options)){const el=$v('ov'+key);if(el)options[key]=Number(el.value);}
@@ -332,6 +335,7 @@
    else if(a.id==='biome-sav')window.Kilimanjaro?.update?.(true,true,dt,paused);
    else if(a.id==='biome-barren')window.GrandCanyon?.update?.(true,true,dt,paused);
    else if(a.id==='biome-water')window.Maldives?.update?.(true,true,dt,paused);
+   else if(a.id==='biome-srilanka')window.SriLanka?.update?.(true,true,dt,paused);
 
    if($v('ovview').value==='motion'&&Objects03.ambientMotion[a.id]){
     vc.save();vc.globalAlpha=1-v16Scene.night*.45;
