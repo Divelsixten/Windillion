@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="176" viewBox="0 0 1280 176">
+  <defs>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f2133"/>
+      <stop offset="100%" stop-color="#08131f"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Card 1: SOLO -->
+  <g transform="translate(0, 0)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="410" height="176" fill="url(#cardBg)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="410" height="3" fill="#50f5b0"/>
+      <rect y="174" width="410" height="2" fill="#214059"/>
+      <rect width="1" height="176" fill="#214059"/>
+      <rect x="409" width="1" height="176" fill="#214059"/>
+      <!-- Single glider icon -->
+      <g transform="translate(32, 34) scale(1.6)">
+        <rect x="0" y="0" width="2" height="5" fill="#c7fceb"/>
+        <rect x="-1" y="0" width="5" height="1" fill="#ffffff"/>
+        <rect x="2" y="4" width="22" height="2" fill="#50f5b0"/>
+        <rect x="9" y="2" width="14" height="2" fill="#a8fbd7"/>
+        <rect x="21" y="3" width="6" height="2" fill="#ffffff"/>
+      </g>
+    </g>
+    <text x="32" y="88" font-size="22" font-weight="900" letter-spacing="2" fill="#f8fcff">SOLO</text>
+    <text x="32" y="116" font-size="12" fill="#9fc2d8">Chase your personal ceiling across</text>
+    <text x="32" y="136" font-size="12" fill="#9fc2d8">1–50 rounds, 100 topics &amp; 10 worlds.</text>
+    <text x="378" y="38" text-anchor="end" font-size="10" letter-spacing="1.6" fill="#50f5b0">01</text>
+  </g>
+
+  <!-- Card 2: LOCAL -->
+  <g transform="translate(435, 0)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="410" height="176" fill="url(#cardBg)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="410" height="3" fill="#57b9ff"/>
+      <rect y="174" width="410" height="2" fill="#214059"/>
+      <rect width="1" height="176" fill="#214059"/>
+      <rect x="409" width="1" height="176" fill="#214059"/>
+      <!-- Twin glider icons -->
+      <g transform="translate(32, 30) scale(1.3)">
+        <rect x="0" y="0" width="2" height="5" fill="#d4edff"/>
+        <rect x="2" y="4" width="20" height="2" fill="#57b9ff"/>
+        <rect x="19" y="3" width="5" height="2" fill="#ffffff"/>
+        <rect x="14" y="9" width="2" height="5" fill="#d4edff"/>
+        <rect x="16" y="13" width="20" height="2" fill="#a7dcff"/>
+        <rect x="33" y="12" width="5" height="2" fill="#ffffff"/>
+      </g>
+    </g>
+    <text x="32" y="88" font-size="22" font-weight="900" letter-spacing="2" fill="#f8fcff">LOCAL</text>
+    <text x="32" y="116" font-size="12" fill="#9fc2d8">Pass one screen, share identical</text>
+    <text x="32" y="136" font-size="12" fill="#9fc2d8">questions &amp; compare every climb.</text>
+    <text x="378" y="38" text-anchor="end" font-size="10" letter-spacing="1.6" fill="#57b9ff">02</text>
+  </g>
+
+  <!-- Card 3: ONLINE -->
+  <g transform="translate(870, 0)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect width="410" height="176" fill="url(#cardBg)"/>
+    <g shape-rendering="crispEdges">
+      <rect width="410" height="3" fill="#ffd45c"/>
+      <rect y="174" width="410" height="2" fill="#214059"/>
+      <rect width="1" height="176" fill="#214059"/>
+      <rect x="409" width="1" height="176" fill="#214059"/>
+      <!-- Formation gliders + gold star -->
+      <g transform="translate(32, 28) scale(1.25)">
+        <rect x="0" y="10" width="2" height="4" fill="#ffe79e"/>
+        <rect x="2" y="13" width="18" height="2" fill="#a58aff"/>
+        <rect x="18" y="0" width="2" height="5" fill="#fffbe0"/>
+        <rect x="20" y="4" width="22" height="2" fill="#ffd45c"/>
+        <rect x="39" y="3" width="5" height="2" fill="#ffffff"/>
+        <rect x="48" y="1" width="2" height="6" fill="#fffbe0"/>
+        <rect x="46" y="3" width="6" height="2" fill="#fffbe0"/>
+      </g>
+    </g>
+    <text x="32" y="88" font-size="22" font-weight="900" letter-spacing="2" fill="#f8fcff">ONLINE</text>
+    <text x="32" y="116" font-size="12" fill="#9fc2d8">Host a live room, race pilots across</text>
+    <text x="32" y="136" font-size="12" fill="#9fc2d8">devices &amp; rematch in one click.</text>
+    <text x="378" y="38" text-anchor="end" font-size="10" letter-spacing="1.6" fill="#ffd45c">03</text>
+  </g>
+</svg>

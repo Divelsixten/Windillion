@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="392" viewBox="0 0 1280 392">
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b1826"/>
+      <stop offset="100%" stop-color="#060f19"/>
+    </linearGradient>
+    <linearGradient id="topRail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#c5d2de"/>
+      <stop offset="22%" stop-color="#50f5b0"/>
+      <stop offset="44%" stop-color="#57b9ff"/>
+      <stop offset="66%" stop-color="#ff4055"/>
+      <stop offset="84%" stop-color="#a58aff"/>
+      <stop offset="100%" stop-color="#ffd45c"/>
+    </linearGradient>
+    <linearGradient id="goldBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4b5"/>
+      <stop offset="25%" stop-color="#ffd45c"/>
+      <stop offset="100%" stop-color="#b87616"/>
+    </linearGradient>
+    <linearGradient id="vioBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e3daff"/>
+      <stop offset="30%" stop-color="#a58aff"/>
+      <stop offset="100%" stop-color="#533da8"/>
+    </linearGradient>
+    <linearGradient id="redBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffc1ca"/>
+      <stop offset="30%" stop-color="#ff4055"/>
+      <stop offset="100%" stop-color="#8c1c2f"/>
+    </linearGradient>
+    <linearGradient id="blueBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cdeaff"/>
+      <stop offset="30%" stop-color="#57b9ff"/>
+      <stop offset="100%" stop-color="#1e5c9c"/>
+    </linearGradient>
+    <linearGradient id="mintBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#caffea"/>
+      <stop offset="30%" stop-color="#50f5b0"/>
+      <stop offset="100%" stop-color="#1c8560"/>
+    </linearGradient>
+    <linearGradient id="greyBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#eef5fc"/>
+      <stop offset="40%" stop-color="#c5d2de"/>
+      <stop offset="100%" stop-color="#6b8094"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="392" fill="url(#panel)"/>
+  <g shape-rendering="crispEdges">
+    <rect width="1280" height="3" fill="url(#topRail)"/>
+    <rect y="390" width="1280" height="2" fill="#2c4e6b"/>
+    <rect width="2" height="392" fill="#2c4e6b"/>
+    <rect x="1278" width="2" height="392" fill="#2c4e6b"/>
+  </g>
+
+  <!-- Header -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <text x="38" y="36" font-size="10" letter-spacing="3" fill="#7aa3bc">AERO-KATAPULT · RARITY → ALTITUDE</text>
+    <text x="38" y="64" font-size="24" font-weight="800" letter-spacing="1.6" fill="#f8fcff">SIX TIERS OF CLIMB</text>
+    <text x="1242" y="36" text-anchor="end" font-size="10" letter-spacing="2.2" fill="#7aa3bc">10 × 100 PTS = CEILING</text>
+    <text x="1242" y="64" text-anchor="end" font-size="20" font-weight="800" fill="#ffd45c">32,000 m</text>
+  </g>
+
+  <!-- Baseline and dashed guides (bar chart bottom y=282, top y=102 => 180px for 3200m) -->
+  <g stroke="#1b344d" stroke-width="1" stroke-dasharray="4 6">
+    <line x1="38" y1="282" x2="1242" y2="282" stroke="#3d6585" stroke-dasharray="none"/>
+    <line x1="38" y1="237" x2="1242" y2="237"/>
+    <line x1="38" y1="192" x2="1242" y2="192"/>
+    <line x1="38" y1="147" x2="1242" y2="147"/>
+    <line x1="38" y1="102" x2="1242" y2="102"/>
+  </g>
+
+  <!-- 6 Tier Cards/Columns (width 182 each, gap 22, start x=38) -->
+  <!-- 1: OBVIOUS (20 -> 225m -> 13px) -->
+  <g transform="translate(38, 0)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect x="0" y="269" width="182" height="13" fill="url(#greyBar)" shape-rendering="crispEdges"/>
+    <text x="91" y="256" text-anchor="middle" font-size="14" font-weight="800" fill="#dce7f2">+225 m</text>
+    <!-- Mini contour rings (2) -->
+    <g fill="none" stroke="#c5d2de" opacity="0.85" transform="translate(91, 314)">
+      <ellipse cx="-12" cy="0" rx="5" ry="9" stroke-width="1.4" stroke-dasharray="3 2"/>
+      <ellipse cx="12" cy="0" rx="8" ry="13" stroke-width="1.4" stroke-dasharray="3 2"/>
+    </g>
+    <text x="91" y="346" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.6" fill="#c5d2de">OBVIOUS · 20</text>
+    <text x="91" y="366" text-anchor="middle" font-size="10" fill="#7aa3bc">+5° · 2 RINGS</text>
+  </g>
+
+  <!-- 2: FAMILIAR (40 -> 575m -> 32px) -->
+  <g transform="translate(242, 0)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect x="0" y="250" width="182" height="32" fill="url(#mintBar)" shape-rendering="crispEdges"/>
+    <text x="91" y="238" text-anchor="middle" font-size="14" font-weight="800" fill="#8dfad0">+575 m</text>
+    <g fill="none" stroke="#50f5b0" opacity="0.9" transform="translate(91, 314)">
+      <ellipse cx="-22" cy="0" rx="4" ry="8" stroke-width="1.4"/>
+      <ellipse cx="0" cy="0" rx="7" ry="13" stroke-width="1.4"/>
+      <ellipse cx="22" cy="0" rx="5" ry="9" stroke-width="1.4"/>
+    </g>
+    <text x="91" y="346" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.6" fill="#50f5b0">FAMILIAR · 40</text>
+    <text x="91" y="366" text-anchor="middle" font-size="10" fill="#7aa3bc">+9° · 3 RINGS</text>
+  </g>
+
+  <!-- 3: UNUSUAL (60 -> 1100m -> 62px) -->
+  <g transform="translate(446, 0)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect x="0" y="220" width="182" height="62" fill="url(#blueBar)" shape-rendering="crispEdges"/>
+    <text x="91" y="208" text-anchor="middle" font-size="14" font-weight="800" fill="#a7dcff">+1,100 m</text>
+    <g fill="none" stroke="#57b9ff" opacity="0.95" transform="translate(91, 314)">
+      <ellipse cx="-30" cy="0" rx="4" ry="7" stroke-width="1.5"/>
+      <ellipse cx="-11" cy="0" rx="7" ry="13" stroke-width="1.5"/>
+      <ellipse cx="11" cy="0" rx="8" ry="15" stroke-width="1.5"/>
+      <ellipse cx="30" cy="0" rx="5" ry="9" stroke-width="1.5"/>
+    </g>
+    <text x="91" y="346" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.6" fill="#57b9ff">UNUSUAL · 60</text>
+    <text x="91" y="366" text-anchor="middle" font-size="10" fill="#7aa3bc">+14° · 4 RINGS</text>
+  </g>
+
+  <!-- 4: RARE (80 -> 1925m -> 108px) -->
+  <g transform="translate(650, 0)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect x="0" y="174" width="182" height="108" fill="url(#redBar)" shape-rendering="crispEdges"/>
+    <text x="91" y="162" text-anchor="middle" font-size="14" font-weight="800" fill="#ff96a3">+1,925 m</text>
+    <g fill="none" stroke="#ff4055" transform="translate(91, 314)">
+      <ellipse cx="-36" cy="0" rx="3" ry="6" stroke-width="1.6"/>
+      <ellipse cx="-20" cy="0" rx="6" ry="12" stroke-width="1.8"/>
+      <ellipse cx="-1" cy="0" rx="8" ry="16" stroke-width="2"/>
+      <ellipse cx="19" cy="0" rx="5" ry="9" stroke-width="1.6"/>
+      <ellipse cx="36" cy="0" rx="6" ry="11" stroke-width="1.6"/>
+    </g>
+    <text x="91" y="346" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.6" fill="#ff4055">RARE · 80</text>
+    <text x="91" y="366" text-anchor="middle" font-size="10" fill="#7aa3bc">+19° · 5 RINGS</text>
+  </g>
+
+  <!-- 5: VERY RARE (95 -> 2830m -> 159px) -->
+  <g transform="translate(854, 0)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect x="0" y="123" width="182" height="159" fill="url(#vioBar)" shape-rendering="crispEdges"/>
+    <text x="91" y="111" text-anchor="middle" font-size="14" font-weight="800" fill="#d4c7ff">+2,830 m</text>
+    <g fill="none" stroke="#a58aff" transform="translate(91, 314)">
+      <ellipse cx="-42" cy="0" rx="3" ry="6" stroke-width="1.6"/>
+      <ellipse cx="-27" cy="0" rx="5" ry="11" stroke-width="1.8"/>
+      <ellipse cx="-10" cy="0" rx="8" ry="16" stroke-width="2"/>
+      <ellipse cx="9" cy="0" rx="7" ry="14" stroke-width="1.8"/>
+      <ellipse cx="26" cy="0" rx="4" ry="8" stroke-width="1.6"/>
+      <ellipse cx="42" cy="0" rx="6" ry="12" stroke-width="1.6"/>
+    </g>
+    <text x="91" y="346" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.6" fill="#a58aff">VERY RARE · 95</text>
+    <text x="91" y="366" text-anchor="middle" font-size="10" fill="#7aa3bc">+23° · 6 RINGS</text>
+  </g>
+
+  <!-- 6: 1 IN A WINDILLION (100 -> 3200m -> 180px) -->
+  <g transform="translate(1058, 0)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <rect x="0" y="102" width="184" height="180" fill="url(#goldBar)" shape-rendering="crispEdges"/>
+    <rect x="0" y="102" width="184" height="4" fill="#fffbe0" shape-rendering="crispEdges"/>
+    <!-- Pixel star glints -->
+    <g fill="#fffbe0" shape-rendering="crispEdges">
+      <rect x="24" y="128" width="2" height="6"/><rect x="22" y="130" width="6" height="2"/>
+      <rect x="148" y="148" width="2" height="6"/><rect x="146" y="150" width="6" height="2"/>
+      <rect x="108" y="192" width="2" height="4"/><rect x="107" y="193" width="4" height="2"/>
+    </g>
+    <text x="92" y="88" text-anchor="middle" font-size="16" font-weight="900" fill="#ffd45c">+3,200 m ★</text>
+    <g fill="none" stroke="#ffd45c" transform="translate(92, 314)">
+      <ellipse cx="-48" cy="0" rx="3" ry="6" stroke-width="1.6"/>
+      <ellipse cx="-34" cy="0" rx="5" ry="11" stroke-width="1.8"/>
+      <ellipse cx="-18" cy="0" rx="7" ry="15" stroke-width="2"/>
+      <ellipse cx="0" cy="0" rx="9" ry="17" stroke-width="2.2" stroke="#fff4b5"/>
+      <ellipse cx="18" cy="0" rx="6" ry="12" stroke-width="1.8"/>
+      <ellipse cx="33" cy="0" rx="4" ry="8" stroke-width="1.6"/>
+      <ellipse cx="48" cy="0" rx="6" ry="12" stroke-width="1.8"/>
+    </g>
+    <text x="92" y="346" text-anchor="middle" font-size="12" font-weight="900" letter-spacing="1.4" fill="#ffd45c">WINDILLION · 100</text>
+    <text x="92" y="366" text-anchor="middle" font-size="10" fill="#ffe79e">+27° · 7 GOLD RINGS</text>
+  </g>
+</svg>
