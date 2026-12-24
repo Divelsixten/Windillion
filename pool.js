@@ -129,12 +129,15 @@ window.judgeRound196=async(category,entries,lang)=>{
 };
 
 window.checkAnswer197=async(category,answer,lang)=>{
- const v=await diagnosedGame0411({action:'check197',category,answer,lang},70000);
+ const v=await diagnosedGame0411({action:'check197',category,answer,lang},35000);
  if(typeof v.valid!=='boolean')throw Error(v.error||'Invalid verdict');
  return v
 };
 
 
+// All background checks share the player's per-minute request limit, so space their polls out.
+let auditQueue=Promise.resolve();
+const auditSlot=()=>{const turn=auditQueue;auditQueue=turn.then(()=>new Promise(r=>setTimeout(r,6000)));return turn};
 window.auditWindillion047=async(category,answer,lang,savedId,onId=()=>{})=>{
  const call=async body=>{
   const r=await windillionGameFetch033({action:'audit047',...body},15000);
@@ -144,7 +147,7 @@ window.auditWindillion047=async(category,answer,lang,savedId,onId=()=>{})=>{
  let id=savedId;
  if(!id){const q=await call({category,answer,lang});if(!q.id)return null;id=q.id;onId(id)}
  for(let i=0;i<100;i++){
-  await new Promise(r=>setTimeout(r,10000));
+  await new Promise(r=>setTimeout(r,10000));await auditSlot();
   try{const v=await call({id});if(v.state==='done')return v;if(['unresolved','missing'].includes(v.state))return null}catch{}
  }
  return null

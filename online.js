@@ -4,6 +4,8 @@ function scoreFor(v){return window.v17Score(v);}
 function result(p,valid=false,score=0,answer='',corrected_answer=null,comment='Zeit abgelaufen. Abwind.',assessment=null){const before=alt(p),r={attempts:p.attempts,reason:p.reason||"",valid,score,answer,corrected_answer,comment,assessment,review_attempts:(p.reviewAttempts||[]).slice(),category:game.categories[game.round].category};W19.record(game.categories[game.round],[p.uid],r,game.limit-(p.status==="answering"?Math.max(0,p.deadline-now()):p.remaining));p.results.push(r);r.altitude_delta=alt(p)-before;p.total=alt(p);void auditResult047(p,r);Object.assign(p,{status:'done',remaining:0,result:r,note:'',proposal:null});}
 
 
+// Changes on every host restore. Model calls started before a reconnect must not touch the restored game.
+let hostRun=0;
 const auditing047=new WeakSet();
 async function auditResult047(p,r){
  const id=game.id,answer=r.valid?r.answer:r.reason==='timeout'?r.review_attempts?.at(-1)?.answer:null;
@@ -28,9 +30,9 @@ async function auditResult047(p,r){
  }catch{}finally{auditing047.delete(r)}
 }
 async function verify197(p,a){
- const id=game.id,r=game.round,fence=epoch;
+ const id=game.id,r=game.round,fence=epoch,run=hostRun;
  Object.assign(p,{status:'verifying',remaining:p.status==='verifying'?p.remaining:Math.max(0,p.deadline-now()),proposal:null,note:'',pendingAnswer:a});touch();
- const live=()=>hostMode&&epoch===fence&&game.id===id&&game.round===r&&game.phase==='playing'&&[...players.values()].includes(p);
+ const live=()=>hostMode&&epoch===fence&&hostRun===run&&game.id===id&&game.round===r&&game.phase==='playing'&&[...players.values()].includes(p);
  try{
   const v=await window.checkAnswer197(game.categories[r].category,a,game.language);
   if(!live())return;
@@ -41,7 +43,7 @@ async function verify197(p,a){
    if(p.reviewAttempts.length<20)p.reviewAttempts.push({answer:a,valid:false,score:0,comment:v.comment||""});
    p.note=game.language==='en'?'Incorrect. Try again!':'Nicht richtig – nochmals versuchen!'
   }
- }catch(e){if(!live())return;const isSpam=e?.status===429||e?.code==='rate_limit'||e?.report?.http_status===429;if(!isSpam&&e.report&&p.reviewAttempts.length<20)p.reviewAttempts.push({answer:a,error:e.report.error,diagnostics:e.report});p.note=isSpam?(game.language==='en'?"Please don't spam.":'Bitte nicht spammen.'):(game.language==='en'?'Check failed. Submit again.':'Prüfung fehlgeschlagen. Nochmals absenden.')}
+ }catch(e){if(!live())return;const isSpam=e?.status===429||e?.code==='rate_limit'||e?.report?.http_status===429;if(!isSpam&&e.report&&p.reviewAttempts.length<20)p.reviewAttempts.push({answer:a,error:e.report.error,diagnostics:e.report});p.note=isSpam?(game.language==='en'?'AI is busy. Submit again in a moment.':'KI gerade ausgelastet. Gleich nochmals absenden.'):(game.language==='en'?'Check failed. Submit again.':'Prüfung fehlgeschlagen. Nochmals absenden.')}
  p.status='answering';p.pendingAnswer=null;p.deadline=now()+p.remaining;touch()
 }
 function submit196(p,answer='',reason=''){
@@ -54,11 +56,11 @@ function tick(){
  if(all.length&&all.every(p=>p.status==='submitted'))grade196(all)
 }
 async function grade196(all){
- const id=game.id,r=game.round,fence=epoch;
+ const id=game.id,r=game.round,fence=epoch,run=hostRun;
  for(const p of all)Object.assign(p,{status:'checking',note:''});touch();
  try{
   const scores=await window.judgeRound196(game.categories[r].category,all,game.language);
-  if(!hostMode||epoch!==fence||game.id!==id||game.round!==r||game.phase!=='playing')return;
+  if(!hostMode||epoch!==fence||hostRun!==run||game.id!==id||game.round!==r||game.phase!=='playing')return;
   const live=new Set(players.values());
   all.forEach((p,i)=>{
    if(!live.has(p))return;
@@ -68,13 +70,13 @@ async function grade196(all){
   });
   game.phase='round-end';touch()
  }catch(e){
-  if(!hostMode||epoch!==fence||game.id!==id||game.round!==r)return;
+  if(!hostMode||epoch!==fence||hostRun!==run||game.id!==id||game.round!==r)return;
   for(const p of all){if(e.report&&p.answer&&p.reviewAttempts.length<20){const {answers,...report}=e.report;p.reviewAttempts.push({answer:p.answer,error:report.error,diagnostics:{...report,answer:p.answer}})}Object.assign(p,{status:'batch-error',note:(game.language==='en'?'Answers saved. Host can retry. ':'Antworten gespeichert. Host kann erneut prüfen. ')+e.message})}touch()
  }
 }
 function state(p){return {...game,environment:V16env.snapshot(),game:game.id,categories:undefined,plan:undefined,prepared:undefined,host:p.host,name:p.name,total:p.total,scores:p.results.map(r=>r.score),altitude:alt(p),status:p.status,remaining:p.status==='answering'?Math.max(0,p.deadline-now()):p.remaining,note:p.note,suggestion:p.proposal?.answer||null,answerProvider:p.answerProvider||null,attempts:p.attempts,result:p.result,category:['playing','round-end'].includes(game.phase)?game.categories[game.round]:null,players:[...players.values()].map(v=>({name:v.name,design:v.design,total:v.total,status:v.status,result:game.phase==='round-end'?v.result:null,results:game.phase==='finish'?v.results:[]}))};}
 function round(){W19.record(game.categories[game.round],[...players.values()].map(p=>p.uid));game.phase='playing';for(const p of players.values())Object.assign(p,{status:'answering',deadline:now()+game.limit,remaining:game.limit,note:'',attempts:0,result:null,proposal:null,inputAnswer:null,reviewAttempts:[],answer:'',reason:'',pendingAnswer:null,answerProvider:null,checkProof:null});}
-async function generate(repeat=false){const fence=epoch,id=game.id;game.phase='generating';game.repeat=repeat;touch();try{const categories=await W19.draw([...players.values()].map(p=>p.uid),game.topics,game.rounds,{repeat});if(!hostMode||epoch!==fence||game.id!==id)return;game.categories=categories;round();touch()}catch(e){if(!hostMode||epoch!==fence||game.id!==id)return;game.phase='generation-error';game.generation_error=e.message;game.generation_code=e.code||'';touch()}}
+async function generate(repeat=false){const fence=epoch,run=hostRun,id=game.id;game.phase='generating';game.repeat=repeat;touch();try{const categories=await W19.draw([...players.values()].map(p=>p.uid),game.topics,game.rounds,{repeat});if(!hostMode||epoch!==fence||hostRun!==run||game.id!==id)return;game.categories=categories;round();touch()}catch(e){if(!hostMode||epoch!==fence||hostRun!==run||game.id!==id)return;game.phase='generation-error';game.generation_error=e.message;game.generation_code=e.code||'';touch()}}
 async function dispatch(path,d={},id,local=false){tick();if(path==='join'){if(players.has(id))return {token:id,state:state(players.get(id))};if(game.phase!=='lobby'||players.size>=8)fail('Lobby geschlossen oder voll.');const name=String(d.name||'').trim().slice(0,24);if(!name||[...players.values()].some(p=>norm(p.name)===norm(name)))fail('Name bereits vergeben oder leer.');const design=typeof d.design==='string'&&(/^(?:flag:[a-z]{2}|icon:(?:star|mountain|bird|heart|moon|sun|bolt|tree))$/.test(d.design)||/^pixels:(?:[0-9a-f]{8}){256}$/.test(d.design))?d.design:'';const p={uid:d.uid,name,design,host:local,total:0,results:[],status:'lobby',remaining:25,note:'',attempts:0,result:null};players.set(id,p);return {token:id,state:state(p)};}const p=players.get(id);if(!p)fail('Bitte erneut beitreten.',401);if(path==='state')return state(p);
 if(path==='preview'){if(game.phase==='playing'&&p.status==='answering'&&d.game===game.id&&d.round===game.round&&typeof d.answer==='string'&&d.answer.length<=200&&(d.answer.match(/\p{L}/gu)||[]).length>=4&&now()<p.deadline&&now()-(p.previewAt||0)>=900){p.previewAt=now();await W19.previewNow(game.categories[game.round].category,d.answer).catch(()=>{})}return {ok:true}};
 if(path==='vote'){
@@ -197,7 +199,7 @@ function snapshot(reply){
 }
 function touch(){snapshot()}
 function restoreRole(m){
- epoch=m.epoch;hostMode=true;roleReady=true;roomSecret=m.secret;
+ hostRun++;epoch=m.epoch;hostMode=true;roleReady=true;roomSecret=m.secret;
  players.clear();if(m.checkpoint){game=m.checkpoint.game;for(const [id,p] of m.checkpoint.players)if(m.roster.includes(id)){p.host=id===selfId;WindWorld.rescore(p);players.set(id,p)}}
  else game={phase:'lobby',id:0,round:0,rounds:10,categories:[],prepared_count:0,publicRoom};
  publicRoom=game.publicRoom!==false;
