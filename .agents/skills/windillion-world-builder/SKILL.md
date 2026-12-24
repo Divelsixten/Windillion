@@ -22,5 +22,14 @@ Use this when creating, editing, or debugging Windillion procedural worlds so yo
 - Deterministic randomness: integer hash `Math.imul(...)` + `rng(seed)` — never `Math.random()` inside terrain/scenery generation.
 - Keep `detail` quality scaling strictly to secondary silhouettes; never alter terrain samples, camera, or seed based on frame timing.
 
+## All 10 Biomes & Wiring Points
+Registered in `BIOMES` in both `index.html` and `solo.html`:
+- Dedicated world modules (8): `enf` (`enf.js` / `EvergreenForest`), `sav` (`kilimanjaro.js` / `Kilimanjaro`), `grass` (`steppe.js` / `Steppe`), `crop` (`valleys.js` / `Valleys`), `urban` (`tokio.js` / `Tokio048`), `snow` (`antarctica.js` / `Antarctica`), `barren` (`canyon.js` / `GrandCanyon`), `water` (`maldives.js` / `Maldives`).
+- Still using `horizons043.js` / `scenery.js` (2): `sahara` (Sahara – Dünenmeer), `pantanal` (Pantanal – Brasilien).
+
+When adding or upgrading a world module, wire all 4 places:
+1. `<script src="...">` tag + `BIOMES` entry + `.update(...)` call + `#build2067` revision check in **both** `index.html` and `solo.html`.
+2. `scenery.js`: `sky`, `scene`/`backdrop`, `close`, and viewer registration (`add('Landschaften', ...)`).
+
 ## Verification
 - After editing a world, run `node test-world.cjs` (if applicable) or preview in the built-in browser against the local server (`server.js`) and visually inspect `show(...)` at low, mid, and high altitude (`alt` from `0` to `32000`).
