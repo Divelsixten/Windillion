@@ -15,7 +15,7 @@ const cameraEye=a=>a+2.2;
 
 // ================================================================ sprites
 const S=K.atlas(),HEIGHT={};
-const def=(name,spec)=>{HEIGHT[name]=spec.h;S.define(name,spec)};
+const WIDTH={},def=(name,spec)=>{HEIGHT[name]=spec.h;WIDTH[name]=spec.w;S.define(name,spec)};
 const path=(g,p)=>{g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=6)g.bezierCurveTo(p[i],p[i+1],p[i+2],p[i+3],p[i+4],p[i+5]);g.closePath()};
 const clipped=(g,p,fn)=>{g.save();path(g,p);g.clip();fn();g.restore()};
 const NIGHT=64; // frames from here on show lit windows
@@ -306,7 +306,7 @@ def('grass',{w:150,h:104,ox:75,oy:96,pal:GRASS,solid:.24,draw(g,f,u){
  if(v===3)for(let i=0;i<2;i++){const x=-30+i*44,q=b*1.35,l=86+r(i+150)*8;curve(g,'#869d4e',max(2.4,u*.7),[x,0,x+q*.1,-40,x+q*.5,-70,x+q,-l]);oval(g,'#b09c5c',x+q,-l,3.6,8,.2)}
 }});
 // The same tufts in a drier, sunnier turf
-HEIGHT.grass2=104;S.define('grass2',{w:150,h:104,ox:75,oy:96,pal:'3f5630 566c34 6b813c 84964a a0a85a b7b46c c9bb7c a88f58',solid:.24,draw(g,f,u){
+HEIGHT.grass2=104;WIDTH.grass2=150;S.define('grass2',{w:150,h:104,ox:75,oy:96,pal:'3f5630 566c34 6b813c 84964a a0a85a b7b46c c9bb7c a88f58',solid:.24,draw(g,f,u){
  const v=F(f/5)+4,b=((f%5)-1)*9,r=i=>rand(v*53+i*7+11);
  for(let i=0;i<14;i++)line(g,i%3?'#566c34':'#6b813c',max(5,u),[-66+r(i+60)*118,2-r(i+80)*9,-50+r(i+60)*118,1-r(i+80)*9]);
  for(let i=0;i<32;i++){const a=i/32,x=-62+r(i)*124,l=(24+r(i+30)*48)*(.8+.2*a),q=b*l/70+(r(i+60)-.5)*28;curve(g,['#566c34','#6b813c','#6b813c','#84964a','#a0a85a'][min(4,F(a*3.4+r(i+90)*1.6))],max(3.4,u*.9),[x,0,x+q*.1,-l*.45,x+q*.4,-l*.8,x+q,-l]);if(i>24&&r(i+120)>.5)line(g,'#b7b46c',max(2.6,u*.8),[x+q*.7,-l*.86,x+q,-l])}
@@ -380,8 +380,8 @@ const valley=x=>1070+215*sin(x/205+1.5*n(x,1,1100))+120*n(x,5,700),across=(x,d)=
 // Trough walls with a waterfall.
 const CL=2300,cliffAt=i=>i===-1?[-1000,1640,980,340]:[i*CL+260+(i?(rand(i*11+3)-.5)*700:0),1850+rand(i*13+1)*350,700+rand(i*17)*260,150+rand(i*19+2)*45];
 function cliff(x,d){
- if(d<1500||d>3600)return 0;let e=0;const c=R((x-260)/CL);
- for(let i=c-1;i<=c+1;i++){const q=cliffAt(i),u=abs(x-q[0]),face=q[1]+90*n(x,1,310)+34*n(x,3,74)+.00016*u*u*1.2,s=1-sm(q[2]*.62,q[2],u+110*n(x,d,240));if(s>0)e=max(e,s*q[3]*(.62*sm(face,face+26,d+13*n(x,d,34))+.38*sm(face+46,face+78,d+16*n(x+9,d,41)))*(1-sm(2500,3600,d)*.55))}
+ if(d<1500||d>4400)return 0;let e=0;const c=R((x-260)/CL);
+ for(let i=c-1;i<=c+1;i++){const q=cliffAt(i),u=abs(x-q[0]),face=q[1]+90*n(x,1,310)+34*n(x,3,74)+.00016*u*u*1.2,s=1-sm(q[2]*.62,q[2],u+110*n(x,d,240));if(s>0)e=max(e,s*q[3]*(.62*sm(face,face+26,d+13*n(x,d,34))+.38*sm(face+46,face+78,d+16*n(x+9,d,41)))*(1-sm(2500,3600,d)*.55)*sm(4400,3200,d))}
  return e
 }
 // High Alps -------------------------------------------------------------
@@ -449,12 +449,12 @@ function alpine(x,d){
 }
 function high(x,d){
  let h=alpine(x,d);
- if(d>5200&&d<9600){const u=abs(x-icePath(iceAt(R((x-8600)/HP)),max(d,8300)));if(u<2600)h=mix(h,h*.38+(d-5200)*.02,sm(2600,700,u)*sm(5200,6800,d))}
+ if(d>5200&&d<9600){const u=abs(x-icePath(iceAt(R((x-8600)/HP)),max(d,8300)));if(u<2600)h=mix(h,h*.38+(d-5200)*.02,sm(2600,700,u)*sm(5200,6800,d)*sm(9600,8500,d))}
  const p=horn(x,d);
  if(p>0){const r=sqrt((x-hornAt(R((x-2150)/HP)))**2+((d-HD)*1.1)**2);h*=.42+.58*sm(1500,4600,r);h=max(h,p+.10*h)}
  if(d>8200&&d<18600){
-  const x0=iceAt(R((x-8600)/HP)),gx=icePath(x0,d),w=iceHalf(d),t=abs(x-gx);
-  if(t<w+2600){const top=iceTop(d)+26*(1-(t/w)**2)+5*n(x,d,130),wall=max(h,top+(t-w)*.42+120*n(x,d,420));h=t<w?top:mix(wall,h,sm(w+300,w+2600,t));if(d<8600)h=mix(alpine(x,d),h,sm(8200,8600,d))}
+  const before=h,x0=iceAt(R((x-8600)/HP)),gx=icePath(x0,d),w=iceHalf(d),t=abs(x-gx);
+  if(t<w+2600){const top=iceTop(d)+26*(1-(t/w)**2)+5*n(x,d,130),wall=max(h,top+(t-w)*.42+120*n(x,d,420));h=t<w?top:mix(wall,h,sm(w+300,w+2600,t));h=mix(before,h,sm(8200,8900,d)*sm(18600,17700,d))}
  }
  if(d>5000&&d<8600){
   const e=basinOf(x,d);if(e<2.3){
@@ -527,7 +527,7 @@ function near(x,d){
 function alpHeight(x,d){
  if(d<3400)return near(x,plan(x,d));
  if(d<6400){const f=sm(3400,6400,d+500*n(x,d,900)),q=damAt(R((x-5200)/HP));return f<=0?near(x,d):mix(f<1?near(x,d):0,high(x,d),d>5000&&abs(x-q[0])<2300?max(f,sm(5000,5700,d)):f)}
- if(d<18500)return high(x,d);
+ if(d<18500){const e=high(x,d);return d<16000?e:max(e,forealps(x,d)*sm(16000,18500,d))}
  if(d<33500){const l=lakeDist(x,d);let e=forealps(x,d);if(d<21500)e=max(e,high(x,d)*sm(21500,18500,d));e=max(e,rolling(x,d)*sm(27000,33000,d));return l<0?0:e*sm(-60,1500,l)+14*sm(0,60,l)}
  if(d<66000){const l=d>42000&&d<49000?jlake(x,d):9e3;return l<0?0:max(rolling(x,d),jura(x,d))*sm(-60,700,l)}
  return far(x,d)
@@ -560,7 +560,7 @@ function chain(x,d){
  let e=2500*(.10+.52*a*a+.32*a*b+.16*b*c)*sm(15000,22500,d);
  for(let i=0;i<TRIO.length;i++){
   // broad crooked massifs: ribs run out from the summit, one flank is steeper, shoulders break the line
-  const q=TRIO[i],dx=x-q[0]+330*n(x,d,1900)+70*n(x+9,d,700),dd=(d-q[1])*.8+330*n(x+3e3,d,1900),r=sqrt(dx*dx+dd*dd),v=r/q[3]*(dx>0===!!(i&1)?1.28:.88);if(v>=1.5)continue;
+  const q=TRIO[i],dx=x-q[0]+330*n(x,d,1900)+70*n(x+9,d,700),dd=(d-q[1])*.8+330*n(x+3e3,d,1900),r=sqrt(dx*dx+dd*dd),v=r/q[3]*mix(.88,1.28,sm(-700,700,i&1?dx:-dx));if(v>=1.5)continue;
   const rib=.5+.5*cos((i&1?5:6)*Math.atan2(dd,dx)+i*1.7+1.6*n(x,d,2100)),sh=.10*sm(.12,.24,v)*sm(.52,.34,v);
   e=max(e,q[2]*(max(0,1-v*.74)**1.42*(.80+.20*rib*sm(.05,.45,v)+.20*sm(.30,0,v))+sh*rib)*(.93+.09*b+.05*c)+.18*e)
  }
@@ -885,6 +885,15 @@ function resize(W,H){
  turn=make();mirror=make();layer=make();frontLayer=make();
  edge=new Int32Array(w);silhouettes=cuts.map(()=>new Int32Array(w))
 }
+// Column by column, so that a passing tree covers a house bit by bit and never makes it vanish.
+const GONE=1e9;
+function occlude(o){
+ o.cut=0;o.clip=null;if(o.h3>=1e4)return;
+ const k=f/o.d,r=o.name?WIDTH[o.name]*o.px:(o.reach||60)*k,a=max(0,F(o.sx-r)),b=min(w-1,C(o.sx+r));if(b<a)return;
+ const foot=o.sy-o.lift-1,top=foot-(o.name?HEIGHT[o.name]*o.px:o.h3*1.25);let hidden=false,all=true;
+ for(let x=a;x<=b;x++){const e=edge[x];if(e<foot)hidden=true;if(e>top)all=false}
+ if(all)o.cut=GONE;else if(hidden){o.a=a;o.clip=edge.slice(a,b+1)}
+}
 function raster(s,queue){
  if(!turf.ready)bakeTone();if(!hornReady)bakeHorn();
  pix.fill(0);edge.fill(min(h,max(0,R(mid+f*eye/58))));
@@ -894,8 +903,8 @@ function raster(s,queue){
   const d=row.d;if(d>limit)break;
   while(cut<cuts.length&&d>=cuts[cut])silhouettes[cut++].set(edge);
   const k=f/d,base=mid+eye*k+f*d/diam;
-  // Sprites on the hills ask here whether nearer ground hides their feet.
-  while(qi<queue.length&&queue[qi].d<=d){const o=queue[qi++],x=max(0,min(w-1,R(o.sx)));o.cut=max(0,R(o.sy-o.lift)-edge[x])}
+  // Things on the hills remember here which columns nearer ground and trees already cover.
+  while(qi<queue.length&&queue[qi].d<=d){occlude(queue[qi++])}
   if(base-ceiling(d)*k>h)continue;
   // On gentle ground strips closer than a third of a pixel add nothing.
   const thin=f*eye/(d*d)*row.gap;if((d<4800||d>19500)&&thin<.34&&(row.no&1)||d>30000&&thin<.16&&(row.no&3))continue;
@@ -926,7 +935,7 @@ function raster(s,queue){
    edge[x]=top
   }
  }
- while(qi<queue.length)queue[qi++].cut=0;
+ while(qi<queue.length){const o=queue[qi++];o.cut=0;o.clip=null}
  // Close the seam between the last strip and the painted atmosphere.
  if(z>1500)for(let x=0;x<w;x++)if(edge[x]>0)pix[--edge[x]*w+x]=lut[30*M*16+M_.plain0*16+9];
  while(cut<cuts.length)silhouettes[cut++].set(edge);
@@ -1035,6 +1044,12 @@ function backs(o){
  else if(o.name==='bus'){B3.tops(x,d,[-.4*s,10.8*z1,e+3.5*z1,2.5*z1,T_('#d8b04a'),-.4*s,9.6*z1,e+3.52*z1,2.1*z1,T_('#ece4cc'),-2*s,2*z1,e+3.7*z1,1.6*z1,T_('#b9b5ac')])}
 }
 function render(c,o){
+ const e=o.clip;if(!e){draw(c,o);return}
+ c.save();c.beginPath();c.moveTo(0,0);if(o.a>0){c.lineTo(0,h);c.lineTo(o.a,h)}
+ for(let i=0,j;i<e.length;i=j){for(j=i+1;j<e.length&&e[j]===e[i];j++);c.lineTo(o.a+i,e[i]);c.lineTo(o.a+j,e[i])}
+ const b=o.a+e.length;if(b<w){c.lineTo(b,h);c.lineTo(w,h)}c.lineTo(w,0);c.closePath();c.clip();draw(c,o);c.restore();c.globalAlpha=1
+}
+function draw(c,o){
  if(o.fn){o.fn(c);return}
  if(o.body){c.globalAlpha=o.alpha;saddle(c,o.body)}else if(o.name==='cow'||o.name==='bus'){c.globalAlpha=o.alpha;backs(o)}
  const s=S.get(o.name,o.frame,max(2,HEIGHT[o.name]*o.px),o.flip,mist(o.d));
@@ -1158,7 +1173,8 @@ function hills(vis){
 // Towns of solid houses on the valley floor and the slopes, in sight until about 900 m
 function towns(vis){
  over(TOWN,1900,i=>{if(i*TOWN<-1900&&(i*TOWN<START+1200||lakeEdge(townAt(i)[0],townAt(i)[1])<260))return;for(const o of furniture('t'+i,a=>{
-  const [cx,cd,r]=townAt(i),s0=i*773+31;const add=(x,d,o)=>{const e=height(x,d);if(x>-1900&&(abs(d-valley(x))<34||lineNear(d)>.05)||d<railD(x)+16)return;a.push({x,d,e,...o})};
+  const [cx,cd,r]=townAt(i),s0=i*773+31;const add=(x,d,o)=>{const e=height(x,d);if(x>-1900&&(abs(d-valley(x))<34||lineNear(d)>.05)||d<railD(x)+16)return;if(abs(height(x,d+14)-e)>8||abs(height(x+14,d)-e)>8)return; // nobody builds on a rock face
+   a.push({x,d,e,...o})};
   add(cx+6,cd+4,{church:1});
   for(let j=0;j<34;j++){const s=s0+j*19,u=j*2.39996,q=sqrt((j+1.6)/34)*r,x=cx+cos(u)*q*1.25+rand(s)*9,d=cd+sin(u)*q*.85+rand(s+1)*9;if(abs(x-cx-9)<19&&abs(d-cd-4)<17)continue;const big=1.12+rand(s+2)*.55,wd=rand(s+5)<.6;
    add(x,d,{half:6.4*big,wall:5*big,he:5.6*big,hr:(8.8+rand(s+3))*big,l:(10+rand(s+4)*4)*big,roof:F(rand(s+6)*2.7),seed:s,base:'#e4dccc',timber:wd?'#6b4835':'#e4dccc'})}
@@ -1894,11 +1910,11 @@ function foam(c,o,vis){
  for(let j=0;j<9;j++){const u=(t*.9+j/9)%1;c.globalAlpha=vis*(1-u)*.9;c.fillRect(R(o.sx+(j&1?1:-1)*r*(.7+u*.8)-u*o.k*.8),y-1+(j%3),max(1,R(o.k*.10)),1)}
 }
 function scene(out,W,H,alt,time,s,weather={}){
- z=alt;t=time+LEAD;sky=s;we=weather;resize(W,H);
- eye=cameraEye(z);mid=h*midAt(z);f=WindWorld.lens(w,h);X=START+t*cr;paint(s);night=lamp.night>.35;list=[];queue=[];
- const vis=1-sm(700,960,z),low=1-sm(18,48,z),air_=1-sm(700,1500,z);
+ z=alt;t=time+LEAD;sky=s;const way=time===clock?trip:time*cr;we=weather;resize(W,H);
+ eye=cameraEye(z);mid=h*midAt(z);f=WindWorld.lens(w,h);X=START+LEAD*cr+way;paint(s);night=lamp.night>.35;list=[];queue=[];
+ const vis=1-sm(1050,1400,z),low=1-sm(18,48,z),air_=1-sm(700,1500,z);
  B3.begin(layer.getContext('2d'),{w,h,mid,f,eye,X},lamp);
- if(vis>0){hills(1);towns(vis);settlements(vis);railway(vis);coaches(vis);if(z<50)farBankScenes(1)}
+ if(vis>0){hills(1);towns(vis);settlements(vis);railway(vis);coaches(vis);if(z<80)farBankScenes(1)}
  queue.sort((a,b)=>a.d-b.d);raster(s,queue);const water=flat();
  g.putImageData(img,0,0);
  if(s.kind==='snow'){g.save();g.globalCompositeOperation='source-atop';g.globalAlpha=.15*(1-sm(4000,9000,z));g.fillStyle=lamp.night>.5?'#4a5a7c':'#e2eaf2';g.fillRect(0,0,w,h);g.restore()}
@@ -1910,7 +1926,7 @@ function scene(out,W,H,alt,time,s,weather={}){
  if(air_>0)gliders(air_);
  const c=layer.getContext('2d'),flush=()=>{c.globalAlpha=1;out.save();out.imageSmoothingEnabled=false;out.drawImage(layer,0,0,W,H);out.restore()};
  for(const o of queue)if(o.base)o.cut=max(o.cut,o.base);
- const back=queue.filter(o=>o.fn?o.cut<o.h3*.5:o.cut<HEIGHT[o.name]*o.px).concat(list).sort((a,b)=>b.d-a.d);list=[];
+ const back=queue.filter(o=>o.cut<GONE).concat(list).sort((a,b)=>b.d-a.d);list=[];
  if(back.length){c.clearRect(0,0,w,h);for(const o of back)render(c,o);flush()}
  if(water)reflections(out,W,H);
  if(low>0){
@@ -1950,13 +1966,17 @@ function plane(c,x,y,time,near,...args){
  if(list.length&&z<48){const q=frontLayer.getContext('2d');q.globalAlpha=1;q.clearRect(0,0,w,h);for(const o of list)render(q,o);q.globalAlpha=1;c.drawImage(frontLayer,0,0,W,H)}
  c.restore()
 }
+// Players spend only the first question near the ground. Higher up the ground covers more distance,
+// so that the journey into the Alps goes on while they climb; on screen it still drifts calmly.
+let trip=0;
+const pace=a=>1+14*sm(90,3500,a);
 function update(on,playing,dt,paused){
  if(!on||!playing)WindWorld.camera.reset(id);
- if(on&&(!live||playing&&!wasPlaying))clock=0;else if(on&&!paused)clock+=dt;
+ if(on&&(!live||playing&&!wasPlaying))clock=trip=0;else if(on&&!paused){clock+=dt;trip+=dt*cr*pace(z)}
  live=on;wasPlaying=on&&playing
 }
 function waterSurface(W,H){
- return {mid:H*midAt(z),eye:cameraEye(z),f:WindWorld.lens(W,H),X:START+(clock+LEAD)*cr,speedMps:cr,dMin:8.6,dMax:48,yMin:H*midAt(z)+4,fade:1-sm(0,24,z),isWater:(x,d)=>d>nearBank(x)&&d<farBank(x),
+ return {mid:H*midAt(z),eye:cameraEye(z),f:WindWorld.lens(W,H),X:START+LEAD*cr+trip,speedMps:cr,dMin:8.6,dMax:48,yMin:H*midAt(z)+4,fade:1-sm(0,24,z),isWater:(x,d)=>d>nearBank(x)&&d<farBank(x),
   palette:{trough:'#1f7f8c',foam:'#f4fcf8',ring:'#a6dfd2',drop:'#e2f8f2'}}
 }
 window.Horizons043[id]={sprites:S,revision:REVISION,update,close,midAt,cameraEye,cloudBand,cloudEdge:b=>({line:silhouettes[b],range:cuts[b],height:h}),clipClouds,scene,plane,waterSurface,

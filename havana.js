@@ -1050,8 +1050,8 @@ const KINDS=['fins','cabrio','round','coupe','cabrio','pickup','fins','round','c
 const LANES=[{d:54.4,v:cr-1.3,gap:14.5,s:11},{d:61.6,v:cr+1.9,gap:14,s:505},{d:69.8,v:-12.5,gap:15,s:907},{d:77.4,v:-17,gap:17,s:1709}];
 const CS=1.22;
 function car(kind,colour,x,d,flip,phase,parked=false){
- const q=CARS[kind],sc=kind==='bus'?1.32:q[2]/36,s=flip?-1:1,bob=parked?0:.012*((F(t*9+phase*7)&1)),occ=F(t*2.2+phase*5)&1,W=kind==='bus'?4.2:kind==='coco'||kind==='sidecar'?1:2.6;
- put(kind+colour,kind==='cabrio'?occ:0,x,d,{flip,lift:bob,shadow:W*CS,scale:CS});
+ const q=CARS[kind],sc=kind==='bus'?1.32:q[2]/36,s=flip?-1:1,occ=F(t*2.2+phase*5)&1,W=kind==='bus'?4.2:kind==='coco'||kind==='sidecar'?1:2.6;
+ put(kind+colour,kind==='cabrio'?occ:0,x,d,{flip,lift:0,shadow:W*CS,scale:CS});
  if(eye<44)decks.push([kind,colour,x,d,s]);
  const a=parked?phase*8:x/(.36*sc)*8/PI*s;for(const e of [q[0],q[1]])put('wheel',mod(F(a),8),x+s*e/100*CS,d,{flip,scale:sc*CS});
  if(lampOn>.05&&!parked){const k=f/d,sx=w*.5+(x-X)*k,y=ground(d,CITY+(kind==='bus'?.9:.72)),l=SIZE_W(kind)*k*.5;if(sx>-140&&sx<w+140&&y<h+20){glowAt(sx+s*l,y,.62*k,'white',lampOn*1.1);glowAt(sx+s*(l+1.9*k),y+.5*k,2.1*k,'white',lampOn*.62,.30*k);glowAt(sx-s*l,y,.40*k,'red',lampOn)}}
