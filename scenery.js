@@ -166,9 +166,9 @@ function v164Pose(now,still){if(still)return {roll:0,pitch:0,yaw:0,heave:0};cons
  if(!p.bank||now>p.bank+p.span){p.bank=now+8000+Math.random()*22000;p.span=3400+Math.random()*2400;p.angle=(Math.random()<.5?-1:1)*(.16+Math.random()*.09)}
  return {...p,roll:p.roll+.09*Math.sin(now*.00064)+(now<p.bank?0:p.angle*Math.sin(Math.PI*(now-p.bank)/p.span)**2)};}
 // Altitude bands are continuous; altitude measured from game ground, not real sea level.
-function v17AtmosProfile(h,kind,id){const tropical=['pantanal','sav','water'].includes(id),shift=tropical?1200:id==='snow'?-700:0,storm=kind==='storm',top=(storm?14500:10500)+shift,cloudEnd=(storm?17000:13900)+shift,rainEnd=(storm?5700:3700)+shift*.45,snowEnd=7200+shift*.45;return {top,cloudEnd,rainEnd,snowEnd,cover:1-ease((h-(top-2200))/3000),rain:1-ease((h-(rainEnd-1800))/1800),snow:1-ease((h-(snowEnd-2300))/2300),high:ease((h-7500)/2300)*(1-ease((h-(cloudEnd-2000))/2000))};}
+function v17AtmosProfile(h,kind,id){const tropical=['pantanal','sav','water','srilanka'].includes(id),shift=tropical?1200:id==='snow'?-700:0,storm=kind==='storm',top=(storm?14500:10500)+shift,cloudEnd=(storm?17000:13900)+shift,rainEnd=(storm?5700:3700)+shift*.45,snowEnd=7200+shift*.45;return {top,cloudEnd,rainEnd,snowEnd,cover:1-ease((h-(top-2200))/3000),rain:1-ease((h-(rainEnd-1800))/1800),snow:1-ease((h-(snowEnd-2300))/2300),high:ease((h-7500)/2300)*(1-ease((h-(cloudEnd-2000))/2000))};}
 // Game-world cloud base (metres AGL): stylised climate profiles, modified by weather.
-function v18611CloudBase(id,kind){const bases={sahara:3100,pantanal:710,enf:950,mix:1000,osh:2000,sav:1700,grass:1300,crop:1100,urban:1100,mosaic:1100,snow:400,barren:2200,water:450};const base=bases[id]??1100;return Math.max(180,Math.round(base*({cloudy:1,overcast:.65,rain:.60,storm:.75,snow:.65,fog:.65,clear:1}[kind]??1)));}
+function v18611CloudBase(id,kind){const bases={sahara:3100,pantanal:710,enf:950,mix:1000,osh:2000,sav:1700,grass:1300,crop:1100,urban:1100,mosaic:1100,snow:400,barren:2200,water:450,srilanka:850};const base=bases[id]??1100;return Math.max(180,Math.round(base*({cloudy:1,overcast:.65,rain:.60,storm:.75,snow:.65,fog:.65,clear:1}[kind]??1)));}
 
 // Shared volume pass: intersect the cloud layer, then composite forward mist after the aircraft.
 // The same private WebGL context serves the stars, curved atmospheric
@@ -873,16 +873,16 @@ const WindClouds=(()=>{
   return fringe
  }
  function draw(g,w,h,z,s,id,time,wind,viewer=false){
-  const extra=window.Horizons043?.[id],plains=id==='grass'&&window.Steppe,sav=id==='sav'&&window.Kilimanjaro,sea=id==='water',prov=id==='crop',city=id==='urban',canyon=id==='barren',enf=id==='enf'&&window.EvergreenForest?.ready();
+  const extra=window.Horizons043?.[id],plains=id==='grass'&&window.Steppe,sav=id==='sav'&&window.Kilimanjaro,sea=id==='water',prov=id==='crop',city=id==='urban',canyon=id==='barren',enf=id==='enf'&&window.EvergreenForest?.ready(),lanka=id==='srilanka'&&window.SriLanka;
   const near=sea?Maldives.close(z):prov&&window.Valleys?Valleys.close(z):city&&window.Tokio048?Tokio048.close(z):enf?EvergreenForest.close(z):0;
   const focus=WindWorld.lens(w,h);
   const canyonMid=.534-.26*smooth(z/1750),canyonBlend=smooth((z-800)/1600);
-  const mid=extra?h*extra.midAt(z):plains?h*plains.midAt(z):sav?h*sav.midAt(z):canyon?h*(canyonMid+canyonBlend*(.25-canyonMid)):h*(.25+(sea?.30:prov?.22:city?.17:enf?.21:0)*near);
-  const eye=extra?extra.cameraEye(z):plains?plains.cameraEye(z):sav?sav.cameraEye(z):enf&&EvergreenForest.cameraEye?EvergreenForest.cameraEye(z,time,viewer):max(1.5,z+1.5),horizon=mid+focus*sqrt(eye/3185500);
+  const mid=extra?h*extra.midAt(z):plains?h*plains.midAt(z):sav?h*sav.midAt(z):lanka?h*lanka.midAt(z):canyon?h*(canyonMid+canyonBlend*(.25-canyonMid)):h*(.25+(sea?.30:prov?.22:city?.17:enf?.21:0)*near);
+  const eye=extra?extra.cameraEye(z):plains?plains.cameraEye(z):sav?sav.cameraEye(z):lanka?lanka.cameraEye(z):enf&&EvergreenForest.cameraEye?EvergreenForest.cameraEye(z,time,viewer):max(1.5,z+1.5),horizon=mid+focus*sqrt(eye/3185500);
   const kind=['clear','cloudy','overcast','rain','storm','fog','snow'].includes(s.kind)?s.kind:'clear';
   const night=s.night||0,warm=max(s.dawn||0,s.dusk||0);
   const base=v18611CloudBase(id,kind);
-  const clock=sea||prov||city||canyon||sav||enf||extra||plains?time:elapsed;
+  const clock=sea||prov||city||canyon||sav||enf||extra||plains||lanka?time:elapsed;
   const windX=-min(90,max(0,Number(wind)||0))*sin((weather206?.direction??270)*Math.PI/180)/3.6;
   if(!viewer){
    if(prevBiome!==id||clock<=0||clock<prevClock||clock-prevClock>.35)drift=clock*windX;
@@ -898,7 +898,7 @@ const WindClouds=(()=>{
    const dip=horizon-mid;
    const limb=x=>round(mid+dip*sqrt(1+((x-w/2)/focus)**2));
    const tone=(r,b,c)=>'rgb('+[r,b,c].map(v=>round(v*(1-.82*night))).join(',')+')';
-   const groundOpacity=prov||city||sea||canyon||id==='sav'||enf||extra||plains?.14:1;
+   const groundOpacity=prov||city||sea||canyon||id==='sav'||enf||extra||plains||lanka?.14:1;
    const hardwareSky=skyPass(w,h,g,2,mid,dip,focus,high,night,+sea,groundOpacity);
    g.globalAlpha=high;
    if(!hardwareSky)for(let x=0,end;x<w;x=end){
@@ -911,10 +911,10 @@ const WindClouds=(()=>{
     const earth=g.createLinearGradient(0,y,0,h);
     earth.addColorStop(0,tone(147,193,214));earth.addColorStop(.15,tone(123,174,202));
     earth.addColorStop(1,sea?tone(59,116,158):tone(68,102,134));
-    g.fillStyle=earth;if(prov||city||sea||canyon||id==='sav'||enf||extra||plains)g.globalAlpha=high*.14;g.fillRect(x,y,end-x,h-y);g.globalAlpha=high
+    g.fillStyle=earth;if(prov||city||sea||canyon||id==='sav'||enf||extra||plains||lanka)g.globalAlpha=high*.14;g.fillRect(x,y,end-x,h-y);g.globalAlpha=high
    }
   }
-  const terrain=extra||plains||sav||(prov?window.Valleys:city?window.Tokio048:enf?window.EvergreenForest:null);
+  const terrain=extra||plains||sav||lanka||(prov?window.Valleys:city?window.Tokio048:enf?window.EvergreenForest:null);
   profile(id,kind,base,time);
   strata(id,kind,base,eye,travel);
   const far=min(430000,85000+9*eye);
@@ -1374,7 +1374,7 @@ function drawNightSky206(s,t,e){
   }
  }
 }
-function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v16Light=null;v18611Sky(s,t);const grassView=activeBiome.id==='grass'&&window.Steppe,valley=['crop','mosaic'].includes(activeBiome.id)&&window.Valleys,provView=activeBiome.id==='crop'&&window.Valleys,tokyoView=activeBiome.id==='urban'&&window.Tokio048?.ready(),maldives=activeBiome.id==='water'&&window.Maldives,enfView=activeBiome.id==='enf'&&window.EvergreenForest?.ready();if(activeBiome.id==='barren'||(valley&&activeBiome.id==='mosaic'))window.GrandCanyon?.sky(ctx,W,H,s,depth);if(provView)provView.sky(ctx,W,H,s,depth);if(grassView)grassView.sky(ctx,W,H,s,depth);if(enfView)EvergreenForest.sky(ctx,W,H,s,depth);if(maldives)maldives.sky(ctx,W,H,s,depth);if(activeBiome.id==='sav')window.Kilimanjaro?.sky(ctx,W,H,s,depth);if(tokyoView)window.Tokio048?.sky(ctx,W,H,s,depth);const e=V16env.state(),solar=clamp((e.minute-e.rise)/Math.max(1,e.set-e.rise)),sunY=H*(.48-.92*Math.sin(solar*Math.PI)),sunX=W*(.43+.14*solar),sunWarm=Math.pow(1-Math.sin(solar*Math.PI),1.5),sunColor=rgb(mix([255,250,224],[255,139,43],sunWarm));paintTwilight(s,sunX,sunY);if(e.minute>=e.rise-8&&e.minute<=e.set+8&&s.day>.04&&s.cover<.82&&sunY+H*.04>0){ctx.save();ctx.globalAlpha=(1-s.cover)*ease((e.minute-e.rise+8)/12)*ease((e.set+8-e.minute)/12);pixelOval(sunX,sunY,H*.035,H*.035,sunColor);ctx.restore();}drawNightSky206(s,t,e);ctx.globalAlpha=1;
+function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v16Light=null;v18611Sky(s,t);const grassView=activeBiome.id==='grass'&&window.Steppe,valley=['crop','mosaic'].includes(activeBiome.id)&&window.Valleys,provView=activeBiome.id==='crop'&&window.Valleys,tokyoView=activeBiome.id==='urban'&&window.Tokio048?.ready(),maldives=activeBiome.id==='water'&&window.Maldives,enfView=activeBiome.id==='enf'&&window.EvergreenForest?.ready(),lankaView=activeBiome.id==='srilanka'&&window.SriLanka;if(activeBiome.id==='barren'||(valley&&activeBiome.id==='mosaic'))window.GrandCanyon?.sky(ctx,W,H,s,depth);if(provView)provView.sky(ctx,W,H,s,depth);if(grassView)grassView.sky(ctx,W,H,s,depth);if(enfView)EvergreenForest.sky(ctx,W,H,s,depth);if(maldives)maldives.sky(ctx,W,H,s,depth);if(lankaView)lankaView.sky(ctx,W,H,s,depth);if(activeBiome.id==='sav')window.Kilimanjaro?.sky(ctx,W,H,s,depth);if(tokyoView)window.Tokio048?.sky(ctx,W,H,s,depth);const e=V16env.state(),solar=clamp((e.minute-e.rise)/Math.max(1,e.set-e.rise)),sunY=H*(.48-.92*Math.sin(solar*Math.PI)),sunX=W*(.43+.14*solar),sunWarm=Math.pow(1-Math.sin(solar*Math.PI),1.5),sunColor=rgb(mix([255,250,224],[255,139,43],sunWarm));paintTwilight(s,sunX,sunY);if(e.minute>=e.rise-8&&e.minute<=e.set+8&&s.day>.04&&s.cover<.82&&sunY+H*.04>0){ctx.save();ctx.globalAlpha=(1-s.cover)*ease((e.minute-e.rise+8)/12)*ease((e.set+8-e.minute)/12);pixelOval(sunX,sunY,H*.035,H*.035,sunColor);ctx.restore();}drawNightSky206(s,t,e);ctx.globalAlpha=1;
  const ground=H*.59+depth/1500*H*.68+shift;
  if(activeBiome.id==='sav'&&window.Kilimanjaro){const k=window.Kilimanjaro;k.backdrop(ctx,W,H,depth,k.time,s);}
  WindClouds.tick(dt,weather206?.wind,reduce);
@@ -1386,11 +1386,12 @@ function v16Landscape(t,pitch,dt){const s=v16Atmosphere(dt),shift=pitch*H*.05;v1
  else if(provView)provView.scene(ctx,W,H,'crop',depth,provView.time,s,weather206||{});
  else if(grassView)grassView.scene(ctx,W,H,depth,grassView.time,s,weather206||{});
  else if(enfView)EvergreenForest.scene(ctx,W,H,depth,EvergreenForest.time,s,weather206||{});
+ else if(lankaView)lankaView.scene(ctx,W,H,depth,lankaView.time,s,weather206||{});
  else if(tokyoView)Tokio048.scene(ctx,W,H,depth,s,reduce,weather206?.wind||10);
  else WindClouds.draw(ctx,W,H,depth,s,activeBiome.id,activeBiome.id==='sav'&&window.Kilimanjaro?Kilimanjaro.time:t,weather206?.wind);
  if(!(valley&&activeBiome.id==='mosaic'&&depth<=2000))Objects03.draw(ctx,W,H,depth,dt,s,weather206,!reduce&&document.body.dataset.screen==='game');
  if(valley&&activeBiome.id==='mosaic')valley.scene(ctx,W,H,activeBiome.id,depth,valley.time,s,weather206||{});
- else if(!maldives&&!canyonView&&!grassView&&!provView&&!enfView&&!tokyoView&&(activeBiome.id==='sav'?depth<720:ground-H*.45<H)){v16GroundLight(s);v16Biome(activeBiome,ground,flightDistance,t);v16Light=null;}if(s.kind==='fog')v18611Fog(s,ground,t);
+ else if(!maldives&&!canyonView&&!grassView&&!provView&&!enfView&&!lankaView&&!tokyoView&&(activeBiome.id==='sav'?depth<720:ground-H*.45<H)){v16GroundLight(s);v16Biome(activeBiome,ground,flightDistance,t);v16Light=null;}if(s.kind==='fog')v18611Fog(s,ground,t);
  Objects03.upper(ctx,W,H,depth,t,s);
 }
 function v16PlaneEffects(t,x,y,dt,power){const k=Math.min(W*.0032,H*.0057),points=[[x+k*28,y],[x,y],[x-k*29,y-2],[x-k*13,y+k*8],[x+k*13,y-k*8]];const densities=points.map(([xx,yy])=>v164Density(xx,yy)),overlap=Math.max(...densities);v16Milk+=(overlap-v16Milk)*Math.min(1,dt*6);if(reduce)return;
@@ -2351,6 +2352,9 @@ if(window.EvergreenForest){
 }
 if(window.Maldives){
  for(const auto of [false,true])add('Landschaften','maldives'+(auto?'-flight':''),'Malediven'+(auto?' · Aufstieg':' · Seitenflug'),(c,t)=>Maldives.show(c,t,W,H,v16Scene,options.height,auto,options.wind),auto?'Aufstieg vom Wasser bis auf 3’000 m · 1×':'Höhe in Metern',0)
+}
+if(window.SriLanka){
+ for(const auto of [false,true])add('Landschaften',auto?'srilanka-flight':'srilanka',auto?'Sri Lanka – Ella · Aufstieg':'Sri Lanka – Ella · Seitenflug',(c,t)=>SriLanka.showFlight(c,t,W,H,v16Scene,options.height,auto,options.wind),auto?'Nine Arch Bridge & blauer Zug bis 32’000 m · 1×':'Kurven-Tiefflug neben dem Hochlandzug',0);
 }
 if(window.GrandCanyon){
  const canyon=window.GrandCanyon;
