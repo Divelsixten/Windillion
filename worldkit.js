@@ -86,7 +86,7 @@ function atlas(){
   if(lit.size>2600)lit.clear();
   return c
  }
- return {define,begin,get}
+ return {define,begin,get,names:()=>Object.keys(defs)}
 }
 
 // Vector helpers for sprite artwork.
@@ -98,5 +98,74 @@ const art={
  box(g,c,x,y,w,h){g.fillStyle=c;g.fillRect(x,y,w,h)}
 };
 
-return Object.freeze({sat,sm,mix,rand,n,lod,hex,canvas,light,abgr,mixInk,atlas,art,speed:100/3.6,diameter:12742000});
+// ---------------------------------------------------------------- solids
+// Real volumes for everything that is built, driven or walking. The camera looks along the
+// horizon, so an upright front keeps its shape at every altitude while roofs, decks and backs
+// open up as the glider climbs. Coordinates: x along the flight path, d across it, e height.
+// begin(g,cam,lamp): cam={w,h,mid,f,eye,X}. Colours are '#rrggbb' daylight colours.
+function solids(){
+ let g,cam,lamp;const tint=new Map();let key=-1;
+ function begin(context,camera,light_){g=context;cam=camera;lamp=light_;if(lamp.key!==key){key=lamp.key;tint.clear()}}
+ const px=(x,d)=>cam.w*.5+(x-cam.X)*cam.f/d,py=(d,e)=>cam.mid+(cam.eye-e)*cam.f/d+cam.f*d/12742000;
+ function shade(c,k=1){
+  const id=c+k;let v=tint.get(id);if(v)return v;
+  const q=parseInt(c.slice(1),16),m=(b,i)=>R(lamp.channel(min(255,b*k),i));
+  v='#'+((1<<24)|m(q>>16,0)<<16|m(q>>8&255,1)<<8|m(q&255,2)).toString(16).slice(1);tint.set(id,v);return v
+ }
+ // Hard-edged scanline polygon from world points [x,d,e,…].
+ function face(color,p,k=1){
+  const n_=p.length/3,sx=[],sy=[];let lo=1e9,hi=-1e9;
+  for(let i=0;i<n_;i++){const d=max(1,p[i*3+1]);sx.push(px(p[i*3],d));sy.push(py(d,p[i*3+2]));lo=min(lo,sy[i]);hi=max(hi,sy[i])}
+  if(hi<0||lo>cam.h||hi-lo<.35)return;g.fillStyle=shade(color,k);
+  for(let y=max(0,R(lo));y<min(cam.h,max(R(lo)+1,R(hi)));y++){
+   const c=y+.5,xs=[];
+   for(let i=0;i<n_;i++){const j=(i+1)%n_;if((sy[i]>c)!==(sy[j]>c))xs.push(sx[i]+(sx[j]-sx[i])*(c-sy[i])/(sy[j]-sy[i]))}
+   xs.sort((m,q)=>m-q);for(let i=1;i<xs.length;i+=2){const x0=R(xs[i-1]),x1=R(xs[i]);if(x1>0&&x0<cam.w)g.fillRect(x0,y,max(1,x1-x0),1)}
+  }
+ }
+ // Box: front face at d, extends back by l. o={x,d,w,l,h,e:0,front,side,top}
+ function box(o){
+  const e=o.e||0,x0=o.x-o.w/2,x1=o.x+o.w/2,d1=o.d+o.l,t=e+o.h;
+  if(cam.eye>t)face(o.top,[x0,o.d,t,x1,o.d,t,x1,d1,t,x0,d1,t]);
+  if(cam.X<x0)face(o.side||o.front,[x0,o.d,e,x0,d1,e,x0,d1,t,x0,o.d,t],.86);
+  if(cam.X>x1)face(o.side||o.front,[x1,o.d,e,x1,d1,e,x1,d1,t,x1,o.d,t],.74);
+  if(o.front)face(o.front,[x0,o.d,e,x1,o.d,e,x1,o.d,t,x0,o.d,t])
+ }
+ // Gable roof with its ridge parallel to the flight path. The far slope shows once we fly above it.
+ function gable(o){
+  const e=o.e||0,v=o.eave||0,x0=o.x-o.w/2-v,x1=o.x+o.w/2+v,m=o.d+o.l/2,d1=o.d+o.l+v,d0=o.d-v,t=e+o.h;
+  if((cam.eye-t)/m>o.h/(o.l/2+v))face(o.back||o.roof,[x0,m,t,x1,m,t,x1,d1,e,x0,d1,e],.78);
+  if(cam.X<x0)face(o.wall||o.roof,[x0+v,o.d,e,x0+v,o.d+o.l,e,x0+v,m,t],.84);
+  if(cam.X>x1)face(o.wall||o.roof,[x1-v,o.d,e,x1-v,o.d+o.l,e,x1-v,m,t],.74);
+  face(o.roof,[x0,d0,e,x1,d0,e,x1,m,t,x0,m,t]);if(o.ridge)face(o.ridge,[x0,m,t,x1,m,t,x1,m,t+o.h*.09,x0,m,t+o.h*.09])
+ }
+ // Pyramid, hip or tent roof (r = 0) and truncated towers (r > 0).
+ function hip(o){
+  const e=o.e||0,x0=o.x-o.w/2,x1=o.x+o.w/2,d0=o.d,d1=o.d+o.l,m=o.d+o.l/2,t=e+o.h,q=(o.r||0)*o.w/2,u=(o.r||0)*o.l/2;
+  if(cam.eye>t)face(o.roof,[x0,d1,e,x1,d1,e,o.x+q,m+u,t,o.x-q,m+u,t],.72);
+  face(o.roof,[x0,d0,e,x0,d1,e,o.x-q,m+u,t,o.x-q,m-u,t],cam.X<o.x?1.04:.98);face(o.roof,[x1,d0,e,x1,d1,e,o.x+q,m+u,t,o.x+q,m-u,t],.70);
+  if(q&&cam.eye>t)face(o.top||o.roof,[o.x-q,m-u,t,o.x+q,m-u,t,o.x+q,m+u,t,o.x-q,m+u,t],1.1);
+  face(o.roof,[x0,d0,e,x1,d0,e,o.x+q,m-u,t,o.x-q,m-u,t],.9)
+ }
+ // Lathe for domes, towers, tanks, salt cones and tree crowns: profile=[radius,height,…] bottom to top.
+ function lathe(o){
+  const e=o.e||0,p=o.profile,N=12;
+  for(let i=0;i+3<p.length;i+=2){
+   const r0=p[i],h0=p[i+1],r1=p[i+2],h1=p[i+3];
+   for(let j=N-1;j>=0;j--){
+    // back to front; light comes from the upper left
+    const s=j&1?1:-1,q=j>>1,u=PI/2+s*(q+.5)*2*PI/N,u0=u-PI/N,u1=u+PI/N;
+    const P=(ang,r,h)=>[o.x+cos(ang)*r,o.d+o.r0-sin(ang)*r,e+h];
+    face(o.color,[...P(u0,r0,h0),...P(u1,r0,h0),...P(u1,r1,h1),...P(u0,r1,h1)],.80-.24*cos(u)+.10*sin(u))
+   }
+  }
+  const l=p.length;if(p[l-2]>.02&&cam.eye>e+p[l-1]){const c=[];for(let j=0;j<N;j++)c.push(o.x+cos(j/N*2*PI)*p[l-2],o.d+o.r0+sin(j/N*2*PI)*p[l-2],e+p[l-1]);face(o.top||o.color,c,1.12)}
+ }
+ // Gives an upright sprite its missing top: a strip of the given depth above its painted front.
+ // Use it for vehicles and animals; body=[x offset, width, height, depth, colour, …] in metres, back to front.
+ function tops(x,d,parts){for(let i=0;i<parts.length;i+=5){const [ox,w_,h,l,c]=parts.slice(i,i+5);if(cam.eye>h)face(c,[x+ox-w_/2,d,h,x+ox+w_/2,d,h,x+ox+w_/2*.86,d+l,h*.97,x+ox-w_/2*.86,d+l,h*.97])}}
+ return {begin,face,box,gable,hip,lathe,tops,px,py,shade}
+}
+
+return Object.freeze({sat,sm,mix,rand,n,lod,hex,canvas,light,abgr,mixInk,atlas,art,solids,speed:100/3.6,diameter:12742000});
 })();

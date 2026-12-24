@@ -470,7 +470,7 @@ const ground=d=>mid+eye*f/d;
 function put(name,frame,xw,d,size,{flip=false,lift=0,alpha=1,unit=100,front=false,dx=0}={}){
  const k=f/d,spec=size*k/unit,sx=w*.5+(xw-X)*k+dx;
  if(sx<-170||sx>w+170)return;
- list.push({name,frame,d,sx,sy:ground(d),k,px:spec,flip,lift:lift*k,alpha,front})
+ list.push({name,frame,d,xw,size,sx,sy:ground(d),k,px:spec,flip,lift:lift*k,alpha,front})
 }
 const HEIGHT={flamingo:112,flamfly:112,cactus:114,cone:104,llama:124,cholita:112,worker:112,jeep:62,loco:62,flags:104};
 function render(c,o,down){
@@ -479,6 +479,17 @@ function render(c,o,down){
  const x=R(o.sx-s.ax);
  if(!down)c.drawImage(s,x,R(o.sy-o.lift-s.ay));
  else{c.save();c.translate(0,R(o.sy+o.lift+s.ay));c.scale(1,-1);c.drawImage(s,x,0);c.restore()}
+}
+// Backs, bonnets and roofs that open up while climbing: [x, width, height, depth, colour] in metres.
+const V=K.solids(),TOPS={
+ jeep:[1.55,1.5,1.46,1.7,'#ee7a5a',-.62,2.75,2.42,1.6,'#f6e6cf',-.9,1.0,2.92,1.2,'#2f5f8c',.05,.55,2.9,1.2,'#c78a3a',.7,.6,2.92,1.2,'#3f7a5a'],
+ loco:[-6.1,3.2,3.45,2.5,'#16110f',-2.8,3.2,4.95,2.7,'#9a4f2a',2.2,7.2,3.7,1.7,'#c26f38',4.8,1.0,5.2,.9,'#16110f'],
+ llama:[-.18,1.1,1.36,.46,'#c22f3c',.62,.2,1.92,.18,'#d3ab7c'],flamingo:[-.03,.46,1.0,.30,'#f7aca2']};
+function crown(c,o){
+ const p=TOPS[o.name];if(!p||eye<2.6||o.k<1.2)return;
+ const q=o.name==='jeep'?o.size/4.9:o.name==='loco'?o.size/9.2:o.name==='llama'?o.size/1.95:o.size/1.42,m=o.flip?-1:1,e=[];
+ for(let i=0;i<p.length;i+=5)e.push(p[i]*q*m,p[i+1]*q,p[i+2]*q,p[i+3]*q,p[i+4]);
+ c.globalAlpha=o.alpha;V.begin(c,{w,h,mid,f,eye,X},lamp);V.tops(o.xw,o.d,e)
 }
 function flamingos(vis){
  // Loose colonies, walking and feeding. Birds close to the flight path run and take off.
@@ -507,7 +518,7 @@ function flamingos(vis){
  const Q=34,far=w*.5*210/f+20;
  for(let i=F((X-far)/Q);i<=(X+far)/Q;i++)for(let j=0;j<6;j++){
   const s=i*733+j*91;if(n(i*Q,40,260)<-.12||rand(s)<.25)continue;
-  put('flamingo',rand(s+1)<.5?8+(F(t*1.7+j)&3):F(rand(s+2)*7),i*Q+rand(s+3)*Q,95+rand(s+4)*120,1.5,{flip:rand(s+5)<.5,alpha:vis})
+  put('flamingo',rand(s+1)<.5?8+(F(t*1.7+j)&3):F(rand(s+2)*7),i*Q+rand(s+3)*Q,95+rand(s+4)*150,1.5,{flip:rand(s+5)<.5,alpha:vis})
  }
  // A flock joins the glider for a while, skimming its own reflection.
  const cycle=48,q=mod(t+4,cycle),on=sm(0,7,q)*(1-sm(30,38,q));
@@ -535,6 +546,13 @@ function scenes(vis){
    for(let j=0;j<8;j++)put('llama',8*F(rand(s+j)*4)+(F(t*8+j*3)&7),cx+9-j*3+step+rand(s+j*3)*.8,d+rand(s+j*7)*3,1.95,{alpha:vis})
   }else if(kind===2)put('loco',0,cx,58,9.2,{alpha:vis});
   else{put('flags',F(t*7)%6,cx,64,6.4,{alpha:vis});put('flags',F(t*7+3)%6,cx+9,71,6,{alpha:vis})}
+ }
+ // The same work goes on far across the salt and stays in view while the glider climbs.
+ const L=190,wide=w*.5*640/f+80;
+ for(let i=F((X-wide)/L);i<=F((X+wide)/L);i++){
+  const s=i*1217+11,d=150+rand(s)*470,x=i*L+rand(s+1)*L;if(rand(s+2)<.30||abs(x-X)>w*.5*d/f+60)continue;
+  if(rand(s+3)<.72){for(let b=0;b<14;b++)put('cone',b%6,x+(b%7)*8.2+rand(s+b)*2,d+F(b/7)*13,2.5,{alpha:vis});if(rand(s+4)>.4)put('jeep',0,x+30,d+6,4.9,{alpha:vis})}
+  else for(let b=0;b<4;b++)put('jeep',F(t*14+b)&3,x+t*9-F(t*9/L)*L+b*15,d+b,4.9,{alpha:vis})
  }
  // Touring jeep that keeps the glider company, wheels throwing brine.
  const c=74,q=mod(t-26,c);
@@ -596,18 +614,18 @@ function scene(out,W,H,alt,time,s,weather={}){
  // Dust-free high desert air: a thin bright rim along the horizon.
  const glow=(1-lamp.night)*(1-lamp.cover)*(1-sm(900,7200,z));
  if(glow>.01){
-  const y=H*midAt(z),v=out.createLinearGradient(0,y*.35,0,y);
+  const y=(mid+2*f*sqrt(eye/diam))*H/h+1,v=out.createLinearGradient(0,y*.35,0,y);
   v.addColorStop(0,'rgba(214,236,250,0)');v.addColorStop(1,lamp.dusk>.2?'rgba(255,206,170,.62)':'rgba(236,247,250,.66)');
   out.globalAlpha=glow;out.fillStyle=v;out.fillRect(0,0,W,C(y));out.globalAlpha=1
  }
  out.drawImage(buf,0,0,W,H);out.restore();
  WindClouds.draw(out,W,H,z,s,id,t,we.wind||0);
- const vis=1-sm(70,190,z);
- if(vis>0){flamingos(1-sm(45,130,z));scenes(vis);list=list.filter(o=>o.alpha>.02).sort((a,b)=>b.d-a.d)}
+ const vis=1-sm(150,300,z);
+ if(vis>0){flamingos(1-sm(60,150,z));scenes(vis);list=list.filter(o=>o.alpha>.02).sort((a,b)=>b.d-a.d)}
  if(z<8200)reflections(out,W,H);
  if(vis>0){
   const c=layer.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);
-  for(const o of list)if(!o.front)render(c,o,false);
+  for(const o of list)if(!o.front){render(c,o,false);if(!o.lift)crown(c,o)}
   drawSpray(c,vis);c.globalAlpha=1;
   // Rings where birds feed and walk.
   c.fillStyle=lamp.night>.5?'#6f86ac':'#ffffff';
