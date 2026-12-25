@@ -1230,18 +1230,40 @@ async function viewSystem(){
    await renderGem();
   }else if(tab==='rec'){
    const d=await api('recovery192',{},true);if(tok!==epoch)return;
+   const bySt=Object.fromEntries((d.recovery||[]).map(r=>[r.state,Number(r.n)||0]));
+   const recOk=bySt.recovered||0,recFail=bySt.permanent||0,recDec=recOk+recFail;
+   const recPct=recDec?Math.round(recOk/recDec*1000)/10:null;
+   const recTone=recPct==null?'':recPct>=50?'green':recPct>=20?'amber':'red';
+   const recOpen=(bySt.queued||0)+(bySt.scheduled||0);
+   const stOrder=['recovered','permanent','queued','scheduled','skipped'];
    host.replaceChildren(
     h('div',{class:'kpi-grid'},
+     h('div',{class:'kpi '+recTone},h('div',{class:'kpi-lbl',text:'Recovery-Erfolgsquote'}),h('div',{class:'kpi-val',text:recPct!=null?recPct+' %':'–'}),h('div',{class:'kpi-sub',text:num(recOk)+' gerettet · '+num(recFail)+' gescheitert'})),
+     h('div',{class:'kpi'},h('div',{class:'kpi-lbl',text:'Recovery offen'}),h('div',{class:'kpi-val',text:num(recOpen)}),h('div',{class:'kpi-sub',text:num(bySt.queued||0)+' wartend · '+num(bySt.scheduled||0)+' eingeplant'})),
      h('div',{class:'kpi green'},h('div',{class:'kpi-lbl',text:'Cache-Fragen'}),h('div',{class:'kpi-val',text:num(d.prepared?.questions||0)}),h('div',{class:'kpi-sub',text:num(d.prepared?.answers||0)+' Antworten'})),
-     h('div',{class:'kpi amber'},h('div',{class:'kpi-lbl',text:'Offene Legacy-Reviews'}),h('div',{class:'kpi-val',text:num(d.legacyReviews||0)}),h('div',{class:'kpi-sub',text:'Überführbar in Recovery'})),
-     ...((d.recovery||[]).slice(0,2).map(r=>h('div',{class:'kpi'},h('div',{class:'kpi-lbl',text:STATE_LABELS[r.state]||r.state}),h('div',{class:'kpi-val',text:num(r.n)}))))
+     h('div',{class:'kpi amber'},h('div',{class:'kpi-lbl',text:'Offene Legacy-Reviews'}),h('div',{class:'kpi-val',text:num(d.legacyReviews||0)}),h('div',{class:'kpi-sub',text:num(bySt.skipped||0)+' übersprungen'}))
     ),
     h('div',{class:'card'},
-     h('div',{class:'card-h'},h('h3',{text:'Recovery & Nachtproduktion'}),h('div',{class:'row'},
-      d.legacyReviews>0&&btn('Legacy-Reviews in Recovery übernehmen',async()=>{if(!confirm('Alle offenen Quarantäne-Reviews in Recovery überführen?'))return;await api('transferReviews1921');toast('Überführt.','ok');await loadTab()},'primary sm'),
-      btn('Aktualisieren',loadTab,'sm')
+     h('div',{class:'card-h'},h('div',{},h('h3',{text:'Recovery-Bilanz gesamt'}),h('p',{text:recDec?num(recDec)+' abgeschlossene Recoveries (Gerettet vs. Endgültige Quarantäne)':'Noch keine abgeschlossenen Recoveries.'})),btn('Aktualisieren',loadTab,'sm')),
+     h('div',{class:'bar '+(recTone||'green'),style:{height:'10px',marginBottom:'14px'}},h('i',{style:{width:(recPct||0)+'%'}})),
+     mkTable([
+      {label:'Status',render:r=>STATE_LABELS[r.state]||r.state},
+      {label:'Anzahl',render:r=>h('span',{class:'mono',text:num(r.n)})},
+      {label:'Anteil (abgeschlossen)',render:r=>r.state==='recovered'||r.state==='permanent'?(recDec?((r.n/recDec*100).toFixed(1)+' %'):'–'):'–'}
+     ],stOrder.map(s=>({state:s,n:bySt[s]||0})).filter(r=>r.n>0||r.state==='recovered'||r.state==='permanent'))
+    ),
+    h('div',{class:'card'},
+     h('div',{class:'card-h'},h('h3',{text:'Recovery & Nachtproduktion (Verlauf)'}),h('div',{class:'row'},
+      d.legacyReviews>0&&btn('Legacy-Reviews in Recovery übernehmen',async()=>{if(!confirm('Alle offenen Quarantäne-Reviews in Recovery überführen?'))return;await api('transferReviews1921');toast('Überführt.','ok');await loadTab()},'primary sm')
      )),
-     mkTable([{label:'Tag',key:'day'},{label:'Art',render:r=>KIND_LABELS[r.kind]||r.kind},{label:'Verarbeitet',key:'processed'},{label:'Freigegeben',key:'passed'},{label:'Quarantäne',key:'quarantine'}],d.nights||[])
+     mkTable([
+      {label:'Tag',key:'day'},
+      {label:'Art',render:r=>KIND_LABELS[r.kind]||r.kind},
+      {label:'Verarbeitet',key:'processed'},
+      {label:'Freigegeben',key:'passed'},
+      {label:'Quarantäne',key:'quarantine'},
+      {label:'Quote',render:r=>r.processed?pill(Math.round((Number(r.passed)||0)/r.processed*100)+' %',(Number(r.passed)||0)/r.processed>=0.5?'green':(Number(r.passed)||0)/r.processed>=0.2?'amber':'red'):'–'}
+     ],d.nights||[])
     ),
     h('div',{class:'card'},h('div',{class:'card-h'},h('h3',{text:'KI-Anbieter (Worker-Status)'})),mkTable([{label:'Anbieter',key:'provider'},{label:'Modell',key:'model'},{label:'Status',render:r=>pill(r.state,r.state==='available'?'green':r.state==='cooldown'?'amber':'')},{label:'OK / Fehler',render:r=>r.successes+' / '+r.failures}],d.providers||[]))
    );
