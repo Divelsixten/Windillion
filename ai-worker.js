@@ -809,27 +809,59 @@ async function requestGeminiDecision0415(env,dec,inputObj,questions){
  }finally{st.inflight--}
 }
 const GEMINI_DECISION_RARITY_INSTRUCTIONS0415='Assuming the answer is valid for this trivia question, how rare is this answer among 100000 adults worldwide asked spontaneously with 25 seconds and no research? Ignore typos, misspellings, and language variants—always score the rarity of the intended real entity (e.g. "roley" = "Rolex", "ice hoycke" = "ice hockey"). If the question asks for a general type, concept, profession, tool, or place type (not a specific named entity), score the underlying common category—never boost rarity just because the player added a brand name, specific location, or qualifier (e.g. "DeWalt screwdriver" = "screwdriver", "Galle Beach" = "beach", "Rega paramedic" = "paramedic").';
-const SCORING_GAMMA_DEFAULT206=1.15;
-let scoringCalCache206={gamma:SCORING_GAMMA_DEFAULT206,at:0};
-async function getScoringGamma206(env,force=false){
- if(!force&&Date.now()-scoringCalCache206.at<30000)return scoringCalCache206.gamma;
- const db=env?.POOL;if(!db)return scoringCalCache206.gamma;
- try{
-  const row=await query(db,'SELECT gamma FROM scoringCal206 WHERE k=1').first();
-  const g=Number(row?.gamma);
-  scoringCalCache206={gamma:Number.isFinite(g)&&g>=0.65&&g<=1.80?g:SCORING_GAMMA_DEFAULT206,at:Date.now()};
- }catch{scoringCalCache206.at=Date.now()}
- return scoringCalCache206.gamma;
+const SCORING_BINS206=20;
+const zeroCurve206=()=>Array(SCORING_BINS206).fill(0);
+let scoringCurveCache206={offsets:zeroCurve206(),at:0};
+function cleanCurve206(arr){
+ if(!Array.isArray(arr)||arr.length!==SCORING_BINS206)return zeroCurve206();
+ return arr.map(v=>{const n=Number(v);return Number.isFinite(n)?Math.max(-30,Math.min(30,+n.toFixed(2))):0});
 }
-function decisionRarityEstimate0415(req,scoreAns,source,gamma=SCORING_GAMMA_DEFAULT206){
+function nudgeCurve206(offsets,score,dir){
+ const out=cleanCurve206(offsets);
+ if(dir==='reset')return zeroCurve206();
+ const delta=dir==='higher'?4:dir==='lower'?-4:0;
+ if(!delta)return out;
+ const center=Math.max(5,Math.min(100,Number(score)||50));
+ for(let i=0;i<SCORING_BINS206;i++){
+  const bin=(i+1)*5,w=Math.exp(-Math.pow((bin-center)/14,2));
+  out[i]=Math.max(-30,Math.min(30,+(out[i]+delta*w).toFixed(2)));
+ }
+ // Keep effective curve monotonic so a rarer answer never scores below a more common one.
+ for(let i=1;i<SCORING_BINS206;i++){
+  const prev=(i)*5+out[i-1],cur=(i+1)*5+out[i];
+  if(cur<prev)out[i]=+(prev-(i+1)*5).toFixed(2);
+ }
+ return out;
+}
+function applyCurve206(baseScore,offsets){
+ const i=Math.max(0,Math.min(SCORING_BINS206-1,Math.round((Number(baseScore)||5)/5)-1));
+ const adj=(Number(baseScore)||5)+(offsets?.[i]||0);
+ return Math.max(5,Math.min(100,5*Math.round(adj/5)));
+}
+async function getScoringCurve206(env,force=false){
+ if(!force&&Date.now()-scoringCurveCache206.at<30000)return scoringCurveCache206.offsets;
+ const db=env?.POOL;if(!db)return scoringCurveCache206.offsets;
+ try{
+  const row=await query(db,'SELECT data FROM scoringCurve206 WHERE k=1').first();
+  scoringCurveCache206={offsets:row?.data?cleanCurve206(JSON.parse(row.data)):zeroCurve206(),at:Date.now()};
+ }catch{scoringCurveCache206.at=Date.now()}
+ return scoringCurveCache206.offsets;
+}
+function decisionRarityEstimate0415(req,scoreAns,source,offsets=null){
  if(!scoreAns||(scoreAns.type&&scoreAns.type!=='score')||!Number.isFinite(scoreAns.score))return null;
- // Decision-2 expected values cluster in ~2.2..8.9; admin-tunable convex curve (u^gamma) lets admin shift scoring live.
- const g=Number.isFinite(gamma)&&gamma>=0.65&&gamma<=1.80?gamma:SCORING_GAMMA_DEFAULT206;
+ // Decision-2 expected values cluster in ~2.2..8.9; per-bracket admin offsets (5..100) tune each region smoothly.
  const u=Math.max(0,Math.min(1,(scoreAns.score-2.2)/6.7));
- const norm=Math.pow(u,g);
+ const norm=Math.pow(u,1.15);
  const anyCount=Math.round(90000*Math.pow(0.10,norm));
  const choicePct=Number((32*Math.pow(0.0028,norm)).toFixed(4));
- try{return estimate047(req,Math.max(50,anyCount),Math.max(0.01,choicePct),source);}catch{return null;}
+ try{
+  const est=estimate047(req,Math.max(50,anyCount),Math.max(0.01,choicePct),source);
+  if(Array.isArray(offsets)&&offsets.length===SCORING_BINS206){
+   est.score=applyCurve206(est.score,offsets);
+   est.exceptional=est.score===100;
+  }
+  return est;
+ }catch{return null;}
 }
 async function geminiDecisionPrecheck0415(req,env,data,solo){
  const dec=geminiDecisionConfig0415(env);
@@ -852,14 +884,14 @@ async function geminiDecisionPrecheck0415(req,env,data,solo){
    criteria:GEMINI_DECISION_RARITY_CRITERIA0415
   };
  }
- const [answers,gamma]=await Promise.all([requestGeminiDecision0415(env,dec,data,questions),solo&&dec.soloRarity?getScoringGamma206(env):Promise.resolve(SCORING_GAMMA_DEFAULT206)]);
+ const [answers,offsets]=await Promise.all([requestGeminiDecision0415(env,dec,data,questions),solo&&dec.soloRarity?getScoringCurve206(env):Promise.resolve(null)]);
  const ms=Date.now()-started;
  if(!answers)return {decisionCheck:{model:dec.model,valid_pct:null,verdict:'error',ms},hit:null,rarityEstimate:null};
  const v=answers.is_valid;
  if(!v||(v.type&&v.type!=='noul')||!Number.isFinite(v.noul))return {decisionCheck:{model:dec.model,valid_pct:null,verdict:'error',ms},hit:null,rarityEstimate:null};
  const pValid=v.noul,valid_pct=Math.round(pValid*1000)/10;
  const source={provider:'Gemini',model:dec.model};
- const rarityEstimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source,gamma):null;
+ const rarityEstimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source,offsets):null;
  // Clear false (<= 50% by default): skip gemini-helium completely.
  if(pValid<=dec.rejectMax){
   const decisionCheck={model:dec.model,valid_pct,verdict:'reject',ms};
@@ -2078,16 +2110,16 @@ async function account20(request,env,ip){const db=env.POOL;await init20(db);if(!
  if(op==='import')return fail('Import nur in Ground Control',410);
  if(op==='tuneScoring206'){
   if(!['higher','lower','reset','get'].includes(d.dir))return fail('Richtung ungültig');
-  await query(db,'CREATE TABLE IF NOT EXISTS scoringCal206(k INTEGER PRIMARY KEY,gamma REAL NOT NULL,updated INTEGER NOT NULL)').run();
-  let g=await getScoringGamma206(env,true);
-  if(d.dir==='higher')g=Math.max(0.65,+(g-0.06).toFixed(2));
-  else if(d.dir==='lower')g=Math.min(1.80,+(g+0.06).toFixed(2));
-  else if(d.dir==='reset')g=SCORING_GAMMA_DEFAULT206;
+  await query(db,'CREATE TABLE IF NOT EXISTS scoringCurve206(k INTEGER PRIMARY KEY,data TEXT NOT NULL,updated INTEGER NOT NULL)').run();
+  let offsets=await getScoringCurve206(env,true);
+  const sc=Math.max(5,Math.min(100,5*Math.round((Number(d.score)||50)/5)));
   if(d.dir!=='get'){
-   await query(db,'INSERT INTO scoringCal206(k,gamma,updated) VALUES(1,?,?) ON CONFLICT(k) DO UPDATE SET gamma=excluded.gamma,updated=excluded.updated',g,now).run();
-   scoringCalCache206={gamma:g,at:now};
+   offsets=nudgeCurve206(offsets,sc,d.dir);
+   await query(db,'INSERT INTO scoringCurve206(k,data,updated) VALUES(1,?,?) ON CONFLICT(k) DO UPDATE SET data=excluded.data,updated=excluded.updated',JSON.stringify(offsets),now).run();
+   scoringCurveCache206={offsets,at:now};
   }
-  return respond({ok:true,gamma:g});
+  const idx=Math.max(0,Math.min(SCORING_BINS206-1,Math.round(sc/5)-1));
+  return respond({ok:true,score:sc,offset:offsets[idx],offsets});
  }
  return fail('Unbekannte Aktion',404)
 }

@@ -533,7 +533,7 @@ function createMockDb() {
     crypto: globalThis.crypto, fetch: async () => new Response('{}', { status: 200 }), AbortSignal, setTimeout, clearTimeout,
     Date, Math, JSON, Object, Array, Map, Set, Number, String, Boolean, Error, SyntaxError, RegExp, Promise, Uint8Array, Intl, btoa, atob
   });
-  vm.runInContext(aiSrc.replace(/\bexport default\s*\{/, 'const __aiw={') + '\n;globalThis.__AI={geminiDecisionConfig0415,decisionRarityEstimate0415};', aiCtx);
+  vm.runInContext(aiSrc.replace(/\bexport default\s*\{/, 'const __aiw={') + '\n;globalThis.__AI={geminiDecisionConfig0415,decisionRarityEstimate0415,nudgeCurve206,applyCurve206};', aiCtx);
   const decCfg = aiCtx.__AI.geminiDecisionConfig0415({ GEMINI_API_KEY: 'gm-test' });
   assert.strictEqual(decCfg.rejectMax, 0.30, 'Default rejectMax must be 0.30');
   assert.strictEqual(decCfg.acceptMin, 0.80, 'Default acceptMin must be 0.80');
@@ -541,15 +541,20 @@ function createMockDb() {
   const fakeSrc = { provider: 'Gemini', model: 'gemini-decision-2' };
   const sLow = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 2.1 }, fakeSrc);
   const sObvious = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 3.0 }, fakeSrc);
-  const sMidLowG = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 5.5 }, fakeSrc, 0.85);
-  const sMidHighG = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 5.5 }, fakeSrc, 1.45);
   const sMax = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 8.85 }, fakeSrc);
   assert.strictEqual(sLow.score, 5, 'Very obvious decision-2 score (<=2.2) must map to 5');
   assert(sObvious.score >= 5 && sObvious.score <= 15, `Obvious answer (3.0/9) expected 5..15, got ${sObvious.score}`);
-  assert(sMidLowG.score > sMidHighG.score, `Lower gamma (${sMidLowG.score}) must score higher than higher gamma (${sMidHighG.score})`);
   assert.strictEqual(sMax.score, 100, 'Truly obscure decision-2 score (>=8.75/9) must reach 100 Windillion');
   assert.strictEqual(sMax.exceptional, true, '100-point decision-2 score must set exceptional=true');
-  console.log('OK · 7b/7c. Dual AMD DeepSeek routing, 50%/80% decision thresholds & 5..100 rarity curve verified');
+  // Per-bracket Gaussian curve: nudging "higher" twice at 20 lifts 20 without changing 90, and preserves monotonicity.
+  let curve = aiCtx.__AI.nudgeCurve206(null, 20, 'higher');
+  curve = aiCtx.__AI.nudgeCurve206(curve, 20, 'higher');
+  assert(aiCtx.__AI.applyCurve206(20, curve) > 20, 'Nudging higher at 20 must raise 20-bracket');
+  assert.strictEqual(aiCtx.__AI.applyCurve206(90, curve), 90, 'Nudging at 20 must not affect 90-bracket');
+  for (let b = 10; b <= 100; b += 5) {
+    assert(aiCtx.__AI.applyCurve206(b, curve) >= aiCtx.__AI.applyCurve206(b - 5, curve), 'Scoring curve must remain monotonic');
+  }
+  console.log('OK · 7b/7c. Dual AMD DeepSeek routing, 30%/80% decision thresholds & 5..100 per-bracket curve verified');
 
   // =========================================================================
   // 8. Prompt size before vs after measurement on representative local batches

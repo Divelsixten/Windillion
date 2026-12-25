@@ -70,7 +70,7 @@ window.v17ExportLast=()=>{const r=window.lastV17Review;if(!r){alert(window.gameL
    b.onclick=async()=>{
     if(!dir){info.textContent='Passt ✓';return}
     b.disabled=true;
-    try{const r=await window.W20.api('tuneScoring206',{dir});info.textContent=(dir==='higher'?'Höher ↑':dir==='lower'?'Tiefer ↓':'Reset')+' (γ '+r.gamma+')';if(cb)cb(r)}
+    try{const r=await window.W20.api('tuneScoring206',{dir,score:entry.score});info.textContent=dir==='reset'?'Reset (0 Pkt.)':`${r.score}er-Bereich: ${r.offset>0?'+':''}${r.offset} Pkt.`;if(cb)cb(r)}
     catch(e){info.textContent=e.message||'Fehler'}finally{b.disabled=false}
    };
    return b;
