@@ -810,10 +810,10 @@ async function requestGeminiDecision0415(env,dec,inputObj,questions){
 }
 function decisionRarityEstimate0415(req,scoreAns,source){
  if(!scoreAns||(scoreAns.type&&scoreAns.type!=='score')||!Number.isFinite(scoreAns.score))return null;
- const norm=Math.max(0,Math.min(1,scoreAns.score/(GEMINI_DECISION_RARITY_CRITERIA0415.length-1)));
- // Map calibrated 0..1 rarity rubric smoothly onto global spontaneous frequency estimates.
- const anyCount=Math.round(85000*Math.pow(0.14,norm));
- const choicePct=Number((34*Math.pow(0.0045,norm)).toFixed(4));
+ // Decision-2 returns an expected value over 10 levels (0..9) that clusters in ~1.6..8.0; stretch onto 0..1 so 5..100 (incl. Windillion 100) are reachable.
+ const norm=Math.max(0,Math.min(1,(scoreAns.score-1.6)/6.4));
+ const anyCount=Math.round(90000*Math.pow(0.10,norm));
+ const choicePct=Number((32*Math.pow(0.0028,norm)).toFixed(4));
  try{return estimate047(req,Math.max(50,anyCount),Math.max(0.01,choicePct),source);}catch{return null;}
 }
 async function geminiDecisionPrecheck0415(req,env,data,solo){

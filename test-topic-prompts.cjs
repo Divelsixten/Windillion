@@ -533,11 +533,20 @@ function createMockDb() {
     crypto: globalThis.crypto, fetch: async () => new Response('{}', { status: 200 }), AbortSignal, setTimeout, clearTimeout,
     Date, Math, JSON, Object, Array, Map, Set, Number, String, Boolean, Error, SyntaxError, RegExp, Promise, Uint8Array, Intl, btoa, atob
   });
-  vm.runInContext(aiSrc.replace(/\bexport default\s*\{/, 'const __aiw={') + '\n;globalThis.__AI={geminiDecisionConfig0415};', aiCtx);
+  vm.runInContext(aiSrc.replace(/\bexport default\s*\{/, 'const __aiw={') + '\n;globalThis.__AI={geminiDecisionConfig0415,decisionRarityEstimate0415};', aiCtx);
   const decCfg = aiCtx.__AI.geminiDecisionConfig0415({ GEMINI_API_KEY: 'gm-test' });
   assert.strictEqual(decCfg.rejectMax, 0.50, 'Default rejectMax must be 0.50');
   assert.strictEqual(decCfg.acceptMin, 0.80, 'Default acceptMin must be 0.80');
-  console.log('OK · 7b/7c. Dual AMD DeepSeek routing & ai-worker 50%/80% decision thresholds verified');
+  const fakeReq = { user: { lang: 'de', category: 'Test', answer: 'X' } };
+  const fakeSrc = { provider: 'Gemini', model: 'gemini-decision-2' };
+  const sLow = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 1.5 }, fakeSrc);
+  const sMid = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 4.63 }, fakeSrc);
+  const sMax = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 8.1 }, fakeSrc);
+  assert.strictEqual(sLow.score, 5, 'Obvious decision-2 score must map to 5');
+  assert.strictEqual(sMid.score, 50, 'Mid-range decision-2 score must map to 50');
+  assert.strictEqual(sMax.score, 100, 'Obscure decision-2 score (>=8.0) must reach 100 Windillion');
+  assert.strictEqual(sMax.exceptional, true, '100-point decision-2 score must set exceptional=true');
+  console.log('OK · 7b/7c. Dual AMD DeepSeek routing, 50%/80% decision thresholds & 5..100 rarity curve verified');
 
   // =========================================================================
   // 8. Prompt size before vs after measurement on representative local batches
