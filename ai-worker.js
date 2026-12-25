@@ -681,7 +681,7 @@ function geminiDecisionConfig0415(env){
  const rawModel=typeof env.GEMINI_DECISION_MODEL==='string'&&env.GEMINI_DECISION_MODEL.trim()?env.GEMINI_DECISION_MODEL.trim().replace(/^models\//,''):GEMINI_DECISION_MODEL0415;
  if(!/^[a-z0-9._-]{3,80}$/i.test(rawModel))return null;
  const num=(v,def,lo,hi)=>{const n=Number(v);return Number.isFinite(n)&&n>=lo&&n<=hi?n:def;};
- const rejectMax=num(env.GEMINI_DECISION_REJECT_MAX,0.50,0.01,0.75);
+ const rejectMax=num(env.GEMINI_DECISION_REJECT_MAX,0.30,0.01,0.75);
  const acceptMin=Math.max(rejectMax+0.05,num(env.GEMINI_DECISION_ACCEPT_MIN,0.80,0.50,0.99));
  return {
   model:rawModel,
@@ -811,9 +811,9 @@ async function requestGeminiDecision0415(env,dec,inputObj,questions){
 const GEMINI_DECISION_RARITY_INSTRUCTIONS0415='Assuming the answer is valid for this trivia question, how rare is this answer among 100000 adults worldwide asked spontaneously with 25 seconds and no research? If the question asks for a general type, concept, profession, tool, or place type (not a specific named entity), score the underlying common category—never boost rarity just because the player added a brand name, specific location, or qualifier (e.g. "DeWalt screwdriver" = "screwdriver", "Galle Beach" = "beach", "Rega paramedic" = "paramedic").';
 function decisionRarityEstimate0415(req,scoreAns,source){
  if(!scoreAns||(scoreAns.type&&scoreAns.type!=='score')||!Number.isFinite(scoreAns.score))return null;
- // Decision-2 expected values cluster in ~1.6..8.9; convex curve (u^1.25) keeps 85-95 distinct and reserves 100 for >=8.75/9.
- const u=Math.max(0,Math.min(1,(scoreAns.score-1.6)/7.3));
- const norm=Math.pow(u,1.25);
+ // Decision-2 expected values cluster in ~2.6..8.9; convex curve (u^1.4) keeps obvious answers at 5-15 and reserves 100 for >=8.75/9.
+ const u=Math.max(0,Math.min(1,(scoreAns.score-2.6)/6.3));
+ const norm=Math.pow(u,1.4);
  const anyCount=Math.round(90000*Math.pow(0.10,norm));
  const choicePct=Number((32*Math.pow(0.0028,norm)).toFixed(4));
  try{return estimate047(req,Math.max(50,anyCount),Math.max(0.01,choicePct),source);}catch{return null;}
