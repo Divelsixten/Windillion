@@ -57,4 +57,25 @@ window.v17ExportLast=()=>{const r=window.lastV17Review;if(!r){alert(window.gameL
   b.textContent=window.gameLanguage?.()==='en'?'Export all questions as JSON':'Alle Fragen als JSON exportieren';
   b.onclick=()=>window.windillionExportAll(players);return b
  };
+ window.windillionAdminTuneBar=entry=>{
+  if(!entry?.valid||window.W20?.profile?.()?.role!=='admin')return null;
+  const wrap=document.createElement('div');
+  wrap.className='windillion-admin-tune';
+  wrap.style.cssText='display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:10px 0 4px;font:11px/1.3 ui-monospace,monospace;opacity:.92';
+  const lbl=document.createElement('span');lbl.textContent='Admin-Skala:';lbl.style.opacity='.75';
+  const info=document.createElement('span');info.style.cssText='margin-left:4px;opacity:.8';
+  const mk=(text,dir,cb)=>{
+   const b=document.createElement('button');b.type='button';b.textContent=text;
+   b.style.cssText='font:inherit;font-size:11px;padding:3px 8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;border-radius:4px';
+   b.onclick=async()=>{
+    if(!dir){info.textContent='Passt ✓';return}
+    b.disabled=true;
+    try{const r=await window.W20.api('tuneScoring206',{dir});info.textContent=(dir==='higher'?'Höher ↑':dir==='lower'?'Tiefer ↓':'Reset')+' (γ '+r.gamma+')';if(cb)cb(r)}
+    catch(e){info.textContent=e.message||'Fehler'}finally{b.disabled=false}
+   };
+   return b;
+  };
+  wrap.append(lbl,mk('Zu tief ↑','higher'),mk('Passt ✓',null),mk('Zu hoch ↓','lower'),mk('Reset','reset'),info);
+  return wrap;
+ };
 })();

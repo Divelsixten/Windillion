@@ -809,11 +809,24 @@ async function requestGeminiDecision0415(env,dec,inputObj,questions){
  }finally{st.inflight--}
 }
 const GEMINI_DECISION_RARITY_INSTRUCTIONS0415='Assuming the answer is valid for this trivia question, how rare is this answer among 100000 adults worldwide asked spontaneously with 25 seconds and no research? Ignore typos, misspellings, and language variants—always score the rarity of the intended real entity (e.g. "roley" = "Rolex", "ice hoycke" = "ice hockey"). If the question asks for a general type, concept, profession, tool, or place type (not a specific named entity), score the underlying common category—never boost rarity just because the player added a brand name, specific location, or qualifier (e.g. "DeWalt screwdriver" = "screwdriver", "Galle Beach" = "beach", "Rega paramedic" = "paramedic").';
-function decisionRarityEstimate0415(req,scoreAns,source){
+const SCORING_GAMMA_DEFAULT206=1.15;
+let scoringCalCache206={gamma:SCORING_GAMMA_DEFAULT206,at:0};
+async function getScoringGamma206(env,force=false){
+ if(!force&&Date.now()-scoringCalCache206.at<30000)return scoringCalCache206.gamma;
+ const db=env?.POOL;if(!db)return scoringCalCache206.gamma;
+ try{
+  const row=await query(db,'SELECT gamma FROM scoringCal206 WHERE k=1').first();
+  const g=Number(row?.gamma);
+  scoringCalCache206={gamma:Number.isFinite(g)&&g>=0.65&&g<=1.80?g:SCORING_GAMMA_DEFAULT206,at:Date.now()};
+ }catch{scoringCalCache206.at=Date.now()}
+ return scoringCalCache206.gamma;
+}
+function decisionRarityEstimate0415(req,scoreAns,source,gamma=SCORING_GAMMA_DEFAULT206){
  if(!scoreAns||(scoreAns.type&&scoreAns.type!=='score')||!Number.isFinite(scoreAns.score))return null;
- // Decision-2 expected values cluster in ~2.6..8.9; convex curve (u^1.4) keeps obvious answers at 5-15 and reserves 100 for >=8.75/9.
- const u=Math.max(0,Math.min(1,(scoreAns.score-2.6)/6.3));
- const norm=Math.pow(u,1.4);
+ // Decision-2 expected values cluster in ~2.2..8.9; admin-tunable convex curve (u^gamma) lets admin shift scoring live.
+ const g=Number.isFinite(gamma)&&gamma>=0.65&&gamma<=1.80?gamma:SCORING_GAMMA_DEFAULT206;
+ const u=Math.max(0,Math.min(1,(scoreAns.score-2.2)/6.7));
+ const norm=Math.pow(u,g);
  const anyCount=Math.round(90000*Math.pow(0.10,norm));
  const choicePct=Number((32*Math.pow(0.0028,norm)).toFixed(4));
  try{return estimate047(req,Math.max(50,anyCount),Math.max(0.01,choicePct),source);}catch{return null;}
@@ -839,14 +852,14 @@ async function geminiDecisionPrecheck0415(req,env,data,solo){
    criteria:GEMINI_DECISION_RARITY_CRITERIA0415
   };
  }
- const answers=await requestGeminiDecision0415(env,dec,data,questions);
+ const [answers,gamma]=await Promise.all([requestGeminiDecision0415(env,dec,data,questions),solo&&dec.soloRarity?getScoringGamma206(env):Promise.resolve(SCORING_GAMMA_DEFAULT206)]);
  const ms=Date.now()-started;
  if(!answers)return {decisionCheck:{model:dec.model,valid_pct:null,verdict:'error',ms},hit:null,rarityEstimate:null};
  const v=answers.is_valid;
  if(!v||(v.type&&v.type!=='noul')||!Number.isFinite(v.noul))return {decisionCheck:{model:dec.model,valid_pct:null,verdict:'error',ms},hit:null,rarityEstimate:null};
  const pValid=v.noul,valid_pct=Math.round(pValid*1000)/10;
  const source={provider:'Gemini',model:dec.model};
- const rarityEstimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source):null;
+ const rarityEstimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source,gamma):null;
  // Clear false (<= 50% by default): skip gemini-helium completely.
  if(pValid<=dec.rejectMax){
   const decisionCheck={model:dec.model,valid_pct,verdict:'reject',ms};
@@ -2063,6 +2076,19 @@ async function account20(request,env,ip){const db=env.POOL;await init20(db);if(!
  if(op==='trashList')return respond({items:await rows(db,"SELECT id,topic,de,en FROM questions WHERE state='deleted' ORDER BY checked DESC LIMIT 100")});
  if(op==='question'){const q=await query(db,'SELECT id,topic,de,en,state,review FROM questions WHERE id=?',Number(d.q)).first();if(!q)return fail('Frage fehlt',404);return respond({question:q,prepared:JSON.parse((await query(db,'SELECT payload FROM prepared192 WHERE q=?',q.id).first())?.payload||'[]')})}
  if(op==='import')return fail('Import nur in Ground Control',410);
+ if(op==='tuneScoring206'){
+  if(!['higher','lower','reset','get'].includes(d.dir))return fail('Richtung ungültig');
+  await query(db,'CREATE TABLE IF NOT EXISTS scoringCal206(k INTEGER PRIMARY KEY,gamma REAL NOT NULL,updated INTEGER NOT NULL)').run();
+  let g=await getScoringGamma206(env,true);
+  if(d.dir==='higher')g=Math.max(0.65,+(g-0.06).toFixed(2));
+  else if(d.dir==='lower')g=Math.min(1.80,+(g+0.06).toFixed(2));
+  else if(d.dir==='reset')g=SCORING_GAMMA_DEFAULT206;
+  if(d.dir!=='get'){
+   await query(db,'INSERT INTO scoringCal206(k,gamma,updated) VALUES(1,?,?) ON CONFLICT(k) DO UPDATE SET gamma=excluded.gamma,updated=excluded.updated',g,now).run();
+   scoringCalCache206={gamma:g,at:now};
+  }
+  return respond({ok:true,gamma:g});
+ }
  return fail('Unbekannte Aktion',404)
 }
 async function import20(db,u,d){await init192(db);if(!Array.isArray(d.items)||!d.items.length||d.items.length>10)return respond({error:'1–10 Fragen je Anfrage'},400);const now=Date.now(),items=[],rejected=[],fps=new Set();for(const [i,x] of d.items.entries()){
