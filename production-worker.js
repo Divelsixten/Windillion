@@ -379,7 +379,7 @@ function nvDetail049(raw,key=''){
 async function nvRequest049(p,env,lane,body,thinking,timeout,signal,send=fetch){
  if(!env[p.key])throw Object.assign(Error('NVIDIA_API_KEY fehlt'),{status:401});
  if(nvRejectUntil049>Date.now())throw Object.assign(Error(nvReject049),{status:400,detail:nvReject049,wait:nvRejectUntil049-Date.now(),deferred1923:true});
- const started=Date.now(),order=[nvEncoding049,nvEncoding049==='template'?'effort':'template'];
+ const started=Date.now(),order=[nvEncoding049,...['template','effort','plain'].filter(x=>x!==nvEncoding049)];
  let failure;
  for(let i=0;i<order.length;i++){
   const left=timeout-(Date.now()-started);if(left<1000)break;
@@ -389,7 +389,7 @@ async function nvRequest049(p,env,lane,body,thinking,timeout,signal,send=fetch){
   const encoded={...body,max_tokens:Math.max(1,Math.min(32768,Math.trunc(body.max_tokens||16384))),stream:false};
   delete encoded.chat_template_kwargs;delete encoded.reasoning_effort;delete encoded.top_p;
   if(order[i]==='template')encoded.chat_template_kwargs={enable_thinking:!!thinking};
-  else encoded.reasoning_effort=thinking?'high':'none';
+  else if(order[i]==='effort')encoded.reasoning_effort=thinking?'high':'none';
   const r=await send(p.url,{method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+env[p.key],'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(encoded),signal:signal||AbortSignal.timeout(remain)});
   if(r.ok){nvEncoding049=order[i];nvRejectUntil049=0;return r}
   const detail=nvDetail049(await r.text(),env[p.key]);
@@ -1137,13 +1137,20 @@ async function config19(db,id){
  return c
 }
 const log19=(db,actor,action,detail)=>query(db,'INSERT INTO logs(at,actor,action,detail) VALUES(?,?,?,?)',Date.now(),actor,action,JSON.stringify(detail).slice(0,3500)).run();
+const NV_MODELS206=[
+ 'nvidia/nemotron-3-ultra-550b-a55b',
+ 'moonshotai/kimi-k3.1-pro',
+ 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+ 'nvidia/nemotron-3.5-lightning-30b-a3b'
+];
+const nvModelCooldown206=new Map();
 async function ask19(env,c,system,data,check){
  if(c.jobGuard)await c.jobGuard();
  const db=env.POOL,send=db.cronBudget?db.cronBudget.fetch.bind(db.cronBudget):fetch;
  const nv=routes.find(p=>p.id==='nvgen'),providers=nightSource047(env);
  const messages=buildAsk19Messages206(system,data);
- async function attempt(ds){
-  const model=ds?'DeepSeek-V4.1-Flash':nv.model,label=ds?'DeepSeek':'NVIDIA';
+ async function attempt(ds,modelOverride){
+  const model=ds?'DeepSeek-V4.1-Flash':(modelOverride||nv.model),label=ds?'DeepSeek':'NVIDIA';
   let r;
   if(ds){
    const hold=await query(db,'SELECT untilms FROM nvcooldown1923 WHERE k=3').first();
@@ -1155,23 +1162,38 @@ async function ask19(env,c,system,data,check){
     if(r.status===429)await query(db,'INSERT INTO nvcooldown1923 VALUES(3,?) ON CONFLICT(k) DO UPDATE SET untilms=max(untilms,excluded.untilms)',Date.now()+wait).run();
     throw Object.assign(Error(label+' HTTP '+r.status+': '+detail),{status:r.status,wait,deferred1923:[429,400,422].includes(r.status)});
    }
-  }else r=await nvRequest049(nv,env,'production',{model,messages,temperature:check?.15:c.temperature,max_tokens:10000},c.thinking,providers.deepseek?45000:95000,undefined,send);
+  }else r=await nvRequest049(nv,env,'production',{model,messages,temperature:check?.15:c.temperature,max_tokens:10000},c.thinking,providers.deepseek?45000:75000,undefined,send);
   const raw=await r.json(),choice=raw.choices?.[0];
   if(choice?.finish_reason==='length')throw Error(label+' Antwort abgeschnitten');
   const result=extract(choice?.message?.content);
   if(!Array.isArray(result?.items)||(check&&!result.items.length))throw Error('JSON unvollständig');
   return {items:result.items,model,tokens:raw.usage?.total_tokens}
  }
- let output;
+ let output,lastNvErr=null;
  if(providers.nvidia){
-  try{output=await attempt(false)}
-  catch(err){
-   if(!providers.deepseek||err.message==='cron_subrequest_budget'||err.message==='job_interrupted'||/^Turso/.test(err.message))throw err;
-   if(c.jobGuard)await c.jobGuard();
-   if(db.info047)db.info047.fallback=safeError047(err);console.warn('Windillion production fallback',safeError047(err));
+  const now=Date.now();
+  const chain=[nv.model,...NV_MODELS206.filter(m=>m!==nv.model)];
+  const ready=chain.filter(m=>(nvModelCooldown206.get(m)||0)<=now);
+  const order=ready.length?ready:[...chain].sort((a,b)=>(nvModelCooldown206.get(a)||0)-(nvModelCooldown206.get(b)||0));
+  for(const model of order){
+   try{
+    nvRejectUntil049=0;
+    output=await attempt(false,model);
+    nvModelCooldown206.delete(model);
+    break;
+   }catch(err){
+    lastNvErr=err;
+    if(err.message==='cron_subrequest_budget'||err.message==='job_interrupted'||/^Turso/.test(err.message)||[401,403].includes(err.status))throw err;
+    const cd=[404,410].includes(err.status)?600000:120000;
+    nvModelCooldown206.set(model,Date.now()+cd);
+    if(db.info047)db.info047.fallback=model+': '+safeError047(err);
+    console.warn('Windillion model fallback',model,safeError047(err));
+    if(c.jobGuard)await c.jobGuard();
+   }
   }
+  if(!output&&!providers.deepseek&&lastNvErr)throw lastNvErr;
  }
- if(!output&&providers.deepseek){try{output=await attempt(true)}catch(err){if(db.info047?.fallback)err.message='Nemotron: '+db.info047.fallback+' / '+err.message;throw err}}
+ if(!output&&providers.deepseek){try{output=await attempt(true)}catch(err){if(db.info047?.fallback)err.message='NVIDIA: '+db.info047.fallback+' / '+err.message;throw err}}
  if(!output)throw Error('Kein Anbieter zur Fragenerstellung konfiguriert.');
  if(c.jobGuard)await c.jobGuard();
  c.lastModel047=output.model;

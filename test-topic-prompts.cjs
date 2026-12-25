@@ -482,6 +482,31 @@ function createMockDb() {
   console.log('OK · 6. Preview vs ask19 byte-for-byte equality & zero secret leakage verified');
 
   // =========================================================================
+  // 7. Automatic NVIDIA model fallback chain on HTTP 404 + per-model cooldown
+  // =========================================================================
+  const fbModelsCalled = [];
+  const fbFetch = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    fbModelsCalled.push(body.model);
+    if (body.model === 'nvidia/nemotron-3-ultra-550b-a55b') {
+      return new Response(JSON.stringify({ status: 404, detail: "Function '8c5526a6': Not found for account" }), { status: 404 });
+    }
+    return new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ items: [{ i: 0 }] }) } }], usage: { total_tokens: 42 } }), { status: 200 });
+  };
+  const Wfb = loadWorker(fbFetch);
+  const dbFb = createMockDb();
+  const cfgFb = { ...Wfb.defaults, version: 1 };
+  const items1 = await Wfb.ask19({ POOL: dbFb, NVIDIA_API_KEY: 'nvapi-test' }, cfgFb, 'sys', { slots: [{ i: 0 }] }, false);
+  assert.strictEqual(items1.length, 1);
+  assert.deepStrictEqual(fbModelsCalled, ['nvidia/nemotron-3-ultra-550b-a55b', 'moonshotai/kimi-k3.1-pro'], 'Must fall back immediately from 404 primary to kimi-k3.1-pro');
+  assert.strictEqual(cfgFb.lastModel047, 'moonshotai/kimi-k3.1-pro');
+  // Second call skips cooled-down 404 model directly!
+  fbModelsCalled.length = 0;
+  await Wfb.ask19({ POOL: dbFb, NVIDIA_API_KEY: 'nvapi-test' }, cfgFb, 'sys', { slots: [{ i: 0 }] }, false);
+  assert.deepStrictEqual(fbModelsCalled, ['moonshotai/kimi-k3.1-pro'], 'Cooled-down 404 primary must be skipped on subsequent call');
+  console.log('OK · 7. Automatic NVIDIA model fallback on HTTP 404 + cooldown verified');
+
+  // =========================================================================
   // 8. Prompt size before vs after measurement on representative local batches
   // =========================================================================
   const legacyCfg = { ...W.defaults, version: 0, topicPromptsEnabled: false, topicPrompts: null };
