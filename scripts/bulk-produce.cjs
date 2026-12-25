@@ -55,13 +55,14 @@ function parseArgs(argv) {
 
 async function runBulk(opts, envInput, customFetch) {
   const W = loadProductionWorker(customFetch);
+  const cleanSecret = v => String(v || '').replace(/[\s\u200b-\u200d\u2028\u2029\ufeff]+/g, '');
   const baseEnv = {
-    TURSO_DATABASE_URL: envInput.TURSO_DATABASE_URL || '',
-    TURSO_AUTH_TOKEN: envInput.TURSO_AUTH_TOKEN || '',
-    NVIDIA_API_KEY: envInput.NVIDIA_API_KEY || '',
-    DEEPSEEK_API_KEY: envInput.DEEPSEEK_API_KEY || '',
-    DEEPSEEK_GENERATION: envInput.DEEPSEEK_GENERATION || (envInput.DEEPSEEK_API_KEY ? 'amd-test' : 'off'),
-    DEEPSEEK_MODE: envInput.DEEPSEEK_MODE || (envInput.DEEPSEEK_API_KEY ? 'enabled' : 'off'),
+    TURSO_DATABASE_URL: cleanSecret(envInput.TURSO_DATABASE_URL),
+    TURSO_AUTH_TOKEN: cleanSecret(envInput.TURSO_AUTH_TOKEN),
+    NVIDIA_API_KEY: cleanSecret(envInput.NVIDIA_API_KEY),
+    DEEPSEEK_API_KEY: cleanSecret(envInput.DEEPSEEK_API_KEY),
+    DEEPSEEK_GENERATION: envInput.DEEPSEEK_GENERATION || (cleanSecret(envInput.DEEPSEEK_API_KEY) ? 'amd-test' : 'off'),
+    DEEPSEEK_MODE: envInput.DEEPSEEK_MODE || (cleanSecret(envInput.DEEPSEEK_API_KEY) ? 'enabled' : 'off'),
     NVIDIA_PRODUCTION_RPM: envInput.NVIDIA_PRODUCTION_RPM || '35',
     KNOWLEDGE_LOOKUP: envInput.KNOWLEDGE_LOOKUP || 'off'
   };
@@ -284,7 +285,7 @@ async function runSelfTest() {
 
   const res = await runBulk(
     { count: 4, concurrency: 2, batchSize: 2, dryRun: false },
-    { TURSO_DATABASE_URL: 'https://mock.turso.io', TURSO_AUTH_TOKEN: 'tok', NVIDIA_API_KEY: 'nv-test', DEEPSEEK_API_KEY: 'ds-test' },
+    { TURSO_DATABASE_URL: 'https://mock.turso.io\u2028', TURSO_AUTH_TOKEN: 'tok\u2028en\n', NVIDIA_API_KEY: 'nv-test', DEEPSEEK_API_KEY: 'ds-test' },
     mockFetch
   );
   assert.strictEqual(res.created, 2);
