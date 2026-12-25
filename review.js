@@ -37,7 +37,9 @@ window.v17ExportLast=()=>{const r=window.lastV17Review;if(!r){alert(window.gameL
   const lang=window.gameLanguage?.()==='en'?'en':'de';
   const report={version:'0.4.11',lang,players:players.map(p=>({name:p.name,questions:(p.results||[]).map((r,i)=>({
    number:i+1,category:r.category||'',answer:r.corrected_answer||r.answer||'',input:r.answer||'',valid:!!r.valid,score:r.score??0,reason:r.reason||'',comment:r.comment||'',assessment:r.assessment||null,review_attempts:r.review_attempts||[]
-  }))}))};
+  }))})),rejected:players.flatMap(p=>(p.results||[]).flatMap((r,i)=>(r.review_attempts||[]).filter(a=>a&&!a.valid).map(a=>({
+   player:p.name,number:i+1,category:r.category||'',answer:a.answer||'',final_valid:!!r.valid,reason:r.reason||'',model:a.assessment?.validity_model||a.assessment?.model||null,valid_pct:a.assessment?.decision_check?.valid_pct??null,verdict:a.assessment?.decision_check?.verdict||null,comment:a.comment||''
+  }))))};
   await Promise.all(report.players.flatMap(p=>p.questions.map(async q=>{q.timings=await window.windillionGetTimings(q.assessment)})));
   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='windillion-v0.4.11-alle-fragen.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)
