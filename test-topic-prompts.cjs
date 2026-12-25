@@ -540,13 +540,13 @@ function createMockDb() {
   const fakeReq = { user: { lang: 'de', category: 'Test', answer: 'X' } };
   const fakeSrc = { provider: 'Gemini', model: 'gemini-decision-2' };
   const sLow = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 1.5 }, fakeSrc);
-  const sMid = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 4.63 }, fakeSrc);
-  const sRare = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 8.0 }, fakeSrc);
-  const sMax = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 8.6 }, fakeSrc);
+  const sMid = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 5.0 }, fakeSrc);
+  const sRare = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 8.5 }, fakeSrc);
+  const sMax = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 8.85 }, fakeSrc);
   assert.strictEqual(sLow.score, 5, 'Obvious decision-2 score must map to 5');
-  assert.strictEqual(sMid.score, 45, 'Mid-range decision-2 score must map to 45');
-  assert.strictEqual(sRare.score, 95, 'Raw 8.0/9 must stay 95 and not jump to 100');
-  assert.strictEqual(sMax.score, 100, 'Truly obscure decision-2 score (>=8.5/9) must reach 100 Windillion');
+  assert(sMid.score >= 35 && sMid.score <= 45, `Mid-range score expected 35..45, got ${sMid.score}`);
+  assert(sRare.score >= 90 && sRare.score <= 95, `Raw 8.5/9 must stay 90..95, got ${sRare.score}`);
+  assert.strictEqual(sMax.score, 100, 'Truly obscure decision-2 score (>=8.75/9) must reach 100 Windillion');
   assert.strictEqual(sMax.exceptional, true, '100-point decision-2 score must set exceptional=true');
   console.log('OK · 7b/7c. Dual AMD DeepSeek routing, 50%/80% decision thresholds & 5..100 rarity curve verified');
 

@@ -808,10 +808,12 @@ async function requestGeminiDecision0415(env,dec,inputObj,questions){
   return null;
  }finally{st.inflight--}
 }
+const GEMINI_DECISION_RARITY_INSTRUCTIONS0415='Assuming the answer is valid for this trivia question, how rare is this answer among 100000 adults worldwide asked spontaneously with 25 seconds and no research? If the question asks for a general type, concept, profession, tool, or place type (not a specific named entity), score the underlying common category—never boost rarity just because the player added a brand name, specific location, or qualifier (e.g. "DeWalt screwdriver" = "screwdriver", "Galle Beach" = "beach", "Rega paramedic" = "paramedic").';
 function decisionRarityEstimate0415(req,scoreAns,source){
  if(!scoreAns||(scoreAns.type&&scoreAns.type!=='score')||!Number.isFinite(scoreAns.score))return null;
- // Decision-2 returns an expected value over 10 levels (0..9) that clusters in ~1.6..8.7; stretch onto 0..1 so 5..100 are reachable without giving 100 too easily (100 starts at >=8.5/9).
- const norm=Math.max(0,Math.min(1,(scoreAns.score-1.6)/7.1));
+ // Decision-2 expected values cluster in ~1.6..8.9; convex curve (u^1.25) keeps 85-95 distinct and reserves 100 for >=8.75/9.
+ const u=Math.max(0,Math.min(1,(scoreAns.score-1.6)/7.3));
+ const norm=Math.pow(u,1.25);
  const anyCount=Math.round(90000*Math.pow(0.10,norm));
  const choicePct=Number((32*Math.pow(0.0028,norm)).toFixed(4));
  try{return estimate047(req,Math.max(50,anyCount),Math.max(0.01,choicePct),source);}catch{return null;}
@@ -833,7 +835,7 @@ async function geminiDecisionPrecheck0415(req,env,data,solo){
  if(solo&&dec.soloRarity){
   questions.rarity_level={
    type:'score',
-   instructions:'Assuming the answer is valid for this trivia question, how rare is this exact answer among 100000 adults worldwide asked spontaneously with 25 seconds and no research?',
+   instructions:GEMINI_DECISION_RARITY_INSTRUCTIONS0415,
    criteria:GEMINI_DECISION_RARITY_CRITERIA0415
   };
  }
