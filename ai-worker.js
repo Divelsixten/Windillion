@@ -1103,7 +1103,7 @@ async function scoreVerified046(requests,env,limit=55000){
      const ans=await requestGeminiDecision0415(env,dec,{category:r.user.category,lang:r.user.lang,answer:r.user.answer},{
       rarity_level:{
        type:'score',
-       instructions:'Assuming the answer is valid for this trivia question, how rare is this exact answer among 100000 adults worldwide asked spontaneously with 25 seconds and no research?',
+       instructions:GEMINI_DECISION_RARITY_INSTRUCTIONS0415,
        criteria:GEMINI_DECISION_RARITY_CRITERIA0415
       }
      });
