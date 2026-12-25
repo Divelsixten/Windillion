@@ -681,12 +681,13 @@ function geminiDecisionConfig0415(env){
  const rawModel=typeof env.GEMINI_DECISION_MODEL==='string'&&env.GEMINI_DECISION_MODEL.trim()?env.GEMINI_DECISION_MODEL.trim().replace(/^models\//,''):GEMINI_DECISION_MODEL0415;
  if(!/^[a-z0-9._-]{3,80}$/i.test(rawModel))return null;
  const num=(v,def,lo,hi)=>{const n=Number(v);return Number.isFinite(n)&&n>=lo&&n<=hi?n:def;};
- const soloMode=String(env.GEMINI_DECISION_SOLO||'off').trim().toLowerCase();
+ const rejectMax=num(env.GEMINI_DECISION_REJECT_MAX,0.50,0.01,0.75);
+ const acceptMin=Math.max(rejectMax+0.05,num(env.GEMINI_DECISION_ACCEPT_MIN,0.80,0.50,0.99));
  return {
   model:rawModel,
   mode,
-  rejectMax:num(env.GEMINI_DECISION_REJECT_MAX,0.12,0.01,0.35),
-  acceptMin:num(env.GEMINI_DECISION_ACCEPT_MIN,0.85,0.65,0.99),
+  rejectMax,
+  acceptMin,
   soloRarity:true,
   timeoutMs:int1923(env.GEMINI_DECISION_TIMEOUT_MS,5000,1500,15000)
  };
@@ -844,12 +845,12 @@ async function geminiDecisionPrecheck0415(req,env,data,solo){
  const pValid=v.noul,valid_pct=Math.round(pValid*1000)/10;
  const source={provider:'Gemini',model:dec.model};
  const rarityEstimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source):null;
- // Clear false (<= 12% by default): skip gemini-helium completely.
+ // Clear false (<= 50% by default): skip gemini-helium completely.
  if(pValid<=dec.rejectMax){
   const decisionCheck={model:dec.model,valid_pct,verdict:'reject',ms};
   return {decisionCheck,hit:{result:{valid:false,corrected_answer:null},source,estimate:null,gemini:true,decision_check:decisionCheck},rarityEstimate:null};
  }
- // Clear true (>= 85% by default): skip helium validity and use decision rarity directly.
+ // Clear true (>= 80% by default): skip helium validity and use decision rarity directly.
  if(pValid>=dec.acceptMin){
   const decisionCheck={model:dec.model,valid_pct,verdict:'accept',ms};
   return {decisionCheck,hit:{result:{valid:true,corrected_answer:null},source,estimate:rarityEstimate,gemini:true,decision_check:decisionCheck},rarityEstimate};

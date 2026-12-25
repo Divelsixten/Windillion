@@ -506,6 +506,39 @@ function createMockDb() {
   assert.deepStrictEqual(fbModelsCalled, ['moonshotai/kimi-k3.1-pro'], 'Cooled-down 404 primary must be skipped on subsequent call');
   console.log('OK · 7. Automatic NVIDIA model fallback on HTTP 404 + cooldown verified');
 
+  // 7b. Dual-provider AMD DeepSeek parallel preference + mutual fallback to NVIDIA
+  const dsCalls = [];
+  let failDs = false;
+  const dsFetch = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    dsCalls.push({ url, model: body.model });
+    if (String(url).includes('amd.com.cn') && failDs) return new Response('rate limit', { status: 429 });
+    return new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ items: [{ i: 0 }] }) } }], usage: { total_tokens: 18 } }), { status: 200 });
+  };
+  const Wds = loadWorker(dsFetch);
+  const dbDs = createMockDb();
+  const dualEnv = { POOL: dbDs, NVIDIA_API_KEY: 'nvapi-test', DEEPSEEK_API_KEY: 'sk-amd-test', DEEPSEEK_GENERATION: 'amd-test' };
+  await Wds.ask19(dualEnv, { ...Wds.defaults, version: 1, preferProvider: 'deepseek' }, 'sys', { slots: [{ i: 0 }] }, false);
+  assert.strictEqual(dsCalls.length, 1);
+  assert(dsCalls[0].url.includes('amd.com.cn') && dsCalls[0].model === 'DeepSeek-V4.1-Flash', 'preferProvider=deepseek must call AMD DeepSeek first');
+  dsCalls.length = 0; failDs = true;
+  await Wds.ask19(dualEnv, { ...Wds.defaults, version: 1, preferProvider: 'deepseek' }, 'sys', { slots: [{ i: 0 }] }, false);
+  assert.strictEqual(dsCalls.length, 2, 'Failed DeepSeek call must fall back to NVIDIA');
+  assert(dsCalls[0].url.includes('amd.com.cn') && dsCalls[1].url.includes('nvidia.com'), 'Fallback order must be AMD -> NVIDIA');
+
+  // 7c. ai-worker.js gemini-decision-2 default thresholds (rejectMax=0.50, acceptMin=0.80)
+  const aiSrc = fs.readFileSync(path.join(__dirname, 'ai-worker.js'), 'utf8');
+  const aiCtx = vm.createContext({
+    console, URL, URLSearchParams, Response, Request, Headers, TextEncoder, TextDecoder,
+    crypto: globalThis.crypto, fetch: async () => new Response('{}', { status: 200 }), AbortSignal, setTimeout, clearTimeout,
+    Date, Math, JSON, Object, Array, Map, Set, Number, String, Boolean, Error, SyntaxError, RegExp, Promise, Uint8Array, Intl, btoa, atob
+  });
+  vm.runInContext(aiSrc.replace(/\bexport default\s*\{/, 'const __aiw={') + '\n;globalThis.__AI={geminiDecisionConfig0415};', aiCtx);
+  const decCfg = aiCtx.__AI.geminiDecisionConfig0415({ GEMINI_API_KEY: 'gm-test' });
+  assert.strictEqual(decCfg.rejectMax, 0.50, 'Default rejectMax must be 0.50');
+  assert.strictEqual(decCfg.acceptMin, 0.80, 'Default acceptMin must be 0.80');
+  console.log('OK · 7b/7c. Dual AMD DeepSeek routing & ai-worker 50%/80% decision thresholds verified');
+
   // =========================================================================
   // 8. Prompt size before vs after measurement on representative local batches
   // =========================================================================

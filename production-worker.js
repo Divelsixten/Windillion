@@ -1169,8 +1169,9 @@ async function ask19(env,c,system,data,check){
   if(!Array.isArray(result?.items)||(check&&!result.items.length))throw Error('JSON unvollständig');
   return {items:result.items,model,tokens:raw.usage?.total_tokens}
  }
- let output,lastNvErr=null;
- if(providers.nvidia){
+ let output,lastNvErr=null,lastDsErr=null;
+ const runNvidia=async()=>{
+  if(!providers.nvidia)return;
   const now=Date.now();
   const chain=[nv.model,...NV_MODELS206.filter(m=>m!==nv.model)];
   const ready=chain.filter(m=>(nvModelCooldown206.get(m)||0)<=now);
@@ -1180,7 +1181,7 @@ async function ask19(env,c,system,data,check){
     nvRejectUntil049=0;
     output=await attempt(false,model);
     nvModelCooldown206.delete(model);
-    break;
+    return;
    }catch(err){
     lastNvErr=err;
     if(err.message==='cron_subrequest_budget'||err.message==='job_interrupted'||/^Turso/.test(err.message)||[401,403].includes(err.status))throw err;
@@ -1191,10 +1192,29 @@ async function ask19(env,c,system,data,check){
     if(c.jobGuard)await c.jobGuard();
    }
   }
-  if(!output&&!providers.deepseek&&lastNvErr)throw lastNvErr;
+ };
+ const runDeepSeek=async()=>{
+  if(!providers.deepseek)return;
+  try{output=await attempt(true)}catch(err){
+   lastDsErr=err;
+   if(err.message==='cron_subrequest_budget'||err.message==='job_interrupted'||/^Turso/.test(err.message))throw err;
+   if(db.info047)db.info047.fallback='DeepSeek: '+safeError047(err);
+   console.warn('Windillion model fallback DeepSeek',safeError047(err));
+  }
+ };
+ if(c.preferProvider==='deepseek'&&providers.deepseek){
+  await runDeepSeek();
+  if(!output)await runNvidia();
+ }else{
+  await runNvidia();
+  if(!output)await runDeepSeek();
  }
- if(!output&&providers.deepseek){try{output=await attempt(true)}catch(err){if(db.info047?.fallback)err.message='NVIDIA: '+db.info047.fallback+' / '+err.message;throw err}}
- if(!output)throw Error('Kein Anbieter zur Fragenerstellung konfiguriert.');
+ if(!output){
+  if(lastNvErr&&lastDsErr){lastDsErr.message='NVIDIA: '+safeError047(lastNvErr)+' / '+lastDsErr.message;throw lastDsErr}
+  if(lastDsErr)throw lastDsErr;
+  if(lastNvErr)throw lastNvErr;
+  throw Error('Kein Anbieter zur Fragenerstellung konfiguriert.');
+ }
  if(c.jobGuard)await c.jobGuard();
  c.lastModel047=output.model;
  if(db.info047)db.info047.model=output.model;
@@ -1378,11 +1398,12 @@ async function commitPackages1923(db,results,c,refs){
 async function wave1923(env,conf){
  const db=env.POOL,now=Date.now(),night=autoWindow206(conf,now),eligible=eligible1923+(night?'':" AND kind NOT IN ('daily','recovery','weekly')"),head=await query(db,`SELECT * FROM jobs WHERE ${eligible} ORDER BY CASE WHEN kind='recovery' THEN 0 WHEN ref IS NOT NULL THEN 1 WHEN kind='weekly' THEN 3 ELSE 2 END,id LIMIT 1`,now).first();if(!head)return false;
  if(!['review','recovery'].includes(head.kind)||!head.ref||head.total!==1){
- const parallel=db.cronBudget?1:head.kind==='daily'?Math.max(1,Math.min(3,int1923(conf.generationParallel,3,1,3))):1;
+ const dual=nightSource047(env),hasDual=dual.nvidia&&dual.deepseek;
+ const parallel=db.cronBudget?(hasDual&&db.cronBudget.used<18?2:1):head.kind==='daily'?Math.max(hasDual?2:1,Math.min(3,int1923(conf.generationParallel,3,1,3))):(hasDual?2:1);
  const jobs=(await query(db,`UPDATE jobs SET untilms=? WHERE id IN (SELECT id FROM jobs WHERE ${eligible} AND kind=? AND (ref IS NULL OR id=?) ORDER BY id LIMIT ?) RETURNING *`,now+360000,now,head.kind,head.id,parallel).all()).results;if(!jobs.length)return false;
  if(db.cronBudget)db.cronBudget.claims.push(...jobs);
  const configs=new Map();await init193(db);for(const version of new Set(jobs.map(j=>j.version))){const c=await apply195(db,version===0?{...defaults,version:0}:await config19(db,version));configs.set(version,{...c,preApplied20:true,phase20:head.kind==='daily'&&!db.cronBudget})}
- await Promise.all(jobs.map(async j=>{try{const step=await work19(env,j,configs.get(j.version));if(step===0)await query(db,'UPDATE jobs SET untilms=0,errors=0 WHERE id=? AND untilms=?',j.id,j.untilms).run();else if(step!==null)await finish191(db,j,step).run()}catch(e){await db.batch(errorWrites1923(db,j,e))}}));return head.kind==='daily'&&!db.cronBudget?2:true} 
+ await Promise.all(jobs.map(async (j,idx)=>{const preferProvider=hasDual?((jobs.length>1?idx:Math.floor((j.done||0)/5))%2===1?'deepseek':'nvidia'):undefined;try{const step=await work19(env,j,{...configs.get(j.version),preferProvider});if(step===0)await query(db,'UPDATE jobs SET untilms=0,errors=0 WHERE id=? AND untilms=?',j.id,j.untilms).run();else if(step!==null)await finish191(db,j,step).run()}catch(e){await db.batch(errorWrites1923(db,j,e))}}));return head.kind==='daily'&&!db.cronBudget?2:true} 
  const size=Math.min(int1923(conf.reviewBatch,10,1,10),[10,5,2,1,1][head.errors]),parallel=db.cronBudget?1:int1923(conf.reviewParallel,3,1,3);
  const jobs=(await query(db,`UPDATE jobs SET untilms=? WHERE id IN (SELECT id FROM jobs WHERE ${eligible} AND kind=? AND version=? AND errors=? AND ref IS NOT NULL AND total=1 ORDER BY id LIMIT ?) RETURNING *`,now+360000,now,head.kind,head.version,head.errors,size*parallel).all()).results.sort((a,b)=>a.id-b.id);if(!jobs.length)return false;
  if(db.cronBudget)db.cronBudget.claims.push(...jobs);
