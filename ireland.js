@@ -967,7 +967,7 @@ function flocks(vis){
   for(let j=0;j<count;j++){
    const s=i*401+j*57,d=max(9.4,cd+(rand(s+1)-.5)*(8+cd*.2));let x=cx+(rand(s+3)-.5)*19,flip=rand(s+4)<.42;
    if(kind===6&&d<30||d>edgeRaw(x)-3)continue;
-   if(abs(x-X)>w*.5*d/f+16)continue;
+   if(abs(x-X)>w*.5*d/f+35)continue;
    const size=1.26*(.9+rand(s+2)*.2),look=vary(s+11),mode=rand(s+5),gap=x-X-(3+rand(s+7)*7);let pose;
    const timid=mode>.60&&d<34&&gap<0;
    if(timid){
@@ -988,14 +988,14 @@ function flocks(vis){
  // The great run: a flock gallops alongside the glider with the dog on its heels.
  const cycle=43,q=mod(t-7,cycle),on=q<27;
  if(on){
-  const no=F((t-7)/cycle),slip=(1-sm(0,6,q))*34-sm(19,27,q)*40;                // caught up from ahead, falls behind at the end
+  const no=F((t-7)/cycle),slip=K.pass(q,cycle,13.5,4.6);
   for(let j=0;j<19;j++){
    const s=no*911+j*83,lane=j%5,d=[13.2,17,21.5,27,33][lane]+rand(s)*2.4,x=X+slip+ (F(j/5)-1.5)*(3.7+lane*1.7)+rand(s+1)*2.6+lane*.8+.8*sin(t*.7+j*1.9)-1;
    if(d>edgeRaw(x)-2)continue;
    const lamb=j%6===5,ph=t*(lamb?3.3:2.55)+rand(s+3);
    put(lamb?'lamb':'sheep',(lamb?0:vary(s+5)+8)+(F(ph*8)&7),x,d,(lamb?.72:1.3)*(.93+.14*rand(s+4)),{alpha:vis,shade:lamb?.36:.74,run:1})
   }
-  const dx=X+slip-(w*.5*20/f)*.72+2.4*sin(t*.9);put('collie',F(t*15)%6,dx,20+3.5*sin(t*.55),.98,{alpha:vis,shade:.5,run:1})
+  const dx=X+slip-(w*.5*20/f)*.72+1.1*sin(t*.9);put('collie',F(t*15)%6,dx,20+3.5*sin(t*.55),.98,{alpha:vis,shade:.5,run:1})
  }
 }
 const smokes=[];
@@ -1151,7 +1151,7 @@ function collar(x,d,half,s,vis,arch){
 }
 function birds(x,d,size,s,vis){
  const k=f/d,white=lit3(250,252,250),dark=lit3(70,78,92),L=size;
- for(let i=0;i<17;i++){const r=rand(i*7+s),a=t*(.28+.3*r)*(i&1?1:-1)+r*40,X1=w*.5+(x-X+cos(a)*L*(.4+.7*r))*k,Y1=mid+(eyeS-L*(.55+.65*rand(i+s+3))-sin(a*1.7)*4)*k,fl=sin(t*9+i*2)>0?1:0,B=cos(a)>.2?dark:white;dot(X1,Y1,d,B,vis);dot(X1-1,Y1-fl,d,B,vis);dot(X1+1,Y1-fl,d,B,vis);if(k>1.3){dot(X1-2,Y1-fl*2,d,B,vis);dot(X1+2,Y1-fl*2,d,B,vis)}}
+ for(let i=0;i<17;i++){const r=rand(i*7+s),a=t*min(.28+.3*r,15/max(1,L))*(i&1?1:-1)+r*40,X1=w*.5+(x-X+cos(a)*L*(.4+.7*r))*k,Y1=mid+(eyeS-L*(.55+.65*rand(i+s+3))-sin(a*1.7)*4)*k,fl=sin(t*9+i*2)>0?1:0,B=cos(a)>.2?dark:white;dot(X1,Y1,d,B,vis);dot(X1-1,Y1-fl,d,B,vis);dot(X1+1,Y1-fl,d,B,vis);if(k>1.3){dot(X1-2,Y1-fl*2,d,B,vis);dot(X1+2,Y1-fl*2,d,B,vis)}}
 }
 function wake(x,d,len,vis,s){const k=f/d,y=mid+(eyeS)*k,c=lit3(222,240,240);for(let i=0;i<len*k;i++){const u=i/(len*k);if(rand(R(i+t*9)+s)<.45+.4*u)continue;dot(w*.5+(x-X)*k-i,y+R(u*2.4*k*(i&1?.7:-.1)),d,c,(1-u)*.8*vis)}}
 function beam(o,i){
@@ -1161,7 +1161,7 @@ function beam(o,i){
 }
 function gannets(vis){
  // A skein of gannets keeps the glider company over the bay; some fold up and plunge.
- const cycle=43,q=mod(t-31,cycle),slip=-(1-sm(0,6,q))*60+sm(15,22,q)*80;
+ const cycle=43,q=mod(t-31,cycle),slip=K.pass(q,cycle,11,5.4);
  if(q<22)for(let j=0;j<7;j++){const s=j*83,rank=C(j/2)*(j&1?1:-1),d=34+rank*2.6,x=X+slip+8-abs(rank)*3.2+1.2*sin(t*.5+j);put('gannet',(t*.6+j*.37)%2<1.2?F((t*2.2+rand(s))*8)&7:8,x,d,1.9,{e:SEA+3.4+.7*abs(rank)+.6*sin(t*.8+j*1.7),alpha:vis,haze:0})}
  const P=95,reach=w*.5*170/f+30;
  for(let i=F((X-reach)/P)-1;i<=(X+reach)/P+1;i++)for(let j=0;j<3;j++){

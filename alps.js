@@ -1,5 +1,5 @@
 /* Windillion · Switzerland, from Bern into the high Alps.
-   The flight starts at x = START beside the Aare below the parliament and works its way in: Bern,
+   The flight starts at x = START over meadows below the parliament and works its way in: Bern,
    the Mittelland, a lake in the foothills, the old Gotthard line with its tunnel, and from x = -130
    the high Alps with the narrow-gauge line, reservoir, glacier and the horn. Shortened distances.
    Seen from above: long lakes, midland, Jura, the whole Alpine arc and the Mediterranean behind it. */
@@ -346,21 +346,11 @@ def('butterfly',{w:30,h:26,ox:15,oy:14,pal:'2a1a14 c8501c ff9a2c fff0c0 2a57d0 8
 }});
 
 // ================================================================ world layout
-// d: 0-60 river meadow · 130 railway · 1 km valley river with villages · 1.8 km trough walls and
+// d: 0-60 flower meadow · 130 railway · 1 km valley river with villages · 1.8 km trough walls and
 // waterfalls · 5-18 km high Alps with reservoir, horn and glacier · 19-30 km long lakes ·
 // 30-46 km midland · 46-64 km Jura · beyond: plains, the Alpine arc, Po plain, sea.
 const RIDGE=(v,s)=>{v=abs(v)*s;return v>1?0:1-v};
 const rot=(x,d,l,s)=>n(x*.8+d*.6+s,d*.8-x*.6-s,l);
-// near and far shoreline, cached every quarter metre
-const bankKey=new Int32Array(8192).fill(-2147483648),bankN=new Float32Array(8192),bankF=new Float32Array(8192);
-function bankAt(i){
- const p=i&8191;if(bankKey[p]===i)return p;
- const x=i*.25;bankKey[p]=i;
- bankN[p]=max(10,min(35,25+15*n(x+40,3,92)+3.6*n(x,9,21)+1.1*n(x,5,5.2)+.4*n(x,7,1.7)));
- bankF[p]=min(48.6,44+4.4*n(x,77,60)+1.6*n(x,5,13)+.5*n(x,2,3));
- return p
-}
-const nearBank=x=>bankN[bankAt(F(x*4))],farBank=x=>bankF[bankAt(F(x*4))];
 const ROAD=[98.6,102.8];
 
 // Side valleys, each spanned by a viaduct; hillsides with the open line between them.
@@ -437,28 +427,7 @@ function horn(x,d){
 const iceAt=i=>i*HP+8600+(i?(rand(i*9+4)-.5)*4000:0);
 const icePath=(x0,d)=>x0+1250*sin((d-8300)/7000*PI*2)*(1-.35*sm(12500,16500,d))+(d-12000)*.10;
 const iceHalf=d=>(120+520*sm(8500,9700,d))*(1+2.6*sm(15000,17600,d));
-const iceTop=d=>330+(d-8400)*.155+max(0,d-17700)*.09;
-// The margin of the ice wanders: iceU is the crooked distance from its middle, iceW half its width.
-let iceU=0,iceW=1;
-function ice(x,d){
- const x0=iceAt(R((x-8600)/HP));iceW=iceHalf(d);
- iceU=x-icePath(x0,d)+(120*n(x,d,1350)+62*n(x+900,d,460)+26*n(x,d+300,165))*sm(8300,9400,d);return x0
-}
-// Behind the firn basin stand Jungfrau, the saddle of the Jungfraujoch, Mönch and the darker Eiger.
-const JOCH=[[-3000,20900,3760,4300],[850,21000,3560,3300],[4300,21700,3500,3500]];let eiger=false;
-function jung(x,d){
- eiger=false;if(d<15000||d>29000)return 0;
- const X0=icePath(iceAt(R((x-8600)/HP)),18500),u0=x-X0;if(u0<-8600||u0>9200)return 0;
- const b=n(x,d,900),c=n(x,d,330),u=u0+260*n(x,d,1700)+90*n(x+9,d,560),v0=d+260*n(x+3e3,d,1700);let e=0;
- const s_=sm(-5600,-3200,u0)*sm(6400,4300,u0),k=abs(v0-20450-.2*max(0,u0));
- e=s_*(2560+80*b+50*c)*max(0,1-k/4200)**1.2; // the ridge that joins them; its lowest point is the Joch
- for(let i=0;i<3;i++){
-  const q=JOCH[i],dx=u-q[0],dd=(v0-q[1])*.82,r=sqrt(dx*dx+dd*dd),v=r/q[3]*mix(.90,1.22,sm(-700,700,i===2?-dx:dx));if(v>1.35)continue;
-  const rib=.5+.5*cos((i===1?5:6)*Math.atan2(dd,dx)+i*2.1+1.3*b),p=q[2]*(max(0,1-v*.76)**1.10*(.86+.14*rib*sm(.05,.45,v)+.14*sm(.22,0,v))+.075*rib*sm(.12,.28,v)*sm(.7,.40,v))*(.95+.07*b+.05*c);
-  if(p>e){e=p;eiger=i===2&&v<.95}
- }
- return e*sm(15000,17200,d)*sm(29000,26000,d)
-}
+const iceTop=d=>330+(d-8400)*.155;
 const damAt=i=>[i*HP+5200+(i?(rand(i*3+8)-.5)*3000:0),6350];
 const DAML=360;
 function basinOf(x,d){const q=damAt(R((x-5200)/HP)),u=(x-q[0])/1750,v=(d-q[1]-620-.00006*(x-q[0])**2)/560;return sqrt(u*u+v*v)*(1+.0)+.16*n(x,d,620)+.07*n(x,d,200)}
@@ -473,14 +442,9 @@ function high(x,d){
  if(d>5200&&d<9600){const u=abs(x-icePath(iceAt(R((x-8600)/HP)),max(d,8300)));if(u<2600)h=mix(h,h*.38+(d-5200)*.02,sm(2600,700,u)*sm(5200,6800,d)*sm(9600,8500,d))}
  const p=horn(x,d);
  if(p>0){const r=sqrt((x-hornAt(R((x-2150)/HP)))**2+((d-HD)*1.1)**2);h*=.42+.58*sm(1500,4600,r);h=max(h,p+.10*h)}
- if(d>8200&&d<20200){
-  const before=h;ice(x,d);const w=iceW,t=abs(iceU),o=t-w;
-  if(o<2600){
-   // valley sides with gullies instead of a cut, and a rubble ridge along the ice
-   const top=iceTop(d)+26*(1-min(1,t/w)**2)+5*n(x,d,130);
-   if(o<0)h=top;else{const steep_=.52+.26*n(x,d,620)+.16*n(x,d,190),side=max(min(h,top+16+o*steep_),top+o*.15);h=mix(side,h,sm(450,2600,o))+sm(15600,14600,d)*(17+12*n(x,d,240))*max(0,1-abs(o-85)/80)}
-   h=mix(before,h,sm(8200,8900,d)*sm(20200,19300,d))
-  }
+ if(d>8200&&d<18600){
+  const before=h,x0=iceAt(R((x-8600)/HP)),gx=icePath(x0,d),w=iceHalf(d),t=abs(x-gx);
+  if(t<w+2600){const top=iceTop(d)+26*(1-(t/w)**2)+5*n(x,d,130),wall=max(h,top+(t-w)*.42+120*n(x,d,420));h=t<w?top:mix(wall,h,sm(w+300,w+2600,t));h=mix(before,h,sm(8200,8900,d)*sm(18600,17700,d))}
  }
  if(d>5000&&d<8600){
   const e=basinOf(x,d);if(e<2.3){
@@ -642,7 +606,7 @@ function lowSurface(x,d,e,gx,gd){
  }
  if(d>14500&&e>700||d>19500){
   const a2=n(x,d,1900),b2=n(x+77,d,560),c2=n(x,d,190),alt=e+230*a2+130*b2+60*c2;
-  if(alt>1500){const hold=1.34-steep*.80+.62*b2+.72*c2+.34*(alt-1900)/900-.18*(sun<-.1?1:0)-(eiger?.62:0);if(hold>.30)return put3(sun>-.12?M_.snow2:sun>-.5?M_.snow1:M_.snow0,7.6+3.6*sun+.8*c2);return put3(sun>.25?M_.rock3:sun>-.2?M_.rock1:M_.rock0,7+4.4*sun+2*c2)}
+  if(alt>1500){const hold=1.34-steep*.80+.62*b2+.72*c2+.34*(alt-1900)/900-.18*(sun<-.1?1:0);if(hold>.30)return put3(sun>-.12?M_.snow2:sun>-.5?M_.snow1:M_.snow0,7.6+3.6*sun+.8*c2);return put3(sun>.25?M_.rock3:sun>-.2?M_.rock1:M_.rock0,7+4.4*sun+2*c2)}
   if(alt>1150)return put3(c2>0?M_.rock2:M_.alp0,7+4.6*sun+1.6*c2);
   if(.55*a2+.6*b2+.3*c2+.3*steep>0)return put3(c2>.2?M_.forest1:M_.forest0,7+4*sun+2.2*c2,12);
   return put3(b2>0?M_.meadow1:M_.alp0,7+4*sun+1.6*c2)
@@ -668,7 +632,7 @@ function lowSurface(x,d,e,gx,gd){
 }
 function height(x,d){
  if(d<58)return 0;
- if(d>=15000)return max(d<20500?mix(lowland(x,d),alpHeight(x,d),alpW(x,d)):alpHeight(x,d),chain(x,d),jung(x,d));
+ if(d>=15000)return max(d<20500?mix(lowland(x,d),alpHeight(x,d),alpW(x,d)):alpHeight(x,d),chain(x,d));
  const v=alpW(x,d);return v>=1?alpHeight(x,d):v<=0?lowland(x,d):mix(lowland(x,d),alpHeight(x,d),v)
 }
 
@@ -744,12 +708,6 @@ const TOWN=760,townAt=i=>{const x=i*TOWN+rand(i*23+5)*330,s=rand(i*29+1);if(i<-2
 function town(x,d){let e=0;const c=F(x/TOWN);for(let i=c-1;i<=c+1;i++){const q=townAt(i),r=sqrt((x-q[0])**2+((d-q[1])*1.2)**2)/q[2];e=max(e,sm(1.5,.7,r))}return e}
 const out3=[0,7,0];
 function surface(x,d,e,gx,gd,dx){
- if(d>=15000&&d<29000&&e>700&&jung(x,d)>=e-1){
-  // the research station on the saddle, a lit window in the high ice at night
-  const u=x-icePath(iceAt(R((x-8600)/HP)),18500);if(abs(u+930)<150&&abs(d+260*n(x+3e3,d,1700)-20400)<130){const q=abs(u+930);out3[0]=q<62?M_.win1:q<105?M_.dam0:M_.crag1;out3[1]=q<62?10:u<-930?10:5;out3[2]=q<105?150+130*max(0,1-q/62):90;return}
-  lowSurface(x,d,e,gx,gd);return
- }
- eiger=false;
  if(d>=15000&&d<41000&&e>200&&chain(x,d)>=e-1||d<20500&&alpW(x,d)+.28*n(x,d,60+d*.05)<.5)lowSurface(x,d,e,gx,gd);else alpSurface(x,plan(x,d),e,gx,gd,dx)
 }
 function alpSurface(x,d,e,gx,gd,dx){
@@ -802,20 +760,13 @@ function alpSurface(x,d,e,gx,gd,dx){
   const s1=max(24,1),a=n(x,d,1100),b=n(x+77,d,330),c=n(x,d,105),alt=e+230*a+120*b+60*c;
   if(d<8700){const w=basinOf(x,d);if(w<1&&e<DAML+3){out3[0]=w<.78?M_.lake2:M_.lake3;out3[1]=7+1.4*b+c;out3[2]=0;return}
    if(w<1.12){out3[0]=M_.gravel;out3[1]=6+2*c;out3[2]=0;return}}
-  if(d>8300&&d<19700){
-   ice(x,d);const w=iceW,q=iceU/w,o=abs(iceU)-w,fine=n(x,d,52);
-   if(o<0){
-    const firn=sm(14600,16400,d+500*a),edge=1-abs(q),rub=c+.6*fine,splay=sm(13300,15700,d);
-    // medial moraines come from the side basins, swing, swell, thin out and break up
-    const m1=-.27-.45*splay+.060*n(3,d,1600)+.036*n(8,d,520)+.014*n(x*.4,d,170),m2=.21+.52*splay+.055*n(21,d,1450)+.034*n(27,d,460)+.014*n(x*.4+50,d,150);
-    const h1=.027+.020*n(5,d,620)+.013*c,h2=.036+.026*n(12,d,700)+.016*c,thin=px*.55/w;
-    const medial=(abs(q-m1)<max(.008,h1)+thin||abs(q-m2)<max(.010,h2)+thin)&&rub>-.62&&d<15600+500*b;
-    // side moraines: a ragged belt of rubble that eats into the ice, with stones strewn ahead of it
-    const belt=(.055+.060*n(x,d,560)+.042*n(x+40,d,185)+.026*c)*sm(16000,14600,d),lateral=edge<belt||edge<belt+.075&&fine>.30&&d<15200;
-    const ogive=sin(d*.026-q*q*7+3*b),crev=c+.5*n(x,d,42),mo=medial||lateral;
-    m=mo?(lateral&&rub>.42?M_.crag1:rub<-.40?M_.crag0:M_.moraine):firn>.5?(crev<-.62?M_.snow1:M_.snow2):crev+.25*ogive>.42?M_.ice2:crev+.25*ogive>-.34?M_.ice1:M_.ice0;
-    l=(mo?7+1.4*fine:8)+2*sun+1.3*c+(firn>.5?1:.9*ogive);out3[0]=m;out3[1]=l;out3[2]=0;return}
-   if(d<15400&&o<130+150*n(x,d,430)+75*n(x,d,150)+40*fine){out3[0]=c+.5*fine>.22?M_.gravel:b+.5*fine>-.05?M_.moraine:M_.crag1;out3[1]=7+4*sun+2.2*fine;out3[2]=0;return}
+  if(d>8300&&d<18600){
+   const x0=iceAt(R((x-8600)/HP)),gx=icePath(x0,d),w=iceHalf(d),t=(x-gx)/w;
+   if(abs(t)<1.03){
+    const firn=sm(14600,16400,d+500*a),j=.03*c+.02*b,mo=(abs(t+.30+j)<.042+px*.9/w||abs(t-.24+j)<.052+px*.9/w)&&d<15700+500*b||abs(t)>.95&&d<15000;
+    const ogive=sin(d*.026-t*t*7+3*b),crev=c+.5*n(x,d,42);
+    m=mo?M_.moraine:firn>.5?(crev<-.62?M_.snow1:M_.snow2):crev+.25*ogive>.42?M_.ice2:crev+.25*ogive>-.34?M_.ice1:M_.ice0;l=(mo?7:8)+2*sun+1.3*c+(firn>.5?1:.9*ogive);out3[0]=m;out3[1]=l;out3[2]=0;return}
+   if(abs(t)<1.22&&d<14500){out3[0]=c>0?M_.moraine:M_.rock2;out3[1]=7+4*sun+2*c;out3[2]=0;return}
   }
   const hi_=R((x-2150)/HP),hu=x-hornAt(hi_),hv=d-HD;
   if(abs(hu)<2300&&abs(hv)<2400&&e>620&&e>760+150*b&&horn(x,d)>e*.90){
@@ -904,7 +855,7 @@ function bakeTone(){
 }
 
 // ================================================================ frame
-let w=0,h=0,buf,g,img,pix,edge,mask,maskImg,maskPix,solid,solidImg,solidPix,turn,mirror,layer,frontLayer,silhouettes=[];
+let w=0,h=0,buf,g,img,pix,edge,layer,frontLayer,silhouettes=[];
 let z=0,t=0,X=0,sky={},we={},eye=2,mid=0,f=1,clock=0,live=false,wasPlaying=false,night=0;
 const cuts=[260,560,1500,4200,10500,18500,34000,52000,84000,140000,240000];
 function cloudBand(d){let i=cuts.length-1;while(i>=0&&d<cuts[i])i--;return i}
@@ -919,9 +870,7 @@ function resize(W,H){
  w=nw;h=320;
  const make=()=>{const c=canvas(w,h),x=c.getContext('2d');x.imageSmoothingEnabled=false;return c};
  buf=make();g=buf.getContext('2d');img=g.createImageData(w,h);pix=new Uint32Array(img.data.buffer);
- mask=make();maskImg=mask.getContext('2d').createImageData(w,h);maskPix=new Uint32Array(maskImg.data.buffer);
- solid=make();solidImg=solid.getContext('2d').createImageData(w,h);solidPix=new Uint32Array(solidImg.data.buffer);
- turn=make();mirror=make();layer=make();frontLayer=make();
+layer=make();frontLayer=make();
  edge=new Int32Array(w);silhouettes=cuts.map(()=>new Int32Array(w))
 }
 // Column by column, so that a passing tree covers a house bit by bit and never makes it vanish.
@@ -980,40 +929,18 @@ function raster(s,queue){
  while(cut<cuts.length)silhouettes[cut++].set(edge);
  return air
 }
-// Flower meadow, river and valley road below the eye.
+// Continuous meadow beneath the flight path.
 function flat(){
- maskPix.fill(0);solidPix.fill(0);
- const first=max(0,F(mid)+1),last=F(mid+f*eye/6);if(mid+f*eye/58>=h)return false;
- const rain=we.rain||0,wind=sat((we.wind||0)/50);
- for(let y=first;y<h;y++){
+ for(let y=max(0,F(mid)+1);y<h;y++){
   const d=f*eye/(y+.5-mid);if(d>60)continue;
-  const px=d/f,o=y*w,td=R(d*13)&255,te=R(d*2.9)&255,wet=y>=0;
-  const cols=F((X-w*.5*px)*4),rowf=F(d*(d<16?5:3.2)),flow=t*1.5;
-  let lastCell=1e9,wave=0,glint=0;
+  const px=d/f,o=y*w,td=R(d*13)&255,te=R(d*2.9)&255;
   for(let x=0;x<w;x++){
-   const wx=X+(x-w*.5)*px,q=wx*4,i=F(q),a=q-i,p=bankAt(i),r=bankAt(i+1),nb=bankN[p]+(bankN[r]-bankN[p])*a,fb=bankF[p]+(bankF[r]-bankF[p])*a;
-   const tx=R(wx*5.2)&255,g1=turf[td*T+tx],g2=turf[te*T+(R(wx*1.5)&255)];
-   if(d<nb||d>fb){
-    const e=d<nb?nb-d:d-fb;let m,l=7+g1*.75+g2*.75;
-    if(e<.34+.10*g2){m=M_.gravel;l=6+g1}
-    else if(e<.72+.16*g2){m=M_.soil;l=5+g1}
-    else{const v=g2+g1*.4;m=v>3.2?M_.meadow3:v>.9?M_.meadow2:v>-2.2?M_.meadow1:M_.meadow0;l-=d<22?1.4:.6;
-     if(d>12){const s=rand(F(wx*(d<30?7:4))*7919+F(d*(d<30?4:2))*104729);if(s>.994&&e>1.2&&g2>0){pix[o+x]=lut[M_.foam*16+7];continue}}}
-    pix[o+x]=lut[m*16+max(0,min(15,R(l)))];continue
-   }
-   // Clear mountain water: pebble bed near the shores, turquoise depth in between.
-   const cell=F(wx*(d<20?6:3.6));
-   if(cell!==lastCell){lastCell=cell;const u=(cell+.5)/(d<20?6:3.6);wave=n(u*.42-flow*.5,rowf*.9+t*.5,1.3)*.9+n(u*.30-flow*.3,rowf*.5-t*.8,.8)*.6;glint=rand(cell*31+rowf*7919+F(t*3+rand(cell+rowf*17)*3)*13)}
-   const s1=min(d-nb,(fb-d)*1.5),dep=s1+.55*g2*.5+wave*.7;
-   let m=dep<.45?M_.bed4:dep<1.5?M_.bed3:dep<3.6?M_.bed2:dep<7.5?M_.bed1:M_.bed0,l=7+wave*1.9;
-   if(dep<2.6)l+=g1*.7*(1-dep/2.8);
-   const crest=wave>.66-.24*wind-.15*rain;if(crest&&glint>.60){m=glint>.95?M_.foam:M_.bed3;l=7+wave*2}
-   if(s1<.16+.1*wave)m=M_.foam,l=8;
+   const wx=X+(x-w*.5)*px,g1=turf[td*T+(R(wx*5.2)&255)],g2=turf[te*T+(R(wx*1.5)&255)];
+   const l=7+g1*.75+g2*.75-(d<22?1.4:.6),v=g2+g1*.4;
+   const m=v>3.2?M_.meadow3:v>.9?M_.meadow2:v>-2.2?M_.meadow1:M_.meadow0;
    pix[o+x]=lut[m*16+max(0,min(15,R(l)))];
-   const gz=sat((60-d)/60);maskPix[o+x]=R(255*min(.78,(.12+.40*sm(12,40,d))*sat(s1*.7)*(1-.38*rain)*(1-.22*crest)))<<24;solidPix[o+x]=0xff000000
   }
  }
- mask.getContext('2d').putImageData(maskImg,0,0);solid.getContext('2d').putImageData(solidImg,0,0);return true
 }
 
 // ================================================================ objects
@@ -1109,63 +1036,65 @@ function sward(vis){
  // Narrow screens look down more steeply, so their first row starts closer.
  const d0=max(1.3,.85*f*2.2/(h-h*midAt(0)));
  for(let j=0;j<60;j++){
-  const d=d0*1.074**j;if(d>35)break;if(ground(d)-.6*f/d>h+4)continue;
+  const d=d0*1.074**j;if(d>47)break;if(ground(d)-.6*f/d>h+4)continue;
   const step=.40+d*.013,r=w*.5*d/f+.6,keep=d<13?1:mix(1,.40,sat((d-13)/18));
   for(let i=F((X-r)/step);i<=C((X+r)/step);i++){
    const s=i*2+j*7919+17,u=rand(s);if(u>keep)continue;
-   const x=(i+rand(s+1))*step,dd=d*(.975+.05*rand(s+2)),room=nearBank(x)-dd;if(room<.35)continue;
+   const x=(i+rand(s+1))*step,dd=d*(.975+.05*rand(s+2));
    // Wind waves run through the grass; the glider presses it down as it passes.
    const wash=(1-sm(0,26,z))*(1-sm(3,8,abs(dd-18)))*sm(-9,-1,x-X)*(1-sm(1,4,x-X));
    const sway=max(0,min(4,R(1.1+1.15*sin(x*.55-gust*1.7+d*.3)+.6*sin(x*.17-gust)+wind*.03+wash*3)));
    const patch=n(x,dd*1.5,6.5)+.35*n(x+50,dd,2),q=rand(s+3);
-   if(q<.012+.17*sm(.12,.6,patch)&&room>.6&&dd<27){
+   if(q<.012+.17*sm(.12,.6,patch)&&dd<27){
     const zone=n(x+400,dd*1.4,17)+.16*(rand(s+4)-.5),kind=zone<-.26?(x<-1700?0:2):zone<.02?0:zone<.27||x<-1700?1:3;
     put(KINDS[rand(s+7)>.94?F(rand(s+8)*(x<-1700?2:4)):kind],F(rand(s+5)*3)*5+sway,x,dd,.44+.14*rand(s+6),{alpha:vis})
-   }else put(patch+.5*n(x+900,dd*1.3,11)+.25*(rand(s+9)-.5)<-.12?'grass2':'grass',F(rand(s+5)*4)*5+sway,x,dd,(room<1.4?.86:.50)+.26*rand(s+6)+.12*patch,{alpha:vis})
+   }else put(patch+.5*n(x+900,dd*1.3,11)+.25*(rand(s+9)-.5)<-.12?'grass2':'grass',F(rand(s+5)*4)*5+sway,x,dd,.50+.26*rand(s+6)+.12*patch,{alpha:vis})
   }
  }
- // Sedge along the far shore
- over(1.3,48,i=>{const s=i*53+5,x=(i+rand(s))*1.3;if(rand(s+1)<.7)put('grass',F(rand(s+2)*4)*5+1+R(sin(x*.5-gust*1.6)+.3),x,farBank(x)+.35+rand(s+3)*.8,.9+rand(s+4)*.5,{alpha:vis})});
  // Butterflies above the flowers
  if(lamp.night<.4&&!(we.rain>0.02))over(3.4,9,i=>{const s=i*911+3;if(rand(s)<.80)return;const p=rand(s+1)*9,x=i*3.4+1.1*sin(t*.9+p)+.5*sin(t*2.3+p),d=8.4+rand(s+2)*4;put('butterfly',F(rand(s+3)*3)*2+(F(t*9+p)&1),x,d,1,{lift:.75+.25*sin(t*1.7+p)+.12*sin(t*6+p),alpha:vis,flip:cos(t*.9+p)<0})})
 }
 function cow(x,d,s,vis,calf,herd){
  d=real(x,d);
  const coat=F(rand(s+1)*2.99),gap=x-X,m=rand(s+2),flip=rand(s+3)<.45,size=(calf?.58:1)*(.94+.12*rand(s+4));let fr,xx=x;
- const alert=gap>-4&&gap<8+rand(s+5)*5&&d<46;
- if(calf&&gap<6&&d<46){const a=min(3.2,max(0,(6-gap)/cr));xx+=a*4.6;fr=a<3.2?16+(F(t*13+m*8)&7):14}
+ const age=(19+rand(s+5)*6-gap)/cr,alert=age>0&&d<46&&z<20;
+ if(alert){
+  // Keep hooves planted during the turn. Move across the flight path in depth.
+  const u=sm(.12,1.52,age)*(1-sm(4,20,z)),away=d<22?-1:1;
+  d+=away*u*(calf?3.6:4.5);
+  xx+=(flip?-1:1)*u*2;
+  fr=age<.12?13:age>1.52?14:16+(F(t*(calf?14:11)+m*8)&7)
+ }
  else if(m<.24){fr=alert?13:12}
  else if(m<.50||herd){const q=(t*.30+rand(s+6))%1,v=.55;xx+=(flip?-1:1)*(q-.5)*v/.30;fr=F(t*7+m*8)&7}
  else fr=alert?14+(F(t*.8+m*5)&1):8+(F(t*1.5+m*4)&3);
- put('cow',coat*32+fr,xx,d,size,{flip:flip&&!(calf&&gap<6),alpha:vis,shade:1.05*size,lift:d>58?height(xx,d):0})
+ put('cow',coat*32+fr,xx,d,size,{flip,alpha:vis,shade:1.05*size,lift:d>58?height(xx,d):0})
 }
 function nearMeadow(vis){
  const P=37;
  over(P,26,i=>{
-  let kind_=mod(i*5+mod(F(i/8),2),8);if(i*P<-1500){if(i*P<START+1100||kind_===2||kind_===3||kind_===5||kind_===7)return}
-  const s=i*617+11,x=i*P+8+rand(s)*12,shore=q=>min(nearBank(q-2),nearBank(q),nearBank(q+2))-1.5,nb=min(shore(x-6),shore(x),shore(x+6)),kind=mod(i*5+mod(F(i/8),2),8),at=(q,a,b)=>min(shore(q),a+b);
-  if(kind===0||kind===4||kind===7&&nb<=21||kind===1&&rand(s+12)<.5){ // cows, sometimes with a calf
-   if(nb<15)return;const c=3+F(rand(s+2)*2.4);for(let j=0;j<c;j++){const q=x-9+j*6.2+rand(s+j)*2;cow(q,at(q,18.5,rand(s+j*3+7)*13),s+j*41,vis,j===1&&rand(s+9)<.7)}
+  const kind=mod(i*5+mod(F(i/8),2),8);if(i*P<-1500&&[2,3,5,7].includes(kind))return;
+  const s=i*617+11,x=i*P+8+rand(s)*12;
+  if(kind===0||kind===4||kind===1&&rand(s+12)<.5){ // cows, sometimes with a calf
+   const c=3+F(rand(s+2)*2.4);for(let j=0;j<c;j++){const q=x-9+j*6.2+rand(s+j)*2;cow(q,18.5+rand(s+j*3+7)*13,s+j*41,vis,j===1&&rand(s+9)<.7)}
   }else if(kind===2){ // marmot colony
-   if(nb<13)return;put('boulder',F(rand(s+30)*4),x+7.4,at(x+7,16,1),.8,{alpha:vis});
-   for(let j=0;j<4;j++){const mx=x-5+j*3.1+rand(s+j*5),md=at(mx,13.5,rand(s+j*7)*4),gap=mx-X,dive=gap<4.5+rand(s+j)*3,u=(t*.35+rand(s+j*9))%1;put('marmot',dive?(gap>3.3+rand(s+j)*3?5:6):gap<11+rand(s+j)*3?2:u<.35?0:u<.6?1:u<.8?3+(F(t*5)&1):0,mx,md,1.15,{alpha:vis,flip:rand(s+j*11)<.4})}
-  }else if(kind===1){if(nb<16)return;put('signpost',0,x,at(x,20,3),1,{alpha:vis});put('boulder',2,x+2.4,at(x+2,19,3),.7,{alpha:vis})
+   put('boulder',F(rand(s+30)*4),x+7.4,17,.8,{alpha:vis});
+   for(let j=0;j<4;j++){const mx=x-5+j*3.1+rand(s+j*5),md=13.5+rand(s+j*7)*4,gap=mx-X,dive=gap<4.5+rand(s+j)*3,u=(t*.35+rand(s+j*9))%1;put('marmot',dive?(gap>3.3+rand(s+j)*3?5:6):gap<11+rand(s+j)*3?2:u<.35?0:u<.6?1:u<.8?3+(F(t*5)&1):0,mx,md,1.15,{alpha:vis,flip:rand(s+j*11)<.4})}
+  }else if(kind===1){put('signpost',0,x,23,1,{alpha:vis});put('boulder',2,x+2.4,22,.7,{alpha:vis})
   }else if(kind===3){ // a few alpine roses between stones
-   for(let j=0;j<4;j++){const ax=x-9+j*5+rand(s+j)*3,ad=14+rand(s+j*3)*8,rose=rand(s+j*5)>.4;if(ad<shore(ax))put(rose?'alpenrose':'boulder',rose?F(rand(s+j*7)*3)*5+max(0,min(4,R(1+sin(t*1.4+ax)))):F(rand(s+j)*4),ax,ad,.72+rand(s+j*9)*.3,{alpha:vis})}
+   for(let j=0;j<4;j++){const ax=x-9+j*5+rand(s+j)*3,ad=14+rand(s+j*3)*8,rose=rand(s+j*5)>.4;put(rose?'alpenrose':'boulder',rose?F(rand(s+j*7)*3)*5+max(0,min(4,R(1+sin(t*1.4+ax)))):F(rand(s+j)*4),ax,ad,.72+rand(s+j*9)*.3,{alpha:vis})}
   }else if(kind===5){ // goats
-   if(nb<17)return;for(let j=0;j<5;j++){const gx=x-7+j*3.3+rand(s+j)*1.5,gd=at(gx,17.5,rand(s+j*3)*8),gap=gx-X,run=gap<5&&rand(s+j*5)<.6,a=run?min(2.4,(5-gap)/cr):0,m=rand(s+j*7);put('goat',run&&a<2.4?((F(t*7+j)&1)?11:F(t*14)&7):m<.4?8+(F(t*2+j)&1):m<.6?10:F(t*7+j*2)&7,gx+a*3.4+(m>=.6&&!run?((t*.25+m)%1-.5)*2.4:0),gd,.95*(j===3?.62:1),{alpha:vis,flip:m<.3&&!run,shade:.55})}
-  }else if(kind===6){ // old fence along the shore, a cow behind it
-   if(nb<18)return;for(let j=0;j<8;j++){const fx=x-13+j*3.28;put('fence',mod(i+j,5),fx,at(fx,18.5,.6*sin(fx*.12)),.9,{alpha:vis})}if(nb>21)cow(x,at(x,22,4),s+77,vis)
-  }else if(nb>20)put('ibex',F(t*.7+rand(s)*4)&3,x,at(x,22,4),.9,{alpha:vis,flip:rand(s+5)<.5})
+   for(let j=0;j<5;j++){const gx=x-7+j*3.3+rand(s+j)*1.5,gd=17.5+rand(s+j*3)*8,gap=gx-X,run=gap<5&&rand(s+j*5)<.6,a=run?min(2.4,(5-gap)/cr):0,m=rand(s+j*7);put('goat',run&&a<2.4?((F(t*7+j)&1)?11:F(t*14)&7):m<.4?8+(F(t*2+j)&1):m<.6?10:F(t*7+j*2)&7,gx+a*3.4+(m>=.6&&!run?((t*.25+m)%1-.5)*2.4:0),gd,.95*(j===3?.62:1),{alpha:vis,flip:m<.3&&!run,shade:.55})}
+  }else if(kind===6){ // old fence in the meadow, a cow behind it
+   for(let j=0;j<8;j++){const fx=x-13+j*3.28;put('fence',mod(i+j,5),fx,18.5+.6*sin(fx*.12),.9,{alpha:vis})}cow(x,26,s+77,vis)
+  }else put('ibex',F(t*.7+rand(s)*4)&3,x,26,.9,{alpha:vis,flip:rand(s+5)<.5})
  });
- // River boulders with foam on the upstream side
- over(9,34,i=>{const s=i*313+77;if(rand(s)<.60)return;const x=i*9+rand(s+1)*8,a=nearBank(x)+1.5,b=farBank(x)-1.5,d=a+rand(s+2)*(b-a);const o=put('boulder',F(rand(s+3)*4),x,d,.45+rand(s+4)*.5,{alpha:vis,lift:-.22,front:false});if(o){o.cut=max(1,R(.26*o.k));o.foam=1}});
 }
 // ---------------------------------------------------------------- far bank and hillside
 const pitch=d=>eye/d<.07?0:eye/d<.18?5:10;
 function farBankScenes(vis){
  const P=136,N=night?NIGHT:0,FAR=27;
- over(58,80,i=>{const s=i*941+19;if(rand(s)<.16||i*58<START+1150)return;const c=i*58+rand(s+1)*20;for(let j=0;j<4+F(rand(s+2)*4);j++){const q=c+rand(s+j*3)*26,d=57+rand(s+j*5)*24;if(rand(s+3)<.86)cow(q,d,s+j*47,vis,j===2,j===1);else put(j<2?'maple':'boulder',j,q,d,j<2?.34+rand(s+j)*.12:1.1,{alpha:vis})}});
+ over(58,80,i=>{const s=i*941+19;if(rand(s)<.16)return;const c=i*58+rand(s+1)*20;for(let j=0;j<4+F(rand(s+2)*4);j++){const q=c+rand(s+j*3)*26,d=57+rand(s+j*5)*24;if(rand(s+3)<.86)cow(q,d,s+j*47,vis,j===2,j===1);else put(j<2?'maple':'boulder',j,q,d,j<2?.34+rand(s+j)*.12:1.1,{alpha:vis})}});
  over(P,98,i=>{
   if(i*P<-1750||i*P>-560&&i*P<-120)return;const s=i*719+5,kind=mod(i*3+mod(F(i/7),2)+2,7),x=i*P+60+(rand(s)-.5)*24,at=(name,fr,dx,d1,size,o={},d=real(x+dx,d1+FAR))=>(name==='chalet'||name==='stadel'?chalet:put)(name,fr,x+dx,d,size,{alpha:vis,lift:height(x+dx,d),...o});
   const smoke=(dx,d1,hh)=>{const d=real(x+dx,d1+FAR),k=f/d,sx=w*.5+(x+dx-X)*k,b=height(x+dx,d);if(sx>-60&&sx<w+60)list.push({d:d-.1,fn(c){for(let j=0;j<12;j++){const u=(t*.16+j/12)%1;c.globalAlpha=vis*.42*(1-u);c.fillStyle=lamp.night>.4?'#56607c':'#f2efe8';const r=max(1,R(k*(.16+.55*u)));c.fillRect(R(sx+(u*u*4.5+.3*sin(u*9+j))*k),R(ground(d)-(b+hh+u*5)*k),r,r)}}})};
@@ -1537,14 +1466,12 @@ function masonry(line_,x0,x1,vis,to){
 // ---------------------------------------------------------------- timetable
 const TEX=consistLength(EXPRESS),TGO=consistLength(GOODS),TRH=consistLength(RHB);
 // Leading end of the near trains relative to the glider; null while there is none.
-const expressRel=t_=>22+21*sin(t_*.082-1.02)+4*sin(t_*.23+.6);
+const expressRel=t_=>62-.65*t_;
 const RH0=213;
 function rhRel(t_){
- const v=t_-RH0;if(v<0)return null;const q=mod(v,66);
- if(q<32)return 40-20*sm(0,9,q)+5*sin(q*.32)*sm(6,14,q)*sm(32,26,q);
- if(q<46)return 20+(q-32)**2*.95;
- if(q<50)return null;
- return -62+102*(1-(1-(q-50)/16)**2)
+ const v=t_-RH0;
+ if(v<0)return null;
+ return 310-mod(v,66)*8.5
 }
 // Goods trains come the other way and meet the glider after about 60 and 128 s.
 const MEET=[60,128],GV=13; // glider at x -4330 and -2440
@@ -1554,7 +1481,7 @@ function farLine([D,E,P,s,off],j,vis,to){
   const c=arcAt(LINES[j],i),half=117*s,D_=()=>D,E_=()=>E,line_={D:D_,E:E_,s,hw:1.75,range:[c-half-100,c+half+100]};if(c-half<-1700)return;
   if(abs(c-X)>w*.5*D/f+half+120)return;
   masonry(line_,c-half,c+half,vis,to);if(D/s<900)bed(line_,vis,[[c-half,c+half]],to);
-  const y=mod(t+[21,2][j],[58,64][j]),k=y<30,rel=k?-20+y*4.2-(j?40:0):[290,640][j]-(y-30)*[34,46][j];
+  const y=mod(t+[21,2][j],[58,64][j]),k=y<30,rel=k?190-y*6-(j?40:0):[290,640][j]-(y-30)*[34,46][j];
   trainRun(line_,j?EXPRESS:RHB,X+rel,k?1:-1,vis,to,line_.range)
  })
 }
@@ -1563,11 +1490,11 @@ function railway(vis){
   const half=w*.5*118/f+14,sp=spans(X-half,X+half);
   bed(NEAR,vis,sp,list);wires(NEAR,vis,sp,list);
   for(const q of sp)masonry(NEAR,q[0],q[1],vis,list);
-  // the express rides with us as far as the great tunnel
+  // The express slowly falls behind on the approach to the tunnel.
   const xe=X+expressRel(t);if(xe-TEX<TUN0)trainRun(NEAR,EXPRESS,xe,1,vis,list);
   for(const m of MEET){const x=START+m*cr-(t-m)*GV-20;if(x<-500&&x+TGO>-4500)trainRun(NEAR2,GOODS,x,-1,vis,list)}
   const r=rhRel(t);if(r!==null&&X+r>TUN1-2)trainRun(NEAR,RHB,X+r,1,vis,list);
-  if(t>RH0+60){const q=mod(t-RH0,66);if(q>39&&q<53)trainRun(NEAR,RHB,X+62-(q-39)*42,-1,vis,list)}
+  if(t>RH0+60){const q=mod(t-RH0,66);if(q>52&&q<65)trainRun(NEAR,RHB,X+170-(q-52)*42,-1,vis,list)}
  }
  LINES.forEach((q,j)=>farLine(q,j,vis,queue))
 }
@@ -1586,9 +1513,9 @@ function coaches(vis){
 }
 function flyers(vis){
  // Golden eagle beside the wing
- const a=61,q=mod(t-5,a);if(X>-1700&&q<24&&night<.5){const on=sm(0,5,q),off=sm(17,24,q),x=X+mix(-26,9.5,on)+off*22+.8*sin(t*.6),fr=(q%7)<2.1?F(t*11)&7:8+(sin(t*.8)>0?1:0);put('eagle',fr,x,21,1.12,{lift:4.9+.5*sin(t*.7)+off*5,alpha:vis,front:false})}
+ const a=61,q=mod(t-5,a);if(X>-1700&&q<24&&night<.5){const off=sm(17,24,q),x=X+K.pass(q,a,12,4.2)+.8*sin(t*.6),fr=(q%7)<2.1?F(t*11)&7:8+(sin(t*.8)>0?1:0);put('eagle',fr,x,21,1.12,{lift:4.9+.5*sin(t*.7)+off*5,alpha:vis,front:false})}
  // Alpine choughs tumble through
- const b=57,p=mod(t-31,b);if(X>-1700&&p<22&&night<.5){const on=sm(0,6,p),off=sm(15,22,p);for(let j=0;j<7;j++){const s=j*71+F((t-31)/b)*13,x=X+mix(-34,-6+rand(s)*22,on)+off*30+1.6*sin(t*.9+j*2),d=17+rand(s+1)*17;put('chough',rand(s+2)<.3&&sin(t+j)>0?9:F((t*3+rand(s+3))*8)&7,x,d,.92,{lift:3.2+rand(s+4)*3.4+.7*sin(t*1.3+j*1.7)+off*4,alpha:vis,front:d<18})}}
+ const b=57,p=mod(t-31,b);if(X>-1700&&p<22&&night<.5){const off=sm(15,22,p);for(let j=0;j<7;j++){const s=j*71+F((t-31)/b)*13,x=X+K.pass(p,b,11,5.1)-11+rand(s)*22+1.6*sin(t*.9+j*2),d=17+rand(s+1)*17;put('chough',rand(s+2)<.3&&sin(t+j)>0?9:F((t*3+rand(s+3))*8)&7,x,d,.92,{lift:3.2+rand(s+4)*3.4+.7*sin(t*1.3+j*1.7)+off*4,alpha:vis,front:d<18})}}
 }
 function gliders(vis){
  over(620,520,i=>{const s=i*389+3;if(rand(s)<.3)return;const d=230+rand(s+1)*420,e=height(i*620,d)+22+rand(s+2)**2*620,q=t*.23+rand(s)*7;put('para',F(rand(s+4)*3),i*620+rand(s+5)*300+38*sin(q),d,1.1,{lift:e+7*sin(q*1.7),flip:cos(q)<0,alpha:vis*(1-lamp.night)*(1-(we.rain>.02?1:0))})})
@@ -1722,7 +1649,14 @@ def('mhouse',{w:140,h:112,ox:70,oy:106,pal:'3a2a22 5a3a28 7a5236 9c7048 b5ab98 c
  for(const x of [-34,-11,13,36])win(x,-34,1);for(const x of [-12,13])win(x,-62,1);for(const x of [-34,36])win(x,-7,1);box(g,'#3a2a22',-8,-22,17,22);box(g,sh,-6,-20,13,20);box(g,'#b5ab98',-10,-2,21,4);
  poly(g,'#3a2a22',[-68,-50,0,-108,68,-50,62,-45,0,-98,-62,-45]);poly(g,'#7a5236',[-68,-51,0,-109,4,-106,0,-101,-64,-48])
 }});
-def('bale',{w:34,h:32,ox:17,oy:30,pal:'8a6a30 b08a42 d0ac5e e6cc86 6b8a41',solid:.4,draw(g,f,u){oval(g,'#8a6a30',2,-13,14,14);oval(g,'#d0ac5e',-1,-14,13,13);oval(g,'#b08a42',-1,-14,8.6,8.6);oval(g,'#e6cc86',-2,-15,5,5);oval(g,'#b08a42',-1,-14,2,2);box(g,'#6b8a41',-15,-1,30,2.4)}});
+def('bale',{w:34,h:32,ox:17,oy:30,pal:'70532e 8a6a30 b08a42 d0ac5e e6cc86 72533c',solid:.4,draw(g,f,u){
+ poly(g,'#70532e',[-16,-1,-10,-6,16,-6,12,0]);
+ poly(g,'#b08a42',[-15,-1,-15,-14,9,-14,9,-1]);
+ poly(g,'#e6cc86',[-15,-14,-9,-20,15,-20,9,-14]);
+ poly(g,'#8a6a30',[9,-14,15,-20,15,-6,9,-1]);
+ for(let j=0;j<25;j++){const x=-15+rand(j+61)*20,y=-2-rand(j+30)*12;line(g,j%3?'#d0ac5e':'#8a6a30',.8,[x,y,x+3+rand(j)*2,y-rand(j+7)])}
+ for(const x of [-10,4])line(g,'#72533c',1.35,[x,-1,x,-14,x+6,-20])
+}});
 def('tractor',{w:176,h:56,ox:88,oy:53,pal:'17161c 3a3a44 7b7e88 2f5a34 4a8048 74a862 b9b5ac 24384a 86b6d2 9c1a20 cf3038 e8b040 8a6a30 b08a42 d0ac5e e6cc86 c98d64 ffd98a fff1c0',glow:[17,18],solid:.4,draw(g,f,u){
  const N=f>=NIGHT,a=(f&3)*PI/8,wh=(x,r,c)=>{oval(g,'#17161c',x,-r,r,r);oval(g,c,x,-r,r*.56,r*.56);line(g,'#3a3a44',1.8,[x-cos(a)*r*.5,-r-sin(a)*r*.5,x+cos(a)*r*.5,-r+sin(a)*r*.5])};
  box(g,'#9c1a20',-84,-17,92,5);box(g,'#cf3038',-84,-19,92,3);for(let j=0;j<3;j++)for(let i=0;i<5;i++){box(g,'#8a6a30',-82+i*17.6,-28-j*9,16.6,8.4);box(g,j===2?'#e6cc86':'#d0ac5e',-82+i*17.6,-28-j*9,16.6,5);box(g,'#b08a42',-74+i*17.6,-28-j*9,1.8,8.4)}wh(-66,8,'#b9b5ac');wh(-12,8,'#b9b5ac');line(g,'#3a3a44',2.4,[6,-14,26,-14]);
@@ -1852,7 +1786,7 @@ const VILL=[[START+1310,250],[START+2050,300]];
 function midland(vis){
  const N=swN(),low=z<60;
  // farmyards beside the line
- over(300,340,i=>{const s=i*457+31,x=i*300+70+rand(s)*60;if(x<START+1040||x>START+2580)return;for(const o of furniture('mf'+i,a=>{const d=148+rand(s+1)*36;a.push([0,x,d,height(x,d)-.2,.92+rand(s+2)*.12]);const bx=x+(rand(s+3)<.5?-34:36),bd=d+14;a.push([1,bx,bd,height(bx,bd)-.2,1]);a.push([2,bx+(bx<x?-11:11),bd+4,height(bx,bd)-.2,1]);for(let j=0;j<18;j++){const ox=x-(bx<x?-28:28)+(j%6-2.5)*(bx<x?8:-8),od=d+22+F(j/6)*10;a.push([3,ox,od,height(ox,od)-.1,.30+.06*rand(s+j)])}for(let j=0;j<9;j++){const ox=x-80+j*17+rand(s+j*7)*9,od=124+rand(s+j*5)*12;a.push([4,ox,od,height(ox,od)-.1,1.25])}}))
+ over(300,340,i=>{const s=i*457+31,x=i*300+70+rand(s)*60;if(x<START+1040||x>START+2580)return;for(const o of furniture('mf'+i,a=>{const d=148+rand(s+1)*36;a.push([0,x,d,height(x,d)-.2,.92+rand(s+2)*.12]);const bx=x+(rand(s+3)<.5?-34:36),bd=d+14;a.push([1,bx,bd,height(bx,bd)-.2,1]);a.push([2,bx+(bx<x?-11:11),bd+4,height(bx,bd)-.2,1]);for(let j=0;j<18;j++){const ox=x-(bx<x?-28:28)+(j%6-2.5)*(bx<x?8:-8),od=d+22+F(j/6)*10;a.push([3,ox,od,height(ox,od)-.1,.30+.06*rand(s+j)])}for(let j=0;j<2;j++){const ox=x-63+j*52+rand(s+j*7)*9,od=124+rand(s+j*5)*12;a.push([4,ox,od,height(ox,od)-.1,1.25])}}))
    {const [k,ox,d,e,q]=o;if(!swSee(ox,d,26))continue;
     if(k===0)swPush(ox,d,e,18,c=>farmhouse(c,ox,d,e,q,vis));
     else if(k===1)swPush(ox,d,e,11,c=>{c.globalAlpha=vis;const T_=v=>tone(v,d);B3.box({x:ox,d,w:17,l:11,h:5.4,e,front:T_('#7a5236'),side:T_('#5a3a28'),top:T_('#5a3329')});if(f/d>1.5)for(let j=-3;j<=3;j++)B3.face(T_(j?'#5f3f2a':'#3f281d'),[ox+j*2.4-(j?.15:2),d-.05,e,ox+j*2.4+(j?.15:2),d-.05,e,ox+j*2.4+(j?.15:2),d-.05,e+(j?5.3:4),ox+j*2.4-(j?.15:2),d-.05,e+(j?5.3:4)]);B3.gable({x:ox,d,w:17,l:11,h:5.4,e:e+5.4,roof:T_('#8a5340'),back:T_('#6f4234'),wall:T_('#5a3a28'),eave:1.2,ridge:T_('#a3705a')})});
@@ -1864,7 +1798,7 @@ function midland(vis){
    if(!swSee(o.x,o.d,16))continue;if(o.ch)church(o.x,o.d,o.e,1.05,vis,true);else if(o.tree)put(o.tree,o.v+pitch(o.d),o.x,o.d,o.size,{lift:o.e,alpha:vis,seat:true});else swPush(o.x,o.d,o.e,o.hr,c=>mHouse(c,o,vis,N))}}
  // tractor and hay wagon on the lane, going our way for a while
  if(z<420)over(380,80,i=>{const x=i*380+mod(t*7.5,380),d=64;if(x<START+1030||x>START+2590)return;put('tractor',N+(F(t*12)&3),x,d,1.05,{lift:height(x,d),alpha:vis,shade:7})});
- if(low)over(31,64,i=>{const x=i*31+9;if(x<START+1030||x>START+2580)return;const s=i*83;if(rand(s)<.4)put('bale',0,x,56+rand(s+1)*5,1.15,{alpha:vis,lift:.1});else if(rand(s)<.62)put('maple',F(rand(s+2)*5),x,70+rand(s+3)*8,.5+rand(s+4)*.2,{alpha:vis,lift:.3})})
+ if(low)over(31,64,i=>{const x=i*31+9;if(x<START+1030||x>START+2580)return;const s=i*83;if(rand(s)<.075)put('bale',0,x,56+rand(s+1)*5,1.15,{alpha:vis,lift:.1});else if(rand(s)>.4&&rand(s)<.62)put('maple',F(rand(s+2)*5),x,70+rand(s+3)*8,.5+rand(s+4)*.2,{alpha:vis,lift:.3})})
 }
 const LAKE_E=.5;
 function lakeside(vis){
@@ -1933,28 +1867,13 @@ function settlements(vis){
 }
 
 // ================================================================ scene
-function reflections(out,W,H){
- // The finished far bank, turned over at the shoreline, rippled, kept where the river runs.
- const c=turn.getContext('2d'),m=mirror.getContext('2d'),y0=R(ground(50)),cw=out.canvas.width,sy=out.canvas.height/h,S0=y0*1.5;
- c.globalAlpha=1;c.clearRect(0,0,w,h);
- for(let y=y0;y<h;y++){const v=y-y0,q=S0*(1-Math.exp(-v/S0));c.drawImage(out.canvas,0,max(0,(y0-q-1)*sy),cw,sy,0,y,w,1)}
- m.globalCompositeOperation='copy';m.globalAlpha=1;m.drawImage(turn,0,0);m.globalCompositeOperation='source-over';
- const chop=.5+sat(((we.wind||0)-4)/50)+(we.rain||0)*.6;
- for(let y=y0+1;y<h;y++){const u=(y-y0)/(h-y0),dx=R((sin(y*1.7-t*2.6)+.7*sin(y*.61+t*3.7))*(.45+2.6*u)*chop);if(dx)m.drawImage(turn,0,y,w,1,dx,y,w,1)}
- m.globalCompositeOperation='destination-in';m.drawImage(mask,0,0);m.globalCompositeOperation='source-over';
- out.save();out.imageSmoothingEnabled=false;out.drawImage(mirror,0,0,W,H);out.restore()
-}
-function foam(c,o,vis){
- const r=o.k*.62*(o.px*o.k?1:1),y=R(o.sy+.2*o.k*0-0);c.fillStyle=lamp.night>.5?'#5f7ba0':'#f4fcf8';
- for(let j=0;j<9;j++){const u=(t*.9+j/9)%1;c.globalAlpha=vis*(1-u)*.9;c.fillRect(R(o.sx+(j&1?1:-1)*r*(.7+u*.8)-u*o.k*.8),y-1+(j%3),max(1,R(o.k*.10)),1)}
-}
 function scene(out,W,H,alt,time,s,weather={}){
  z=alt;t=time+LEAD;sky=s;const way=time===clock?trip:time*cr;we=weather;resize(W,H);
  eye=cameraEye(z);mid=h*midAt(z);f=WindWorld.lens(w,h);X=START+LEAD*cr+way;paint(s);night=lamp.night>.35;list=[];queue=[];
  const vis=1-sm(1050,1400,z),low=1-sm(18,48,z),air_=1-sm(700,1500,z);
  B3.begin(layer.getContext('2d'),{w,h,mid,f,eye,X},lamp);
  if(vis>0){hills(1);towns(vis);settlements(vis);railway(vis);coaches(vis);if(z<80)farBankScenes(1)}
- queue.sort((a,b)=>a.d-b.d);raster(s,queue);const water=flat();
+ queue.sort((a,b)=>a.d-b.d);raster(s,queue);flat();
  g.putImageData(img,0,0);
  if(s.kind==='snow'){g.save();g.globalCompositeOperation='source-atop';g.globalAlpha=.15*(1-sm(4000,9000,z));g.fillStyle=lamp.night>.5?'#4a5a7c':'#e2eaf2';g.fillRect(0,0,w,h);g.restore()}
  out.save();out.imageSmoothingEnabled=false;
@@ -1967,40 +1886,30 @@ function scene(out,W,H,alt,time,s,weather={}){
  for(const o of queue)if(o.base)o.cut=max(o.cut,o.base);
  const back=queue.filter(o=>o.cut<GONE).concat(list).sort((a,b)=>b.d-a.d);list=[];
  if(back.length){c.clearRect(0,0,w,h);for(const o of back)render(c,o);flush()}
- if(water)reflections(out,W,H);
+
  if(low>0){
   nearMeadow(low);flyers(low);sward(low);list.sort((a,b)=>b.d-a.d);
   c.clearRect(0,0,w,h);for(const o of list)o.front=o.front&&o.sy-(HEIGHT[o.name]*o.px||0)*.8>h*.50;
-  c.globalAlpha=1;for(const o of list)if(!o.front){render(c,o);if(o.foam)foam(c,o,low)}flush();
+  c.globalAlpha=1;for(const o of list)if(!o.front){render(c,o);}flush();
   list=list.filter(o=>o.front);
   // Without an aircraft on screen the nearest flowers still belong to the picture.
   if(!live||!wasPlaying){c.clearRect(0,0,w,h);for(const o of list)render(c,o);flush()}
  }
 }
 
-let craft,echo;
+let craft;
 function plane(c,x,y,time,near,...args){
  const W=c.canvas.width,H=c.canvas.height;
  if(z>160||!w){Kilimanjaro.plane(c,x,y,time,near,...args);return}
- if(!craft){craft=canvas(W,H);echo=canvas(1,1)}
+ if(!craft){craft=canvas(W,H)}
  if(craft.width!==W||craft.height!==H){craft.width=W;craft.height=H}
- if(echo.width!==w){echo.width=w;echo.height=h}
+
  const a=craft.getContext('2d');a.clearRect(0,0,W,H);Kilimanjaro.plane(a,x,y,time,near,...args);
  const depth=18+z*2.1,line_=mid+f*eye/depth,zoom=args[6]??1,k=min(w*.0032,h*.0057)*zoom*.8,env={night:lamp.night,cover:lamp.cover,dusk:lamp.dusk,wind:we.wind||0,rain:we.rain||0};
- // How much of the ground below the wings is river?
- let wet=0;for(let i=-3;i<=3;i++){const p=X+i*1.6;wet+=depth>nearBank(p)&&depth<farBank(p)?1/7:0}
  const [pitch,roll,yaw,force,profile,pulse]=args;
  c.save();c.scale(W/w,H/h);
- WindWorld.surface.shadow(c,{material:wet>.5?'water':'grass',x:x*w/W,surfaceY:line_,aircraftY:y*h/H,alt:z,scale:k,focal:f,horizon:mid,clipTop:C(mid)+1,width:w,height:h,time,f:near,pitch,roll,yaw,force,profile,pulse,env});
+ WindWorld.surface.shadow(c,{material:'grass',x:x*w/W,surfaceY:line_,aircraftY:y*h/H,alt:z,scale:k,focal:f,horizon:mid,clipTop:C(mid)+1,width:w,height:h,time,f:near,pitch,roll,yaw,force,profile,pulse,env});
  c.restore();
- if(wet>0&&z<22){
-  const e=echo.getContext('2d'),py=y*h/H,vis=1-sm(8,22,z);e.globalCompositeOperation='source-over';e.clearRect(0,0,w,h);e.imageSmoothingEnabled=false;
-  const chop=.5+sat(((we.wind||0)-4)/50)+(we.rain||0)*.6,hit=line_-py;
-  for(let v=max(0,F(py-46));v<min(h,C(py+40));v++){const row=R(line_+hit*.62+(py-v)*.8);if(row<mid+2||row>=h)continue;const dx=R((sin(row*1.7-t*2.6)+.7*sin(row*.61+t*3.7))*1.5*chop);e.drawImage(craft,0,v*H/h,W,max(1,H/h),dx,row,w,1)}
-  e.globalCompositeOperation='destination-in';e.drawImage(solid,0,0);
-  c.save();c.imageSmoothingEnabled=false;c.globalAlpha=.44*vis*(1-.4*lamp.night);c.drawImage(echo,0,0,W,H);c.restore();
-  if(wet>.85&&z<=WindWorld.surface.CURVES.wakeMaxAlt){c.save();c.scale(W/w,H/h);WindWorld.surface.waterWake(c,{x:w*x/W,surfaceY:line_,alt:z,scale:k,time:t,palette:'lagoon',width:w,height:h,clipTop:C(mid)+1,horizon:mid,focal:f,env});c.restore()}
- }
  c.save();c.imageSmoothingEnabled=false;c.drawImage(craft,0,0);
  if(list.length&&z<48){const q=frontLayer.getContext('2d');q.globalAlpha=1;q.clearRect(0,0,w,h);for(const o of list)render(q,o);q.globalAlpha=1;c.drawImage(frontLayer,0,0,W,H)}
  c.restore()
@@ -2014,10 +1923,6 @@ function update(on,playing,dt,paused){
  if(on&&(!live||playing&&!wasPlaying))clock=trip=0;else if(on&&!paused){clock+=dt;trip+=dt*cr*pace(z)}
  live=on;wasPlaying=on&&playing
 }
-function waterSurface(W,H){
- return {mid:H*midAt(z),eye:cameraEye(z),f:WindWorld.lens(W,H),X:START+LEAD*cr+trip,speedMps:cr,dMin:8.6,dMax:48,yMin:H*midAt(z)+4,fade:1-sm(0,24,z),isWater:(x,d)=>d>nearBank(x)&&d<farBank(x),
-  palette:{trough:'#1f7f8c',foam:'#f4fcf8',ring:'#a6dfd2',drop:'#e2f8f2'}}
-}
-window.Horizons043[id]={sprites:S,revision:REVISION,update,close,midAt,cameraEye,cloudBand,cloudEdge:b=>({line:silhouettes[b],range:cuts[b],height:h}),clipClouds,scene,plane,waterSurface,
+window.Horizons043[id]={sprites:S,revision:REVISION,update,close,midAt,cameraEye,cloudBand,cloudEdge:b=>({line:silhouettes[b],range:cuts[b],height:h}),clipClouds,scene,plane,
  get time(){return clock},framing:(q,playing,dt)=>WindWorld.camera.framing(q,playing,dt,id)};
 })();

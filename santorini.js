@@ -190,9 +190,9 @@ const CHURCHES=stateful([
 // frame = 0 plain · 1 without drum, radius 25 units
 S.define('dome',{w:60,h:62,ox:30,oy:46,pal:AP,glow:AG,solid:.40,draw(g,f,u){G=g;U=u;NT=F(f/64)&3;SH=SL[f>>8];hs=3;wi=0;const q=[WHT,OCH,PNK,FLD][(f>>1)&3];paintDome(25,f&1?1.4:9,q)}});
 
-// Windmill with canvas sails on twelve spokes. frame = state*64 + phase 0..7
+// Windmill with canvas sails on twelve spokes. frame = state*64 + phase 0..31
 S.define('mill',{w:128,h:150,ox:58,oy:136,pal:AP,glow:AG,solid:.36,draw(g,f,u){
- G=g;U=u;NT=F(f/64)&3;SH=SL[f>>8];hs=5;wi=0;const a0=((f&7))/8*PI/6,q=NT>1?FLD:WHT;
+ G=g;U=u;NT=F(f/64)&3;SH=SL[f>>8];hs=5;wi=0;const a0=(f&31)/32*PI/3,q=NT>1?FLD:WHT;
  O(I.s1,1,2,38,38*SH+4);O(I.s2,1,-3,38,38*SH+3);O(I.w2,1,-4,35,35*SH+2);O(q[3],2,-2,26,26*SH+.5);
  P(q[3],[-24,-2,-19,-64,20,-64,27,-2]);P(q[1],[-24,-2,-19,-64,12,-64,14,-2]);P(q[0],[-24,-2,-19,-64,-4,-64,-7,-2]);P(q[4],[20,-2,15,-64,20,-64,27,-2]);
  O(I.o0,1,-63,25,25*SH+.8);P(I.o0,[-24,-63-9*SH,0,-92,26,-62-9*SH]);O(I.o1,-2,-63,20,23*SH+.5);P(I.o1,[-24,-63,0,-92,10,-63+20*SH]);P(I.o2,[-22,-64,-2,-90,-6,-64+20*SH]);for(let i=0;i<7;i++)L(I.o0,.8,[-20+i*6,-63,-1+i*.6,-88]);
@@ -303,17 +303,6 @@ S.define('sail',{w:210,h:236,ox:100,oy:222,pal:AP,glow:AG,solid:.36,draw(g,f,u){
  else if(k===2){P(I.b4,[-68,-8,-60,8,50,8,76,-14]);P(I.wl,[-78,-20,-70,0,52,0,86,-26,50,-20,-40,-18]);P(I.w2,[-74,-8,-70,0,52,0,66,-12,20,-5]);P(I.b2,[-77,-16,-76,-12,68,-13,78,-20]);P(I.w1,[-30,-19,-24,-28,24,-28,34,-20]);B(NT?I.L1:I.g0,-18,-26,9,4);B(NT?I.L1:I.g0,0,-26,9,4);O(I.r1,-52,-24,4,5);O(I.t2,-52,-31,3,3);O(I.wl,-64,-24,4,4)}
  else{P(I.o0,[-70,-10,-60,8,54,8,78,-18]);P(I.b2,[-76,-24,-68,2,56,2,86,-32,52,-24,-40,-20]);P(I.b1,[-76,-24,-74,-18,-40,-14,52,-18,84,-28,86,-32,52,-24,-40,-20]);P(I.b3,[-72,-8,-68,2,56,2,70,-12,20,-6]);curve(G,I.wl,2,[-72,-13,-40,-7,40,-9,78,-22]);curve(G,I.o3,3,[-78,-25,-40,-19,40,-20,88,-33]);O(I.t2,-50,-37,4,4.6);P(I.wl,[-56,-20,-55,-33,-45,-33,-43,-20]);O(I.b3,-50,-41,5,2.2);L(I.t2,3,[-46,-30,-34,-24])}
 }});
-// Harbour works. 0 timber pier, 1 stone mole with a light, 2 rocks. 20 units = 1 m
-S.define('pier',{w:330,h:128,ox:164,oy:108,pal:AP,glow:AG,solid:.40,draw(g,f,u){
- G=g;U=u;NT=F(f/64)&3;SH=SL[f>>8];hs=f%64;const k=hs%3;
- if(k===0){if(SH>.02){for(let i=0;i<9;i++)B(I.o0,-155+i*38,-22-46*SH-16,8,18);B(I.o0,-162,-22-46*SH,324,46*SH);for(let i=0;i<54;i++){B([I.o2,I.o3,I.o2,I.c2][F(h01(i)*4)],-162+i*6,-22-45*SH,5.4,45*SH)}}for(let i=0;i<9;i++){const x=-152+i*38;B(I.o0,x-4,-14,10,30);B(I.o1,x-4,-14,6,30);B(I.o2,x-4,-14,2.4,30);B(I.v0,x-4,-2,10,5);if(i<8)L(I.o0,2.6,[x,-10,x+38,6])}
-  B(I.o0,-162,-15,324,5);for(let i=0;i<54;i++){B([I.o2,I.o3,I.o2,I.o1][F(h01(i)*4)],-162+i*6,-22,5.4,5);B([I.o1,I.o2][i&1],-162+i*6,-17,5.4,3.4)}B(I.c1,-162,-22,324,.9);for(const x of [-150,-74,2,78,148]){B(I.o0,x-4,-40,9,26);B(I.o2,x-4,-40,5,25);O(I.o3,x,-40,5,2.2);curve(G,I.c2,2.2,[x-6,-26,x-2,-23,x+4,-23,x+7,-26])}
- }else if(k===1){if(SH>.02){P(I.s2,[-163,-26,163,-26,160,-26-66*SH,-160,-26-66*SH]);for(let r=0;r<4;r++)for(let i=0;i<16;i++)B(h01(i*3+r)>.5?I.s3:I.c0,-158+i*20-(r&1)*8,-26-(r+.9)*16*SH,17.6,14*SH);B(I.wl,-160,-27-66*SH,320,1.6)}P(I.s0,[-162,-24,-158,16,160,16,163,-24]);for(let r=0;r<4;r++)for(let i=0;i<17;i++){const x=-161+i*20-(r&1)*9,y=-22+r*10,w=18;if(x+w>162||x<-164)continue;const c=[I.s1,I.s2,I.l2,I.s1,I.s2][F(h01(i*5+r)*5)];B(c,x,y,w,8.4);B(r===0?I.s3:I.s2,x,y,w-4,1.6);if(r===3)B(I.v0,x,y+2,w,6)}P(I.s3,[-163,-28,163,-28,163,-22,-163,-22]);for(let i=0;i<20;i++)B(I.wl,-160+i*16.4,-27.6,13,1.6);
-  P(I.w3,[118,-28,122,-76,140,-76,146,-28]);P(I.wl,[118,-28,122,-76,130,-76,129,-28]);B(I.b2,119,-60,26,9);B(I.b1,120,-60,12,9);B(I.k0,118,-79,26,4);B(I.r1,123,-92,16,14);B(NT?I.L1:I.g2,125,-90,12,10);if(NT)O(I.L2,131,-85,4,4);P(I.r1,[120,-92,131,-101,142,-92]);door(125,-28,9,13,'b2')
- }else for(let i=0;i<15;i++){const x=-140+i*20+h01(i)*14,w=13+h01(i+20)*17,h=10+h01(i+40)*20*(1-abs(i-7)/9);P(I.k0,[x-w,12,x-w*.8,-h*.5,x-w*.2,-h,x+w*.5,-h*.8,x+w,12]);P([I.k1,I.l1,I.s0][i%3],[x-w*.9,8,x-w*.74,-h*.5,x-w*.2,-h*.96,x+w*.1,-h*.5,x,8]);P([I.s1,I.l2,I.s1][i%3],[x-w*.72,-h*.45,x-w*.2,-h*.96,x+w*.3,-h*.8,x-w*.1,-h*.6]);O(I.v0,x,5,w*.8,3)}
-}});
-
-// ---------------------------------------------------------------- living things
 // Cats. 100 units = nose to rump, facing right, paws at 0. frame = coat*32 + pose
 // 0-7 walk · 8-13 run · 14 sit · 15 look up · 16-19 groom · 20-21 asleep · 22 stretch · 23 leap · 24-25 tail flick
 const COAT=[['7d4630','b8683a','d98d4a','eec08a','fff4e2','8a4a2a'],['14141f','2a2a3c','45455e','6e6e8e','2a2a3c','14141f'],['6f7088','b9b5c8','efe9ec','fffaf2','fffaf2','8a8794'],['3a3f4c','6d7482','979eaa','c4c9cf','f2eee8','3f4654'],['5a2f22','b8683a','f3ece2','fffaf2','fffaf2','2a2430']];
@@ -394,11 +383,22 @@ S.define('gull',{w:130,h:92,ox:62,oy:48,solid:.34,pal:'34405a 565a94 8f98b4 c3ca
  const a=f===8?.5:f/8*PI*2,l=f===8?.35:sin(a),c=f===8?.2:cos(a),wing=(far)=>{const o=far?8:0,ex=-4+o-c*4,ey=-l*20,tx=-22+o-c*8,ty=-l*38+c*7;poly(g,far?'#8f98b4':'#c3cade',[14+o,-3,ex+8,ey-1,tx,ty,ex-14,ey+7,-12+o,4]);if(!far)poly(g,'#eef0f6',[13,-3,ex+8,ey-1,ex-3,ey+3,0,1]);poly(g,'#34405a',[tx+7,ty+(ey-ty)*.28,tx,ty,tx-8,ty+(ey-ty)*.4+3])};
  wing(1);poly(g,'#c3cade',[-20,-3,-42,-5,-42,5,-20,5]);oval(g,'#c3cade',0,2,27,8);oval(g,'#f3eee4',2,0,26,7);oval(g,'#f3eee4',27,-4,9,7.6);poly(g,'#d6b050',[34,-6,47,-2,34,.6]);oval(g,'#34405a',30,-5.6,1.7,1.7);wing(0)
 }});
-// Common dolphin, one leap in ten frames, heading right.
-S.define('dolphin',{w:150,h:80,ox:74,oy:44,solid:.38,pal:'1c2440 2f3d62 4b608c 7c93b4 c9d3dc f4f0e6 c8a86a',draw(g,f,u){
- g.rotate(-.72+f/9*1.5);poly(g,'#1c2440',[-46,-2,-68,-18,-62,0,-70,16,-46,5]);g.fillStyle='#2f3d62';g.beginPath();g.moveTo(-54,1);g.bezierCurveTo(-20,-24,26,-24,48,-5);g.lineTo(64,0);g.lineTo(48,6);g.bezierCurveTo(20,16,-16,14,-54,3);g.fill();
- g.fillStyle='#f4f0e6';g.beginPath();g.moveTo(-34,6);g.bezierCurveTo(-10,2,20,4,58,2);g.bezierCurveTo(40,13,4,17,-34,6);g.fill();g.fillStyle='#c8a86a';g.beginPath();g.moveTo(44,1);g.bezierCurveTo(24,-10,4,-6,-6,4);g.bezierCurveTo(14,8,30,8,44,1);g.fill();g.fillStyle='#7c93b4';g.beginPath();g.moveTo(-6,4);g.bezierCurveTo(-22,-4,-36,-2,-48,2);g.bezierCurveTo(-30,8,-16,8,-6,4);g.fill();
- curve(g,'#4b608c',max(3,u),[-30,-9,0,-20,24,-18,42,-8]);poly(g,'#1c2440',[-6,-15,-18,-32,12,-16]);poly(g,'#1c2440',[14,8,2,27,28,11]);oval(g,'#1c2440',42,-1.4,2,2)
+// Common dolphin. Rotate with the tangent of the leap, bend the tail independently.
+S.define('dolphin',{w:158,h:146,ox:79,oy:73,solid:.34,pal:'172439 2b3d56 4b6984 86a6b8 c8d9dd f5f3e4 ddbd79',draw(g,f,u){
+ const q=f/23,dy=8+10*sin(q*PI*3),tip=dy+7*sin(q*PI*3-1);
+ g.save();g.rotate(Math.atan((2*q-1)*1.34));
+ poly(g,'#2b3d56',[-18,-6,-47,dy-4,-63,tip,-73,tip-8,-67,tip,-72,tip+8,-57,tip+3,-39,dy+4,-16,9]);
+ poly(g,'#86a6b8',[-55,tip+2,-36,dy,-14,3,-15,9,-35,dy+4]);
+ poly(g,'#172439',[-11,-8,-13,-17,-19,-27,-8,-23,2,-15,9,-8]);
+ g.fillStyle='#2b3d56';g.beginPath();g.moveTo(-43,dy);
+ g.bezierCurveTo(-16,-15,41,-22,52,-4);g.lineTo(65,-3);g.lineTo(62,1);
+ g.bezierCurveTo(42,3,34,25,-16,8);g.fill();
+ poly(g,'#f5f3e4',[-32,dy*.68,4,4,38,-1,62,0,47,5,33,12,14,14,-13,8]);
+ poly(g,'#86a6b8',[-39,dy,0,-3,25,-7,42,-4,19,-2,-2,5]);
+ poly(g,'#ddbd79',[-1,4,25,-3,41,-2,18,9]);
+ poly(g,'#172439',[23,4,12,16,-3,22,9,6]);
+ line(g,'#86a6b8',2,[-7,-11,17,-14,36,-12]);oval(g,'#172439',40,-2,2.7,2.4);
+ g.restore()
 }});
 // Ferry (0) and cruise ship (1); 100 units = length
 S.define('ship',{w:112,h:44,ox:56,oy:38,pal:AP,glow:AG,solid:.36,draw(g,f,u){
@@ -652,8 +652,8 @@ let w=0,h=0,buf,g,img,pix,edge,shoreY,far_,near_,front_,PX,CLIP=null,silhouettes
 // Everything built, moored or walking is written straight into pixel layers.
 function sheet(){const c=canvas(w,h),q=c.getContext('2d'),im=q.createImageData(w,h);q.imageSmoothingEnabled=false;return {c,px:new Uint32Array(im.data.buffer),put(){q.putImageData(im,0,0);return c}}}
 const texels=new WeakMap(),bits=s=>{let v=texels.get(s);if(!v)texels.set(s,v=new Uint32Array(s.getContext('2d').getImageData(0,0,s.width,s.height).data.buffer));return v};
-function blit(s,x,y){
- const b=bits(s),W=s.width,x0=max(0,-x),x1=min(W,w-x),y0=max(0,-y),y1=min(s.height,h-y);
+function blit(s,x,y,bottom=h){
+ const b=bits(s),W=s.width,x0=max(0,-x),x1=min(W,w-x),y0=max(0,-y),y1=min(s.height,bottom-y);
  for(let j=y0;j<y1;j++){const Y=y+j;let o=Y*w+x+x0,q=j*W+x0;for(let i=x0;i<x1;i++,o++,q++){const v=b[q];if(v&&(CLIP===null||Y<CLIP[x+i]))PX[o]=v}}
 }
 function rect(v,x,y,W,H){const a=max(0,x),b=min(w,x+W),c=max(0,y),d=min(h,y+H);for(let j=c;j<d;j++)for(let i=a,o=j*w+a;i<b;i++,o++)if(CLIP===null||j<CLIP[i])PX[o]=v}
@@ -760,7 +760,7 @@ function sea(air){
 let list=[],glows=[],wakes=[],cupolas=[];
 const ground=d=>mid+eye*f/d+f*d/diam;
 // name: [sprite height in units, metres per 100 units, has lamps, opens with height]
-const KIT={house:[108,10,1,0],church:[142,10,1,0],mill:[150,10,1,1],plant:[84,8,0,1],thing:[90,4,1,1],kaiki:[150,5,1,1],skiff:[60,5,1,1],sail:[236,4,1,1],pier:[128,3.5,1,1],cat:[104,1,0,0],donkey:[118,1.65,0,1],person:[112,1.74,0,0],seated:[100,1.74,0,0],gull:[92,1.3,0,0],dolphin:[80,1.75,0,0]};
+const KIT={house:[108,10,1,0],church:[142,10,1,0],mill:[150,10,1,1],plant:[84,8,0,1],thing:[90,4,1,1],kaiki:[150,5,1,1],skiff:[60,5,1,1],sail:[236,4,1,1],cat:[104,1,0,0],donkey:[118,1.65,0,1],person:[112,1.74,0,0],seated:[100,1.74,0,0],gull:[92,1.3,0,0],dolphin:[146,2.12,0,0]};
 function put(name,frame,x,d,{size=1,flip=false,lift=0,front=false}={}){
  const [H,u,lamps,opens]=KIT[name],k=f/d,sx=w*.5+(x-X)*k,sy=ground(d)-lift*k,px=H*u*size*k/100;if(sx<-190||sx>w+190||px<1.5||sy-px>h+4)return;
  list.push({name,frame:frame+(lamps?ST:0)+(opens?256*shearOf((eye-lift)/d):0),x,d,sx,sy,k,px,flip,lift,size,front,kind:frame})
@@ -769,7 +769,7 @@ const lamp_=(x,d,lift,r,kind=0)=>{if(ST)glows.push({x:w*.5+(x-X)*f/d,y:ground(d)
 function render(o,down){
  if((o.name==='house'||o.name==='church')&&!down){building(o);return}
  const s=S.get(o.name,o.frame,max(2,o.px),o.flip,hazeOf(o.d)),x=R(o.sx-s.ax);
- if(down)mirrored(s,x,R(2*ground(o.d)-o.sy+s.ay)-s.height,.30);else blit(s,x,R(o.sy-s.ay))
+ if(down)mirrored(s,x,R(2*ground(o.d)-o.sy+s.ay)-s.height,.30);else blit(s,x,R(o.sy-s.ay),o.name==='dolphin'?R(ground(o.d)):h)
 }
 // Hard-edged quadrilateral, one pixel row at a time.
 const QX=new Float64Array(4),QY=new Float64Array(4);
@@ -880,7 +880,7 @@ function houses(){
   if(k===CHURCH){church(mod(i,3)===1?2:0,c-2,79,1.06);lamp_(c+5,78,headland(c,79)+2,5)}
   if(k!==CAPE&&k!==MILLS){if(k!==BEACH)church(1,c+44+20*rand(i*11),ROW[6]-1,1);church(mod(i,3),c+10*rand(i),ROW[8]-1,1)}
   for(const x of greats(k,c)){church(3,x,GREAT,1.1);for(const q of [-9.6,9.8])put('plant',[3,6][q>0?1:0],x+q,GREAT-1,{lift:headland(x+q,GREAT-1),size:.8})}
-  if(k===MILLS)for(let j=0;j<6;j++){const x=c-62+j*24+7*rand(i*31+j),d=[92,112,86,124,100,116][j],e=headland(x,d);put('mill',F((t*1.2+j*1.7)*8)&7,x,d,{lift:e-.3});lamp_(x,d,e+1.6,4)}
+  if(k===MILLS)for(let j=0;j<6;j++){const x=c-62+j*24+7*rand(i*31+j),d=[92,112,86,124,100,116][j],e=headland(x,d);put('mill',F((t*.72+j*.17)*32)&31,x,d,{lift:e-.3});lamp_(x,d,e+1.6,4)}
   if(k===CAPE){const x=c-6,e=headland(x,70);put('church',3,x,70,{lift:e-.2,size:.62});lamp_(x,70,e+2,6);for(let j=0;j<8;j++){const q=c-44+j*12+5*rand(i+j*5),dd=64+j%3*3;if(abs(q-x)>7)j%3===1?put('plant',[6,3,4][F(j/3)],q,dd+2,{lift:headland(q,dd+2),size:.75}):person(q,dd,headland(q,dd),i*71+j,1)}for(let j=0;j<4;j++)cat(c-22+j*13,63.4,headland(c-22+j*13,63.4),i*97+j)}
  }
  // Lanes and gardens behind the crest, seen once the glider climbs.
@@ -919,31 +919,29 @@ function quay(){
   for(let j=0;j<10;j++){const u=(j/10+t*.009+.03)%1,d=mix(77,190,u),a=u*34,x=c+2.7*sin(a),fl=cos(a)<0,e=headland(c,d);put('donkey',mod(j*5+i,3)*8+(F(t*7+j*3)&7),x,d,{lift:e,flip:fl});if(j%3===0)put('person',[30,60,90][F(j/3)%3]+(F(t*8+j)&7),x+(fl?1.7:-1.7),d-.2,{lift:e,flip:fl})}}
 }
 function water(){
- // Moored boats along the quay, a few piers, wide open water in front.
+ // Moored boats along the quay, wide open water in front.
  for(let i=F((X-34)/14);i<=(X+34)/14;i++){const s=i*211+9,x=(i+.5)*14+(rand(s)-.5)*4,k=kindOf(segOf(x)),bob=.05*sin(t*1.6+i*2);
   if(k===CAPE||rand(s+1)<.22)continue;const q=rand(s+2);if(q<.52){put('kaiki',F(rand(s+3)*6),x,56.5,{lift:bob,flip:rand(s+4)<.4});lamp_(x,56.5,4.6,2.6)}else if(q<.8){put('skiff',F(rand(s+3)*6),x-3,57.4,{lift:bob});put('skiff',F(rand(s+5)*6),x+3,56,{lift:-bob,flip:true})}else put('sail',2+(i&1),x,57,{lift:bob,size:.8})}
- for(let i=F((X-38)/54);i<=(X+38)/54;i++){const s=i*307+21,x=(i+.5)*54+(rand(s)-.5)*12,k=kindOf(segOf(x)),v=ROCK[k]&&k!==BEACH?2:mod(i,3)===1?1:0,L=v===1?.95:.77,d=36;
-  put('pier',v,x,d);if(v===2){cat(x-1,d-.1,.72,s+3);put('gull',9,x+1.6,d-.2,{lift:1.2,size:.7});continue}
-  if(v===1)lamp_(x+4.6,d-.1,3.3,3.4,2);const mode=mod(i,4);
-  if(mode===0){put('thing',F(t*1.6+i)&3,x-2.6,d+.6,{lift:L,size:.95});cat(x+.4,d+.2,L,s+4);cat(x+2.5,d+.3,L,s+44)}
-  else if(mode===1){put('seated',4+(F(t*1.2)&3),x+1.2,d+.2,{lift:L});cat(x-.7,d+.3,L,s+6);cat(x-3.4,d+.4,L,s+7);put('thing',7,x-2,d+.8,{lift:L,size:.8})}
-  else if(mode===2){put('seated',F(t*2.2)&3,x-1.4,d+.4,{lift:L});put('thing',4,x-3.9,d+.7,{lift:L,size:.8});cat(x+1.6,d+.2,L,s+8);cat(x+3.3,d+.5,L,s+9)}
-  else{put('thing',8,x-3.3,d+.6,{lift:L,size:.95});cat(x-1.4,d+.2,L,s+5);person(x+.5,d+.5,L,s+10,1);cat(x+3,d+.3,L,s+12)}
-  if(v===0){put('thing',9,x+4.4,d+.6,{lift:L});lamp_(x+4.4,d+.6,3.5,2.8,1)}}
- // Now and then a rowing boat or a gull on a float slides past in front of the wing.
- for(let i=F((X-22)/78);i<=(X+22)/78;i++){const s=i*401+33,x=(i+.5)*78+(rand(s)-.5)*30,q=rand(s+1),bob=.04*sin(t*1.9+i);if(q<.6){put('skiff',F(rand(s+2)*6),x,17,{lift:bob,front:true,flip:rand(s+3)<.4,size:.66});if(q<.4)cat(x-.3,16.98,.42+bob,s+4,true)}else if(q<.9)put('gull',9,x,16,{lift:.35,front:true,size:.6})}
  // Fishing boats and sails out in the caldera, visible once the headland drops away.
- if(z>6)for(let i=F((X-span(800,60))/170);i<=(X+span(800,60))/170;i++){const s=i*503+77,d=360+rand(s)*760,x=i*170+rand(s+1)*120+(rand(s+2)<.5?1:-1)*t*2.2%160;if(abs(x-X)>span(d,20))continue;const xi=max(0,min(w-1,R(w*.5+(x-X)*f/d)));if(ground(d)>silhouettes[1][xi])continue;rand(s+3)<.45?put('kaiki',F(rand(s+4)*6),x,d,{size:1.3}):put('sail',F(rand(s+4)*4),x,d,{size:1.5})}
- // A boat that sails along for a while, then another.
- const c=58,q=mod(t-1,c),no=mod(F((t-1)/c),4);
- if(z<60&&q<50){const off=-27+sm(0,8,q)*13+sm(16,36,q)*27+sm(42,50,q)*16,v=[0,3,1,2][no],x=X+off;put('sail',v,x,43,{lift:.05*sin(t*2),size:.96});wakes.push(x,43,1)}
+ if(z>6)for(let i=F((X-span(1120,210))/170);i<=(X+span(1120,210))/170;i++){const s=i*503+77,d=360+rand(s)*760,x=i*170+rand(s+1)*120+64*sin(t*.033+i);if(abs(x-X)>span(d,20))continue;const xi=max(0,min(w-1,R(w*.5+(x-X)*f/d)));if(ground(d)>silhouettes[1][xi])continue;rand(s+3)<.45?put('kaiki',F(rand(s+4)*6),x,d,{size:1.3}):put('sail',F(rand(s+4)*4),x,d,{size:1.5})}
+ // Keep the hull and its wake on the same track. Rotate vessels only beyond the headland.
+ const no=mod(F((t-5)/18+.5),4),x=X+K.pass(t,18,5,cr-5.2);
+ if(z<60&&abs(x-X)<span(51,22)){
+  put('sail',[0,3,1,2][no],x,51,{lift:.05*sin(t*2),size:.96});wakes.push(x,51,1)
+ }
 }
 function birds(){
- for(let j=0;j<6;j++){const s=j*83,d=[26,34,40,48,30,52][j],on=sin(t*.11+j*1.3)*.5+.5,x=X+(-17+j*6.6)+3.4*sin(t*.31+j*2)+(j<3?-1:1)*(1-on)*9;put('gull',(t*.4+rand(s))%1<.45?8:F((t*2.1+rand(s))*8)&7,x,d,{lift:[7.6,8.4,11,9,6.4,12.5][j]+.5*sin(t*.7+j)+z*.85})}
+ for(let j=0;j<6;j++){const s=j*83,d=[26,34,40,48,30,52][j],on=sin(t*.11+j*1.3)*.5+.5,x=X+K.pass(t,28,8,5.2)+(-17+j*6.6)+3.4*sin(t*.31+j*2)+(j<3?-1:1)*(1-on)*9;put('gull',(t*.4+rand(s))%1<.45?8:F((t*2.1+rand(s))*8)&7,x,d,{lift:[7.6,8.4,11,9,6.4,12.5][j]+.5*sin(t*.7+j)+z*.85})}
  // Gulls burst from the quay as the wing passes.
- if(z<40)for(let i=F((X-34)/61);i<=(X+40)/61;i++)for(let j=0;j<7;j++){const s=i*59+j,x=i*61+10+rand(s)*8,a=(X+16-x)/cr;if(a<0)put('gull',9,x,60.8+rand(s+1)*3,{lift:1.35,size:.7});else if(a<2.6)put('gull',F((t*3.4+rand(s))*8)&7,x+a*(5+rand(s+2)*9),60+rand(s+1)*3,{lift:1.1+a*(4+rand(s+3)*4),size:.9})}
+ if(z<40)for(let i=F((X-78)/61);i<=(X+40)/61;i++)for(let j=0;j<7;j++){const s=i*59+j,x=i*61+10+rand(s)*8,a=(X+16-x)/cr;if(a<0)put('gull',9,x,60.8+rand(s+1)*3,{lift:1.35,size:.7});else if(a<2.6)put('gull',F((t*3.4+rand(s))*8)&7,x+a*(5+rand(s+2)*9),60+rand(s+1)*3,{lift:1.1+a*(4+rand(s+3)*4),size:.9})}
  // Dolphins are a rare surprise.
- const q=mod(t-37,96);if(z<40&&q<13)for(let j=0;j<4;j++){const u=(q*.72+j*.31)%1.35;if(u<1){const x=X-13+q*2.1+j*3.6,d=26+j%2*2.6;put('dolphin',min(9,F(u*10)),x,d,{lift:sin(u*PI)*1.6-.25});if(u<.12||u>.86)wakes.push(x+(u<.5?-.4:.7),d,.45)}}
+ if(z<40)for(let j=0;j<4;j++){
+  const u=mod(t+j*.37,1.9)/1.22,d=31+j%2*5,
+   x=X+K.pass(t,29,11,cr-9.4)+j*5-7;
+  if(abs(x-X)>span(d,6))continue;
+  if(u<1)put('dolphin',R(u*23),x,d,{lift:4*u*(1-u)*(2.64+.24*sin(j))-1.11});
+  if(u<.21||u>.81&&u<1.2)wakes.push(x-(u>.81?(u-.81)*9:1),d,.72)
+ }
 }
 function ships(){
  const hid=(d,px,y)=>{const b=cloudBand(d);return b>=0&&y>silhouettes[b][px]+1};
@@ -1015,7 +1013,7 @@ function scene(out,W,H,alt,time,s,weather={}){
  out.save();out.imageSmoothingEnabled=false;if(z<9000||lamp.night<1)out.drawImage(far_.put(),0,0,W,H);if(low)out.drawImage(near_.put(),0,0,W,H);out.restore()
 }
 function foamTrail(x,d,a){
- const k=f/d,sx=w*.5+(x-X)*k,sy=ground(d);for(let j=0;j<46;j++){const u=(t*.7+rand(j*7))%1,r=rand(j*13+3);if(rand(j*17+F(t*6))<u)continue;rect(tint(j%3?0xd6e6ec:0x8fbccb),R(sx+(a>=1?1.4*k:0)-u*k*(a>=1?9:1.6)),R(sy+(r-.3)*k*(.10+.4*u)*a),max(1,R(k*.24*(1-u*.5))),1)}
+ const k=f/d,sx=w*.5+(x-X)*k,sy=ground(d);for(let j=0;j<46;j++){const u=(t*.7+rand(j*7))%1,r=rand(j*13+3);if(rand(j*17+F(t*6))<u)continue;rect(tint(j%3?0xd6e6ec:0x8fbccb),R(sx+(a>=1?1.4*k:0)-u*k*(a>=1?9:1.6)),R(sy+(r-.3)*k*(.10+.4*u)*a-(a<1?.43*k*sin(u*PI)*r:0)),max(1,R(k*.24*(1-u*.5))),1)}
 }
 // The glider with a faint mirror image, shadow and wake; near things pass in front.
 let craft,echo;

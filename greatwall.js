@@ -1080,7 +1080,7 @@ function cranes(cx,s,d0,size){
  for(let j=0;j<6;j++){
   const q=s*3+j*57,mode=rand(q+5),d=d0-.7+rand(q+2)*1.4;let x=cx-4+j*1.55+rand(q)*.7,fr,flip=rand(q+4)<.45;
   const gap=x-X-(4+rand(q+7)*7),age=-gap/cr;
-  if(j>3&&age>0){const u=max(0,age-.35);x+=u*(10+min(9,u*8));fly('cranefly',F((t*2.2+rand(q))*8)&7,x,d,1.6,{y:min(8,u*u*2.4+u*.8)+.9});continue}
+  if(j>3&&age>0){const u=max(0,age-.35);x+=u*(10+8*u/(u+.6));fly('cranefly',F((t*2.2+rand(q))*8)&7,x,d,1.6,{y:min(8,u*u*2.4+u*.8)+.9});continue}
   if(j<2){fr=12+(F(t*2.6+j*2)&3);flip=j===1} // courtship dance, face to face
   else if(gap<7&&j>3)fr=11;else if(mode<.3)fr=8+(F(t*1.9+j)%3);else if(mode<.5)fr=16;else if(mode<.75){fr=F((t*.8+rand(q))*8)&7;x+=(flip?-1:1)*((t*.45+rand(q+6))%1.6-.8)}else fr=11;
   put('crane',fr,x,d,1.62,{y:.12,flip})
@@ -1097,8 +1097,8 @@ function waterside(){
  if(z>26)return;
  const Q=7,R1=half*46/f+4;
  // ducks in small family groups
- for(let i=F((X-R1)/30);i<=(X+R1)/30;i++){const s=i*389;if(rand(s)<.42)continue;const d=14+rand(s+1)*18;
-  for(let j=0;j<2+F(rand(s+2)*3);j++){const x=i*30+rand(s+3)*18+j*1.05+(j&1)*.3+.35*sin(t*.5+j),dd=d+(rand(s+j*7)-.5)*2.4,near=x-X<3&&x-X>-26&&rand(s+5)<.35&&dd<26;
+ for(let i=F((X-R1-60)/30);i<=(X+R1)/30;i++){const s=i*389;if(rand(s)<.42)continue;const d=14+rand(s+1)*18;
+  for(let j=0;j<2+F(rand(s+2)*3);j++){const x=i*30+rand(s+3)*18+j*1.05+(j&1)*.3+.35*sin(t*.5+j),dd=d+(rand(s+j*7)-.5)*2.4,near=x-X<3&&x-X>-60&&rand(s+5)<.35&&dd<26;
    if(near){const u=(3-(x-X))/cr;fly('duckfly',(F(t*11+j)&3)+(j&1?4:0),x+u*16,dd,.8,{y:.3+min(6,u*3.4)})}
    else put('duck',(F(t*2.4+j)&3)+(j&1?4:0),x,dd,.8,{y:.012*sin(t*2+j),flip:rand(s+9)<.4})}}
  // a few stones and lilies; the closest slide past in front of the glider
@@ -1128,11 +1128,11 @@ function leaves(){
 function escort(){
  if(z>420)return;
  const cy=52,q=mod(t-2,cy),on=q<41;
- if(on){const gone=mix(-30,0,sm(0,7,q))+sm(32,41,q)*46,up=z<6?0:sm(6,120,z)*3;
+ if(on){const gone=K.pass(q,cy,20,4.2),up=z<6?0:sm(6,120,z)*3;
   for(let j=0;j<7;j++){const s=j*83+F((t-2)/cy)*7,side=j&1?1:-1,rank=C(j/2),d=33+side*rank*3+3*rand(s),x=X+gone+7-rank*2.5+.9*sin(t*.45+j)+(d-25)*.12,y=z+5.8+.55*rank+.45*sin(t*.7+j*1.7)-up;
    fly('cranefly',F((t*1.55+rand(s+1))*8)&7,x,max(20,d),1.65,{y})}}
  const p=mod(t-30,61);
- if(z<30&&p<20)for(let j=0;j<6;j++){const x=X-26+p*2.5-j*1.35+.3*sin(t+j),d=24+j*.9;fly('duckfly',(F(t*10+j*1.3)&3)+(j%3===1?4:0),x,d,1.0,{y:z*.9+.9+.14*sin(t*2+j)+z*.02*j})}
+ if(z<30&&p<20)for(let j=0;j<6;j++){const x=X+K.pass(p,61,10,5.2)-j*1.35+.3*sin(t+j),d=24+j*.9;fly('duckfly',(F(t*10+j*1.3)&3)+(j%3===1?4:0),x,d,1.0,{y:z*.9+.9+.14*sin(t*2+j)+z*.02*j})}
 }
 // Leaves let go by the wind.
 function falling(){

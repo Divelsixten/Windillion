@@ -141,36 +141,6 @@ def('run',{w:204,h:152,ox:98,oy:142,pal:BI,solid:.36,draw(g,f,u){bisonRun(g,f,u,
 def('runb',{w:204,h:152,ox:98,oy:142,pal:BI,solid:.36,draw(g,f,u){bisonRun(g,f,u,1)}});
 def('runc',{w:128,h:95,ox:61,oy:89,pal:BI,solid:.36,draw(g,f,u){bisonRun(g,f,u,2)}});
 
-// Pronghorn, 100 = shoulder height. 0-7 sprint, 8 alert, 9-10 grazing.
-def('prong',{w:190,h:176,ox:88,oy:170,pal:'1d1310 463020 6b4a2e 8f6740 ae8453 c9a26c e0c494 eee0c2 c8b594 a08c70',solid:.34,draw(g,F_,u){
- const sl=SLOPES[F_>>5],f=F_&31,run=f<8,ph=f/8*PI*2,w=max(5,u*1.25),leg=(far,front,hx,fx,fy)=>{
-  const kx=hx+(fx-hx)*.5+(front?5:-9),ky=-46+(fy+4)*.45;
-  if(!front)poly(g,far?'#6b4a2e':'#8f6740',[hx-13,-74,hx+13,-70,kx+4,ky,kx-4,ky]);else line(g,far?'#6b4a2e':'#8f6740',10,[hx,-68,kx,ky]);
-  line(g,far?'#6b4a2e':'#ae8453',w,[kx,ky,fx,fy-3]);if(!far)line(g,'#e0c494',max(1.8,u*.6),[kx+1,ky,fx+1,fy-6]);line(g,'#1d1310',w,[fx,fy-2.4,fx+3,fy-1.4])};
- const q=run?[[-38+46*cos(ph+2.3),-max(0,sin(ph+2.3))*26],[30+48*cos(ph+.3),-max(0,sin(ph+.3))*30],[-44+46*cos(ph+1.8),-max(0,sin(ph+1.8))*26],[24+48*cos(ph-.3),-max(0,sin(ph-.3))*30]]:[[-34,0],[32,0],[-44,0],[22,0]];
- const y0=run?-max(0,cos(ph))*9:0;g.save();g.translate(0,y0);const y=v=>min(0,v-y0);
- leg(true,false,-36,q[0][0],y(q[0][1]));leg(true,true,30,q[1][0],y(q[1][1]));
- g.save();g.translate(0,-80);if(run)g.rotate(sin(ph)*.06);g.translate(0,80);
- for(let i=sl?5:0;i>0;i--){g.save();g.translate(0,-i*6.4*sl);blob(g,i>4?'#6b4a2e':i>3?'#8f6740':'#ae8453',[-54,-84,-40,-100,-10,-100,22,-104,40,-90,40,-70,20,-60,-14,-62,-42,-66,-56,-70]);g.restore()}
- blob(g,'#6b4a2e',[-54,-84,-40,-100,-10,-100,22,-104,40,-90,40,-70,20,-56,-14,-58,-42,-62,-56,-70]);
- blob(g,'#ae8453',[-52,-85,-39,-99,-10,-99,22,-103,38,-90,34,-76,8,-70,-30,-72,-50,-74]);
- blob(g,'#c9a26c',[-44,-92,-36,-98.6,-10,-98.6,20,-102.4,26,-96,4,-90,-30,-88]);
- blob(g,'#eee0c2',[-34,-70,-6,-72,20,-72,34,-70,20,-56,-14,-57,-36,-62]);blob(g,'#c8b594',[-24,-62,18,-62,14,-56,-16,-57]);
- blob(g,'#eee0c2',[-58,-82,-46,-94,-40,-84,-44,-68,-55,-68]);
- if(f>=9){
-  const s=f===9?0:3;poly(g,'#8f6740',[20,-98,40,-90,62+s,-34,50+s,-26]);poly(g,'#ae8453',[22,-100,38,-92,60+s,-36,54+s,-32]);line(g,'#eee0c2',max(4,u),[34,-70,47,-68]);
-  g.save();g.translate(60+s,-22);g.rotate(1.15)
- }else{
-  const hx=run?62:48,hy=run?-122:-131;poly(g,'#8f6740',[14,-98,40,-74,hx+6,hy+8,hx-10,hy-4]);poly(g,'#ae8453',[14,-100,28,-88,hx-2,hy+4,hx-10,hy-4]);
-  poly(g,'#eee0c2',[36,-90,42,-80,hx+2,hy+20,hx-6,hy+26]);line(g,'#6b4a2e',max(3,u*.8),[30,-98,46,-100]);
-  g.save();g.translate(hx+2,hy-2);g.rotate(run?.12:.02);g.scale(1.12,1.12)
- }
- oval(g,'#ae8453',0,-2,11,9);poly(g,'#ae8453',[4,-10,26,0,27,7,4,8]);poly(g,'#eee0c2',[-2,2,12,1,24,6,14,9,-2,8]);poly(g,'#1d1310',[13,-6,27,0,28,6,22,3]);oval(g,'#1d1310',-3,6,4,4);
- oval(g,'#1d1310',6,-4,max(2,u*.6),max(2,u*.6));poly(g,'#8f6740',[-8,-8,-18,-18,-15,-6]);
- curve(g,'#1d1310',max(4.4,u*1.1),[-1,-10,-3,-22,-4,-30,-10,-36]);line(g,'#1d1310',max(3,u*.8),[-2,-24,7,-29]);curve(g,'#463020',max(1.6,u*.5),[-2,-11,-4,-22,-5,-28,-9,-34]);
- g.restore();g.restore();
- leg(false,false,-44,q[2][0],y(q[2][1]));leg(false,true,22,q[3][0],y(q[3][1]));g.restore()
-}});
 // Prairie dog on its mound. 0 lookout · 1 calling · 2 peeking · 3 burrow only · 4 nibbling
 def('pdog',{w:130,h:134,ox:62,oy:124,pal:'3a2415 6d4726 98683a c08f57 dfb67c f3dcae 2a1712 8a5a34 b88450 d7a870',draw(g,f,u){
  blob(g,'#6d4726',[-60,2,-44,-14,-20,-25,14,-26,40,-13,60,2,0,8]);blob(g,'#8a5a34',[-58,1,-43,-14,-19,-24.6,12,-25,26,-14,30,0,0,4]);blob(g,'#b88450',[-52,-2,-40,-14,-18,-24,2,-24,-6,-14,-24,-6]);blob(g,'#d7a870',[-40,-12,-20,-23.6,-6,-23.6,-18,-17]);
@@ -199,16 +169,25 @@ def('coyote',{w:178,h:142,ox:84,oy:134,pal:'2a1d16 5a4230 836246 a88660 cdae82 e
  leg(false,-38,0);leg(false,28,PI)
 }});
 // Bald eagle: long soaring glides with a few deep beats. Origin on the body.
-def('eagle',{w:212,h:150,ox:106,oy:84,pal:'150f0e 2c1f1a 4a3428 6b4d38 8f6c4e fffdf2 d9d8d2 f2b632 b77a1c',solid:.34,draw(g,f,u){
- const a=f/8*PI*2,l0=.30+.70*sin(a),l=abs(l0)<.34?(l0<0?-.34:.34):l0,wing=far=>{
-  const o=far?12:0,q=far?.86:1,ex=-16+o,ey=-22*l-4,tx=-34+o,ty=-76*l*q-6;
-  const p=[16+o,-5,ex+20,ey-6,tx+16,ty,tx+6,ty-5];for(let i=0;i<5;i++)p.push(tx-6-i*7,ty+(l>0?1:-1)*(3+i*7),tx-1-i*6,ty+(l>0?1:-1)*(9+i*7));p.push(ex-26,ey+9,-18+o,3);
-  poly(g,far?'#2c1f1a':'#4a3428',p);if(!far){poly(g,'#6b4d38',[14,-6,ex+18,ey-5,tx+14,ty+3,ex-4,ey+2,-6,-1]);poly(g,'#8f6c4e',[12,-7,ex+17,ey-5.4,tx+13,ty+2,ex+8,ey-1])}
-  for(let i=0;i<4;i++)line(g,'#150f0e',max(1.3,u*.45),[ex-4-i*6,ey+5+i,tx-2-i*7,ty+(l>0?8:-8)+i*(l>0?6:-6)])
+def('eagle',{w:212,h:196,ox:106,oy:98,pal:'150f0e 2c1f1a 4a3428 6b4d38 8f6c4e fffdf2 d9d8d2 f2b632 b77a1c',solid:.34,draw(g,f,u){
+ const a=f/24*PI*2,wing=far=>{
+  const bank=f>=24?.23+.15*sin(a):.23+.76*sin(a);
+  const lift=far?bank*.71-.28:bank;
+  const ex=far?17:1,ey=-29*lift-6,tx=ex-17+6*cos(a),ty=ey-47*lift+(f<24?8*(cos(a)-1):0);
+  const side=lift<0?-1:1;
+  poly(g,far?'#2c1f1a':'#4a3428',[16,-6,ex+10,ey-4,tx+9,ty,tx-19,ty+side*8,ex-32,ey+side*10,-21,4]);
+  for(let i=0;i<7;i++){
+   const x=tx+12-i*8,y=ty+side*(i*i*.78-7);
+   poly(g,i%2?'#150f0e':'#2c1f1a',[ex-i*4,ey,x+5,y+6*lift,x,y,x-6,y+8*lift,ex-i*4-6,ey+side*6])
+  }
+  poly(g,far?'#4a3428':'#6b4d38',[15,-6,ex+10,ey-4,tx+10,ty+10*lift,ex-9,ey,-17,0]);
+  if(!far)for(let i=0;i<6;i++)line(g,'#8f6c4e',1.6,[9-i*3,-6,ex+6-i*4,ey+2+i,tx+8-i*4,ty+(16+i*3)*lift])
  };
  wing(true);poly(g,'#d9d8d2',[-22,-3,-54,-9,-58,1,-52,8,-22,5]);poly(g,'#fffdf2',[-22,-3,-53,-8,-56,-1,-22,2]);
  blob(g,'#2c1f1a',[-30,0,-12,-9,14,-9,30,-4,28,6,6,11,-16,8]);blob(g,'#4a3428',[-26,-1,-10,-8,14,-8,24,-4,4,2]);
- oval(g,'#d9d8d2',32,-3,12,7.6);oval(g,'#fffdf2',32,-5,11,5.6);poly(g,'#f2b632',[41,-8,52,-4,53,3,49,1,42,1]);oval(g,'#150f0e',37,-5,2.2,2);oval(g,'#f2b632',-4,11,6,2.4);wing(false)
+ oval(g,'#d9d8d2',32,-3,12,7.6);oval(g,'#fffdf2',32,-5,11,5.6);poly(g,'#f2b632',[41,-8,52,-4,53,3,49,1,42,1]);poly(g,'#b77a1c',[42,-3,53,-3,52,4,49,0,42,0]);
+ line(g,'#d9d8d2',2,[21,-6,16,-4,22,-3,18,1,24,0]);
+ oval(g,'#f2b632',37,-5,3,2.4);oval(g,'#150f0e',38,-5,1.8,1.7);line(g,'#fffdf2',2,[33,-9,41,-7]);oval(g,'#f2b632',-4,11,6,2.4);wing(false)
 }});
 // Abandoned homestead of silver-grey boards. 100 = 7.4 m.
 for(const lit of [0,1])def(lit?'houselit':'house',{w:178,h:122,ox:86,oy:116,pal:'1a1614 38302c 564b44 776a5f 9a8c7d b9ac9a d6cbb5 6a4632 8e5f41 b27f55 2b3238 4d5a60 ffcf78 a08a5c',glow:[12],draw(g,f,u){
@@ -658,7 +637,7 @@ let list=[],curD=0;
 const press={x:0,on:0};
 const ground=(d,x)=>mid+(eye-(d>110?height(x,d):0))*f/d+f*d/diam;
 const hazeAt=d=>max(sat(airF(d)),min(.62,(.04*sm(60,300,d)+BAND[cloudBand(d)+1]*(1-.85*sm(90,420,z))*sm(200,420,d)+.10*wet*sm(100,900,d))*(1+.4*lamp.dusk)));
-const TILTED={bison:1,bisonb:1,calf:1,run:1,runb:1,runc:1,prong:1};
+const TILTED={bison:1,bisonb:1,calf:1,run:1,runb:1,runc:1};
 // Which of the five drawn view pitches fits this distance and altitude?
 const pitchAt=(d,e=0)=>max(0,min(4,R((eye-e)/d/.11)));
 // size = metres per 100 sprite units, lift in metres.
@@ -800,15 +779,29 @@ function breath(x,d,y,dir,seed){
  const cold=.55*max(lamp.night,lamp.dusk,lamp.cover*.8),q=(t*.42+rand(seed))%1;if(q>.62||d>46||cold<.1)return;
  const k=f/d,p=q/.62;for(let i=0;i<3;i++){const a=p-i*.12;if(a>0)puff(w*.5+(x+dir*(.15+a*.9)-X)*k,mid+(eye-y-a*.3)*k,max(1,k*(.05+a*.16)),cold*(1-a)*.8,ink(0xd3d8d4),ink(0xf0f0e8),seed+i)}
 }
-function beast(s,x,d,runs=true){
+// A low pass triggers the front of a group, then the alarm travels through its neighbours.
+function herdAge(x,d,cx){
+ return (X-cx+28)/cr-Math.hypot(x-cx+6,d-30)/36
+}
+function beast(s,x,d,cx){
  // One grazing animal; behaviour is a pure function of its seed and the clock.
  const since=t-x/cr,m=rand(s+5),bull=rand(s+6)<.34,size=(bull?1.98:1.70)*(.95+.1*rand(s+2)),flip=rand(s+4)<.45,name=bull?'bison':'bisonb';
  let px=x,frame=8+(F(t*1.7+rand(s+9)*4)&3),dir=flip?-1:1;
- if(runs&&d<44&&m<.30&&since>-.55){
-  // The shadow startles it: head up, then a short rush.
-  const age=since+.55-rand(s+8)*.5;
-  if(age>.5){const run=age-.5,at=x+run*run*3.2+run*3;put(bull?'run':'runb',F(t*18+rand(s)*8)&7,at,d,size);act(d-.01,()=>{for(let i=0;i<5;i++){const q=(t*1.6+i/5)%1;dustAt(at-1.2-q*3,d,.25+q*.6,(1-q)*.5,s+i)}});return}
-  if(age>0)frame=12
+ const age=herdAge(x,d,cx)-.14*rand(s+8);
+ if(z<32&&d<60&&age>=0){
+  const run=age-.32;
+  if(run>0){
+   const at=x+(17+3*rand(s+11))*run*run/(run+.65);
+   if(abs(at-X)>w*.5*d/f+6)return;
+   put(bull?'run':'runb',F(t*(17+rand(s)*2)+rand(s)*8)&7,at,d,size);
+   if(m>.44&&rand(s+12)<.24)put('runc',F(t*22+rand(s)*8)&7,at-1.6,d-.7,size*.98);
+   if(wet<1)act(d-.01,()=>{for(let i=0;i<5;i++){
+    const q=(t*1.6+i/5)%1;
+    dustAt(at-1.2-q*3,d,.25+q*.6,(1-q)*.45*(1-wet)*sm(0,.55,run),s+i)
+   }});
+   return
+  }
+  frame=12
  }else if(m<.30)frame=abs(x-X)<11+rand(s+8)*8?12:frame;
  else if(m<.58){px+=dir*since*.85;frame=F(t*7.5+rand(s)*8)&7}
  else if(m<.70)frame=13+(F(t*.6+rand(s)*2)&1);
@@ -821,13 +814,13 @@ function herds(){
  // Always eight to twenty animals in view, loosely strung over several depths with open grass between them.
  for(const [D,G,N] of [[31,30,2],[48,40,4],[84,52,6]]){
   const reach=w*.5*D*1.3/f+G;
-  for(let i=F((X-reach)/G);i<=(X+reach)/G;i++){
-   const s0=i*1709+D*7,m=N*(.45+1.1*rand(s0+1)),cx=i*G+G*(.25+.5*rand(s0+2));
-   for(let j=0;j<m;j++){const s=s0+j*37,d=max(24.5,D*(1+(rand(s+3)-.5)*.42)),x=cx+(rand(s+4)+rand(s+14)-1)*G*.62;if(d>60&&d<69||abs(x-X)>w*.5*d/f+9)continue;beast(s,x,d)}
+  for(let i=F((X-reach-(D<60&&z<32?200:0))/G);i<=(X+reach)/G;i++){
+   const s0=i*1709+D*7,m=N*(.45+1.1*rand(s0+1))+(D<60&&rand(s0+20)<.18?5:0),cx=i*G+G*(.25+.5*rand(s0+2));
+   for(let j=0;j<m;j++){const s=s0+j*37,d=max(24.5,D*(1+(rand(s+3)-.5)*.42)),x=cx+(rand(s+4)+rand(s+14)-1)*G*.62;if(d>60&&d<69)continue;beast(s,x,d,cx)}
   }
  }
  // Portrait screens look closer to the ground.
- if(f<330)for(let i=F((X-14)/11);i<=(X+14)/11;i++){const s=i*613+7;if(rand(s)<.85)beast(s,i*11+rand(s+1)*8,8+rand(s+2)*13,false)}
+ if(f<330)for(let i=F((X-110)/11);i<=(X+14)/11;i++){const s=i*613+7;if(rand(s)<.85)beast(s,i*11+rand(s+1)*8,8+rand(s+2)*13,i*11+4)}
 }
 function farHerds(){
  // Scattered over every swell out to three kilometres; with height their backs come into view.
@@ -848,26 +841,6 @@ function farHerds(){
   }
  }
 }
-function stampede(q,c){
- // The rare highlight: a herd runs level with the glider.
- const lead=mix(-60,0,sm(0,9,q))+sm(27,37,q)*-60,beasts=[];
- for(let j=0;j<24;j++){
-  const s=c*977+j*61+17,lane=rand(s),d=24+lane*lane*52,span=w*.5*d/f;if(d>60&&d<69)continue;
-  const x=X+lead*(1+d/70)+(rand(s+1)-.5)*2.3*span+1.6*sin(t*.31+j*1.7),bull=rand(s+2)<.4,calf=j>3&&rand(s+3)<.16;beasts.push([x,d,s]);
-  put(calf?'runc':bull?'run':'runb',F(t*(calf?22:18)+rand(s+4)*8)&7,x,d,(bull?2.0:1.74)*(calf?1:.95+.1*rand(s+5)))
- }
- const vis=1-.85*wet;if(vis<.1)return;
- for(const [x,d,s] of beasts){
-  act(d+.2,()=>{for(let i=0;i<3;i++){const a=(t*.85+i/3+rand(s+i))%1;dustAt(x-1-a*7,d,.4+a*1.5,(1-a)*.55*vis,s+i*3)}});
-  act(d-.1,()=>{for(let i=0;i<3;i++){const a=(t*1.7+i/3+rand(s+i*7))%1;dustAt(x-.6-a*3.2+(i&1)*1.6,d,.15+a*.4,(1-a)*.55*vis,s+i*11,i===1)}})
- }
- act(78,()=>{for(let i=0;i<22;i++){const a=(t*.23+i/22)%1;dustAt(X+lead*1.5+(rand(i*7+c)-.5)*80-a*16,78,1+a*3,(1-a)*sm(0,.12,a)*.55*vis,i*5+c)}})
-}
-function pronghorns(q,c){
- const lead=mix(-44,2,sm(0,7,q))+sm(20,30,q)*64;
- for(let j=0;j<7;j++){const s=c*433+j*29,d=20+rand(s)*22,x=X+lead+(rand(s+2)-.5)*26+1.3*sin(t*.5+j*2);put('prong',F(t*24+rand(s+1)*8)&7,x,d,.92*(.94+.12*rand(s+3)));act(d-.1,()=>{for(let i=0;i<3;i++){const a=(t*1.8+i/3)%1;dustAt(x-.5-a*2.4,d,.10+a*.3,(1-a)*.45,s+i)}})}
-}
-
 // ---------------------------------------------------------------- places along the way
 function fence(x0,x1,d,s){
  const k=f/d,posts=[];if(x1<X-w*.5/k||x0>X+w*.5/k)return;
@@ -896,23 +869,23 @@ function scenes(){
    for(let j=0;j<12;j++){
     const x=o+40+r(j)*150,d=15+r(j+20)*24,gap=x-X,q=r(j+40),scared=gap<4+q*7&&gap>-24,cyc=(t*.35+q*3)%3;
     put('pdog',scared?(gap>2+q*4?1:gap>-8-q*6?3:2):cyc<1.6?(q<.25?4:0):cyc<2.1?1:q<.5?2:0,x,d,.46+.05*q,{flip:q>.5})}
-   put('coyote',8,o+150+r(7)*60,46,.64);put('eagle',F(t*5)%8,o+120+sin(t*.4)*14,64,2.1,{lift:13+2*sin(t*.3),flip:cos(t*.4)<0})
+   put('coyote',8,o+150+r(7)*60,46,.64);put('eagle',24+F(t*6)%24,o+120+sin(t*.4)*14,64,2.1,{lift:13+2*sin(t*.3),flip:cos(t*.4)<0})
   }else if(kind===3){ // old farm
    const x=o+110+r(1)*50;barn(x,86);tree(x-24,95,0,13);mill(x-15,78);for(let j=0;j<5;j++)put('bale',j&1,x+22+j*7+r(j+4)*4,73+r(j+30)*13,1.6);fence(x-60,x+44,59.5,s);poles(x-70,4,43,73,8.2)
-  }else if(kind===4){ // grazing pronghorn below a single cottonwood
+  }else if(kind===4){ // a single cottonwood
    const x=o+80;tree(x+44,82,r(2)<.5?0:1,14);
-   for(let j=0;j<8;j++){const px=x-10+r(j+100)*100,d=24+r(j+120)*30,near=px-X<9&&d<36;put('prong',near&&px-X>-60?(t*20+j)&7:r(j+140)<.35?8:9+(F(t*1.3+j)&1),px+(near?max(0,t-(px-9)/cr)**2*4:0),d,.92,{flip:!near&&r(j+160)<.5})}
   }else if(kind===5){poles(o+20,5,44,72,8.2);fence(o+30,o+210,59.5,s);put('coyote',F(t*9)&7,o+125+(t-(o+125)/cr)*3,30,.62)}
  }
- // The lonely pickup keeps pace for a while and drags a long plume.
+ // The glider gradually catches the pickup.
  const p=mod(t-34,152);
  if(p<30){
-  const x=X-w*.5*64/f-8+p*(w*64/f+30)/30,d=64.4;truck(x,d,F(t*16)&3);
+  const x=X+K.pass(p,152,15,6.8),d=64.4;truck(x,d,F(t*16)&3);
   act(d+.1,()=>{for(let i=0;i<24;i++){const a=(t*.42+i/24)%1;dustAt(x-2.4-a*26,d,.3+a*1.7,(1-a)*.5*(1-wet),i*3)}});
   if(lamp.night>.35)act(d-.1,()=>{const k=f/d,y=R(mid+(eye-.95)*k),x0=R(w*.5+(x+2.7-X)*k);for(let i=0;i<k*7;i+=1)for(let v=-F(i*.13);v<=i*.16;v++){const xx=x0+i,yy=y+v;if(((xx+yy)&1)&&xx>=0&&xx<w&&yy<h)wash(yy*w+xx,ink(0xffe9a8,0,true),.36*(1-i/(k*7)))}})
  }
- const e=mod(t-6,76);
- if(t>6&&e<17&&lamp.night<.5){const beat=e%5.2<1.3?F(e*9)&7:e%2<1?1:2;put('eagle',beat,X-mix(24,7,sm(0,4,e))+sm(12,17,e)*36,31,2.15,{lift:6+.6*sin(e*.9)+sm(12,17,e)*3})}
+ const e=mod(t,5.4),beat=e<1.6?F(e*30)%24:24+F((e-1.6)*24/3.8);
+ if(lamp.night<.5)put('eagle',beat,X+K.pass(t,48,10,3.8),29,2.35,
+  {lift:5.5+.63*sin(t*1.15)-.11*sin(beat*PI/12)})
  // Larks burst out of the grass.
  const flock=F((X-6)/90);for(let i=flock-1;i<=flock+1;i++){const x0=i*90+20,a=(X+9-x0)/cr;if(a<0||a>3||rand(i+77)<.4)continue;for(let j=0;j<6;j++){const s=i*31+j,x=x0+rand(s)*5+a*(8+rand(s+1)*9),d=17+rand(s+2)*17,y=.5+a*(1.7+rand(s+3)*2.4),k=f/d;act(d,()=>{const xx=R(w*.5+(x-X)*k),yy=R(mid+(eye-y)*k),b=R(sin(t*34+j)*k*.10),W=max(1,R(k*.08)),A=ink(0x5a4128),B=ink(0xc9a95c);for(let u=-W;u<=W;u++)dot(xx+u,yy,u>0?B:A);for(let u=1;u<=W+1;u++){dot(xx-u,yy-R(b*u/W)-1,A);dot(xx+u-1,yy-R(b*u/W)-1,A)}})}}
 }
@@ -934,8 +907,7 @@ function outposts(){
 function foreground(){
  list=[];np.fill(0);own.fill(0);if(cssKey!==paintKey){css.clear();cssKey=paintKey;tufts=[]}
  V.begin(VG,{w,h,mid,f,eye,X},lamp);press.on=1-sm(.5,7,z);
- const Q=152,q=mod(t-44,Q),c=F((t-44)/Q),r=mod(t-104,Q);
- if(z<120){if(!(t>50&&q>6&&q<30))herds();brush();if(t>44&&q<37)stampede(q,c);if(t>104&&r<30)pronghorns(r,F((t-104)/Q))}
+ if(z<120){herds();brush()}
  scenes();outposts();farHerds();
  if(eye<64){const d0=max(1.4,f*max(.4,eye-1)/(h-mid)),L=Math.log(1.055);for(let j=F(Math.log(d0)/L);j<88;j++){const jj=j;list.push({d:1.055**j,fn:()=>grassRow(jj)})}}
  list.sort((a,b)=>b.d-a.d);
@@ -945,7 +917,7 @@ function foreground(){
   const s=S.get(o.name,o.frame,max(2,HT[o.name]*o.u),o.flip,0),mark=o.d<16.5&&HT[o.name]>80&&o.name!=='sage'?1:0;if(mark)used=true;
   // Flat contact shade in short strokes.
   if(!o.lift&&o.u>.05&&TILTED[o.name]){const y=R(o.sy),r_=o.u*(o.name==='calf'?44:68),cc=ink(0x4a3a22,o.haze),b=max(0,R(r_*.09));for(let v=-b;v<=b;v++)for(let u=-r_;u<=r_*1.1;u++){const x=R(o.sx+u+r_*.10),yy=y+v;if(x>=0&&x<w&&yy>=0&&yy<h&&(u/r_)**2+(v/(b+.6))**2<1.05-.3*rand((x>>2)+yy*31))wash(yy*w+x,cc,.5)}}
-  blit(s,R(o.sx-s.ax),R(o.sy-s.ay),mark,o.d,o.haze,TILTED[o.name]&&o.name!=='prong'?1:0)
+  blit(s,R(o.sx-s.ax),R(o.sy-s.ay),mark,o.d,o.haze,TILTED[o.name]?1:0)
  }
  foreCtx.putImageData(foreImg,0,0);
  return used

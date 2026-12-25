@@ -70,6 +70,7 @@ const buf=make(640,360),g=buf.getContext('2d'),H=360;
 let W=640,clock=0,running=false,playing=false,t=0,z=0,wind=12,rain=0,skyLight={},cam=null;
 let frameImg=null,rgba=null,occ=null,zbuf=null,crowns=null;
 const glows=[];
+let front=0,wetness=0,lastTime=0;
 
 // Cloud silhouette clipping shared with WindClouds (preserves WebGL2 cloud/limb optimization & CPU fallback)
 const silhouettes=Array.from({length:28},(_,i)=>({range:480*1.245**i,edge:null}));
@@ -105,18 +106,16 @@ const PAINTS=[
  [30,70,62],   // 1  deep tropical rainforest shadow
  [46,92,62],   // 2  rich shaded jungle & tea terrace furrow
  [70,119,64],  // 3  lush mid highland tea & foliage green
- [103,148,68], // 4  warm sunlit tea-bush green
- [147,179,76], // 5  sun-kissed young tea shoots & crown highlight
- [200,207,106],// 6  warm sunlit golden-olive rim highlight
- [139,163,82], // 7  lowland Sri Lankan paddy sage-olive
- [200,186,100],// 8  sunlit golden rice terraces / open clearing
+ [94,135,78], // 4  warm sunlit tea-bush green
+ [132,158,95], // 5  sun-kissed young tea shoots & crown highlight
+ [180,191,126],// 6  warm sunlit golden-olive rim highlight
+ [132,155,99], // 7  lowland Sri Lankan paddy sage-olive
+ [180,173,112],// 8  sunlit golden rice terraces / open clearing
  [140,98,68],  // 9  warm laterite Sri Lankan footpath & hillside earth
  [47,83,88],   // 10 misty forested Ella ridge shadow (aerial band 1)
  [71,114,109], // 11 sunlit misty forested Ella slope (aerial band 1)
- [68,98,120],  // 12 far tropical ridge shadow (aerial band 2 — lush hazy slate-teal)
- [99,132,148], // 13 far tropical ridge sunlit flank (aerial band 2)
- [132,164,178],// 14 distant misty highland crest (aerial band 3)
- [168,196,206],// 15 farthest pale atmospheric highland horizon (never chalk snow!)
+ [57,64,60],[124,127,114], // 12–13 silver bark
+ [62,68,44],[102,110,74],  // 14–15 mossy bark
  [54,49,45],   // 16 deep arch vault / dark stone crevice
  [99,90,76],   // 17 shaded weathered colonial masonry
  [148,134,110],// 18 mid warm sandstone masonry
@@ -133,14 +132,14 @@ const PAINTS=[
  [158,76,54],  // 29 weathered terracotta tile roof
  [223,210,184],// 30 warm cream plaster wall / veranda stucco
  [248,207,118],
- // Forest, blue-green evergreen, sunlit olive, bronze flush, cropped tea.
- [14,48,48],[24,76,63],[45,104,71],[86,140,75],[151,181,87],
- [18,49,58],[24,75,77],[37,101,90],[66,134,104],[115,166,116],
- [33,58,44],[59,88,47],[96,119,55],[143,155,68],[196,188,98],
- [45,57,44],[76,78,45],[107,104,48],[145,127,55],[183,150,74],
- [25,65,44],[45,99,49],[78,137,56],[132,168,63],[191,202,89],
- [172,56,43],[221,87,40],[253,168,69],
- [113,151,76],[95,122,75],[84,112,82],[116,108,75]
+ // Shaded evergreen, cool ravine, olive, laurel, cropped tea and sparse blossom.
+ [18,48,46],[32,72,58],[54,95,67],[83,123,84],[132,157,103],
+ [22,49,57],[31,71,70],[46,95,86],[77,122,101],[127,157,127],
+ [39,57,45],[61,84,55],[90,111,68],[121,139,84],[167,171,111],
+ [27,54,55],[42,79,69],[64,106,81],[98,133,94],[150,165,115],
+ [37,67,54],[56,95,65],[83,122,74],[117,149,86],[159,177,109],
+ [141,57,56],[187,77,66],[230,137,104],
+ [103,138,80],[93,119,75],[84,112,82],[116,108,75]
 ];
 
 const paintTable=new Uint32Array(64*64*32);
@@ -528,12 +527,12 @@ function getPropSprite(kind,variant,wFrame){
    const baseLean=(rnd()-.5)*22;
    const lean=baseLean+bend*8.5;
    const tx=58+lean,ty=30+rnd()*8+abs(bend)*1.8;
-   const trunkH=134-ty;
+   const trunkH=134-ty,[wood,rim]=barkPairs[vKey];
    for(let i=0;i<=trunkH;i++){
     const u=i/trunkH,cx=58+lean*(u*u*.78+u*.22),cy=134-i;
     const tw=max(2,R(3.5-u*1.6));
-    box(cx-tw*.5,cy,tw,1.3,27);
-    put(cx-tw*.5,cy,28);
+    box(cx-tw*.5,cy,tw,1.3,wood);
+    put(cx-tw*.5,cy,rim);
     if(i%5===0)put(cx,cy,19); // Crisp palm leaf-scar rings
    }
    // Crownshaft & nut cluster
@@ -676,6 +675,7 @@ function getPropSprite(kind,variant,wFrame){
 }
 
 // Atlas shapes use material indices. Index zero is reserved for transparency.
+const barkPairs=[[27,28],[12,13],[14,15],[16,17],[12,17],[27,15],[14,13],[16,28]];
 function forestSprite(kind,v){
  let seed=1931+v*439+kind*891;
  const r=()=>rand(++seed),tea=kind===10,low=kind===11,tall=kind===4;
@@ -716,16 +716,21 @@ function forestSprite(kind,v){
    }
    return;
   }
+  const [wood,rim]=barkPairs[v];
   const root=w*.5,lean=(r()-.5)*w*.24,peak=root+lean;
   const forkY=h*(tall?.44:.55),forkX=root+lean*.54,spread=tall?52:85;
   for(let i=0;i<8;i++){
    const offset=i-4;
-   line(root+offset*1.8,h-1,forkX+offset,forkY,offset<-2?28:offset===3?16:27,2);
-   line(forkX+offset,forkY,peak+offset*.4,h*.23,offset<-2?28:27,2);
+   line(root+offset*1.8,h-1,forkX+offset,forkY,offset<-2?rim:offset===3?16:wood,2);
+   line(forkX+offset,forkY,peak+offset*.4,h*.23,offset<-2?rim:wood,2);
   }
   for(let i=0;i<14;i++){
    const x=root+(r()-.5)*18;
-   line(x,h*.87+r()*18,x+(r()-.5)*38,h-2,i%3?27:28,2);
+   line(x,h*.87+r()*18,x+(r()-.5)*38,h-2,i%3?wood:rim,2);
+  }
+  for(let i=0;i<18;i++){
+   const f=r(),x=root+lean*.54*f+(r()-.5)*(11-5*f),y=h-3-f*(h-forkY-5);
+   line(x,y,x+lean*.022,y-2-r()*7,i%4===0?rim:i%3?14:15,2);
   }
   const limbs=[];
   for(let i=0;i<17;i++){
@@ -733,9 +738,9 @@ function forestSprite(kind,v){
    const y=h*(.13+r()*(tall?.27:.19)+abs(f)*(v%3===0?.08:.24));
    const elbowX=x*.61+forkX*.39,elbowY=y+12+r()*20;
    const by=forkY+r()*h*.2;
-   line(forkX,by,elbowX,elbowY,27,4);line(forkX,by,elbowX,elbowY,28);
-   line(elbowX,elbowY,x,y,27,2);
-   line(elbowX,elbowY,x+(r()-.5)*27,y-6,28,2);
+   line(forkX,by,elbowX,elbowY,wood,4);line(forkX,by,elbowX,elbowY,rim);
+   line(elbowX,elbowY,x,y,wood,2);
+   line(elbowX,elbowY,x+(r()-.5)*27,y-6,rim,2);
    if(r()<.38){
     const drop=22+55*r();
     for(let j=0;j<drop;j++){
@@ -750,7 +755,7 @@ function forestSprite(kind,v){
   limbs.forEach(([x,y,rad],i)=>{
    for(let j=0;j<9;j++){
     const dx=(r()-.5)*rad*1.65,dy=.25*abs(dx)-j*1.67;
-    spray(x+dx,y+dy,rad*(.34+.37*r()),4+r()*6,(i>7&&j>4)?1:0,v===4&&i>5&&j>4);
+    spray(x+dx,y+dy,rad*(.34+.37*r()),4+r()*6,(i>7&&j>4)?1:0,v===4&&i>11&&j===8);
    }
   });
  });
@@ -759,14 +764,28 @@ function forestSprite(kind,v){
 // The wake travels through the crown, peaks behind the wing and then dies away.
 function wakeAt(x,d,top){
  const lag=cam.along-x;
- if(z>28||lag< -2||lag>30||d>65)return 0;
- const clearance=max(0,cam.eye-1.7-top);
- return sm(-2,4,lag)*(1-sm(5,30,lag))*(1-sm(3,20,clearance))*(1-sm(5,39,abs(d-27)));
+ if(z>28||lag< -2||lag>34||d>64)return 0;
+ const side=d-27,delay=lag-(side>0?2.6:0);
+ const core=abs(abs(side)-7-.13*lag);
+ const vortices=(1-sm(1,11,core))*(.8+.2*cos(delay*.68+side*.24));
+ return sm(-2,4,delay)*(1-sm(6,31,delay))*(1-sm(3,20,cam.eye-1.7-top))
+  *(.47*(1-sm(6,27,abs(side)))+.78*vortices);
+}
+function trainGust(x,d,y){
+ const lag=front-x;
+ if(d>128||lag< -9||lag>114||abs(y-33)>16)return 0;
+ const distance=abs(d-trackD(x));
+ if(distance>17)return 0;
+ const force=(1-sm(3,17,distance))*(1-sm(3,16,abs(y-33)));
+ const pulse=sm(-9,-1,lag)*(1-sm(0,8,lag));
+ const buffeting=sm(-1,5,lag)*(.22*sin(.8*lag+d*.25)-.24);
+ return force*(pulse+(buffeting+.52*sin(.54*lag)*sm(88,99,lag))*(1-sm(97,114,lag)));
 }
 function bendAt(x,d,y,height,key){
  const gust=sin(.15*x+.091*d-t*(1.34+wind*.025))+.46*sin(t*2.4+key);
- const wake=wakeAt(x,d,y+height);
- return (.014+.00084*wind)*gust-wake*(.103+.043*cos((cam.along-x)*.52));
+ const wake=wakeAt(x,d,y+height),rush=trainGust(x,d,y+.35*height);
+ return (.014+.00084*wind)*gust-wake*(.126+.052*cos((cam.along-x)*.52))
+  +rush*(height<5?.32:.114);
 }
 // --- CALM PIXEL-CLUSTER TEA-BUSH & FOREGROUND FERN PASS (Zero Random Pixel Confetti!) ---
 // Adds subtle wind-rippling foreground ferns framing the ravine & crisp tea-picker figures on sunny terraces.
@@ -799,7 +818,7 @@ function drawForegroundLife(cam,air){
    const sx=R(half+(wx-along)*k);
    const sy=R(mid+(eye-elev)*k+focus*d/R2);
    if(sx<-8||sx>=W+8||sy<10||sy>=H+12)continue;
-   const gust=sin(wx*.24-waveSpd+d*.18)-2.7*wakeAt(wx,d,elev+.72);
+   const gust=sin(wx*.24-waveSpd+d*.18)-2.7*wakeAt(wx,d,elev+.72)+2*trainGust(wx,d,elev);
    const lean=gust*(.45+breeze*1.25);
    const hPx=max(3,min(16,R(k*(.36+.34*r1))));
    for(let b=0;b<3;b++){
@@ -1096,7 +1115,7 @@ function drawNineArchBridge(cam,air,fogR,fogG,fogB){
   const ledge=project3D(pu,pd,springY+.25,cam);
   if(ledge&&ledge[0]>=0&&ledge[0]<W){
    const lx=R(ledge[0]),ly=R(ledge[1]);
-   const sw=R(sin(swayBase+a*1.7)*(1+wind*.025));
+   const sw=R(sin(swayBase+a*1.7)*(1+wind*.025)+2.8*trainGust(pu,pd,springY));
    drawPixelZ(lx-1,ly,pd-.04,pal.mossD);drawPixelZ(lx,ly,pd-.04,pal.mossM);drawPixelZ(lx+1,ly,pd-.04,pal.mossD);
    drawPixelZ(lx+sw,ly-1,pd-.04,pal.mossL);drawPixelZ(lx-1+sw,ly-1,pd-.04,pal.mossM);
    if(a%2===0){drawPixelZ(lx,ly+1,pd-.04,pal.mossD);drawPixelZ(lx+sw,ly+2,pd-.04,pal.mossD)}
@@ -1157,38 +1176,70 @@ function trainX(at){
  return at*CRUISE+22+6*sin(at*.21)+2*cos(at*.52);
 }
 // Follow successive stack positions so the exhaust follows the bend after the train leaves.
+function lampLevel(s){return sat((s.night||0)*1.2+max(s.dusk||0,s.dawn||0)*.78+.48*rain+(s.kind==='fog'?.56:0))}
 function exhaust(s){
- if(z>37||!cam)return;
- const load=.56+.24*cos(t*.21)-.20*sin(t*.52);
- g.save();
- for(let i=31;i>=0;i--){
-  const age=(i+mod(t*23,1))/23,life=age/1.39,at=t-age;
-  const x=trainX(at),slope=trackSlope(x-7),back=11.1/hypot(1,slope),origin=x-back;
-  const d=trackD(origin)+age*.27*sin(at*3.8);
-  const wx=origin+age*(1.3-wind*.11)+age*.46*sin(at*6.3);
-  const h=RAIL_Y+4.38+2.6*(1-Math.exp(-1.35*age))+.35*age*sin(at*5.5);
+ const load=.58+.20*cos(t*.21)-.17*sin(t*.52)+.05*sin(t*4.1);
+ const night=s.night||0,fade=1-sm(15,40,z);
+ if(!fade)return;
+ for(let i=39;i>=0;i--){
+  const age=(i+mod(t*19,1))/19,life=age/2.11,at=t-age;
+  const x=trainX(at),slope=trackSlope(x-7),origin=x-11.1/hypot(1,slope);
+  const d=trackD(origin)+age*.47*sin(at*3.8);
+  const wx=origin+age*(1.8-wind*.15)+age*.78*sin(at*6.3);
+  const h=RAIL_Y+4.38+(.78+load*.5)*2.16*(1-Math.exp(-2*age))+.68*age*sin(at*5.5);
   const [sx,sy]=project3D(wx,d,h,cam),k=cam.focus/d;
-  const rad=k*(.25+age*(.92+.23*sin(at*9)));
+  const rad=k*(.48+age*(1.21+.34*sin(at*9)));
   if(sx<-rad*2||sx>W+rad*2||sy>H+rad*2)continue;
   const cx=R(sx),cy=R(sy);
-  if(blockedLight(cx,cy,d-1))continue;
-  const strength=(.27+load*.34)*(1-life)**1.46*(1-(s.night||0)*.73);
+  if(i<5&&rain<.2&&cy>1&&cy<H&&visible(cx-2,cy,d)&&visible(cx+2,cy,d)){
+   const shift=sin(at*43)>0?1:-1;
+   g.drawImage(buf,cx-2,cy-1,5,1,cx-2+shift,cy-1,5,1);
+  }
+  const strength=(.56+load*.41)*(1-life)**1.45*fade*(1-.4*rain);
+  const base=mixInk(packRGB(34,34,40),packRGB(164,167,169),sm(.02,.45,life));
   for(let j=-F(rad);j<=rad;j++){
-   const y=j/rad,width=R(rad*(1.5+.26*sin(at*13+y*4))*sqrt(1-y*y));
-   g.fillStyle=y<-.48?'#b7b5ac':life<.24?'#383b42':'#73797e';
-   g.globalAlpha=strength*(1-y*y)*(.81+.19*sin(at*18));
-   g.fillRect(cx-width-R(j*.51),cy+j,2*width+1,1);
+   const y=j/rad,width=max(1,R(rad*(1.38+.32*sin(at*13+y*4))*sqrt(1-y*y)));
+   const col=mixInk(base,packRGB(197,197,193),sat(.12-y*.88)*(.36+life*.6));
+   const color=mixInk(col,packRGB(46,57,77),night*.53);
+   const a=strength*(1-y*y)*(.74+.26*sin(at*15+y*3));
+   for(let u=-width;u<=width;u++)dab(cx+u-R(j*.55),cy+j,d,color,a*(1-u*u/(width*width)));
   }
  }
- g.restore();
+}
+// Loose leaves begin at fixed sleeper locations and lift as the nose passes.
+function trackLife(){
+ if(z>25)return;
+ for(let n=F(front-47);n<=front+11;n++){
+  const x=n+rand(n+15),d=trackD(x),age=sat((front-x+2)/28);
+  if(x<BRIDGE_X0-1||x>BRIDGE_X1+1){
+   const v=d-2.75,base=nearValleyH(x,v);
+   const bend=trainGust(x,v,base)*.6+.13*sin(2*t+x*.67);
+   for(let i=-1;i<=1;i++){
+    const col=paintTable[(i?44:45)*32+14];
+    drawLineZ(project3D(x,v,base,cam),project3D(x+bend+i*.23,v,base+.28+.61*rand(n*5+i),cam),col);
+   }
+  }
+  if(age>=1||rand(n*193)<.46)continue;
+  const swirl=sin(PI*age),phase=age*15+n;
+  const wd=d-1.45-1.6*age-.2*sin(phase);
+  const wx=x+age*(1.7+wind*.05)+.43*swirl*cos(phase);
+  const h=RAIL_Y+.2+swirl*(.75+rand(n*13)*1.38+.37*sin(phase))-age**4*1.65;
+  const [px,py]=project3D(wx,wd,h,cam);
+  const leaf=paintTable[(n%2?45:19)*32+13];
+  drawLineZ([px,py,wd],[px+1.7*sin(phase),py+cos(phase),wd],leaf);
+  if(rain<.1&&wetness<.2&&age>0&&age<.6){
+   const dust=mixInk(leaf,packRGB(179,157,121),.8);
+   for(let i=0;i<3;i++)drawPixelZ(R(px-i*2),R(py+swirl*i*2),wd+.2,dust);
+  }
+ }
 }
 function drawTrain(cam,s,air,fogR,fogG,fogB){
  if(cam.eye>2200)return;
  const night=sat(s.night||0),warm=max(s.dusk||0,s.dawn||0);
- const lampAmt=sat(night*1.25+warm*.72);
+ const lampAmt=lampLevel(s);
 
  // Keep the Class S12 power-car gliding prominently along the sunlit curving right span of the Nine Arch Bridge!
- const locoFrontX=trainX(t);
+ const locoFrontX=front;
 
  // Diverse realistic Sri Lankan Class S12 consist (16.5 m power-car, 2nd-class, 3rd-class open-door coaches, observation tail!)
  const cars=[
@@ -1250,7 +1301,6 @@ function drawTrain(cam,s,air,fogR,fogG,fogB){
   const winGlint=lampAmt>.25?packRGB(255,238,168):hazeRGB(148,208,226,fm,fogR,fogG,fogB);
   const doorDark=lampAmt>.3?packRGB(156,120,64):hazeRGB(16,26,38,fm,fogR,fogG,fogB);
   const cabGlass=hazeRGB(34,48,62,fm,fogR,fogG,fogB);
-  const pilotYellow=hazeRGB(216,180,72,fm,fogR,fogG,fogB);
   const redTail=packRGB(218,62,52);
 
   const local=(u,lat,y)=>{
@@ -1301,80 +1351,74 @@ function drawTrain(cam,s,air,fogR,fogG,fogB){
   }
 
   if(car.kind==='s12'){
-   // --- ICONIC SRI LANKAN CLASS S12 BLUE POWER-CAR (matching image.png!) ---
-   // Lower cobalt skirt + mid cyan waist + azure upper hull + curved silver-grey tumblehome roof
-   carBox(.2,len-2.1,.92,1.38,halfW,blueDeep,roofDark,blueDeep);
-   carBox(.2,len-2.1,1.38,2.04,halfW,cyanBand,roofDark,blueDeep);
-   carBox(.2,len-2.1,2.04,2.98,halfW,blueMid,roofDark,blueDeep);
-   carBox(.2,len-2.1,2.98,3.34,halfW,blueHi,roofDark,blueDeep);
-
-   // Sculpted tapered & raked Class S12 aerodynamic cab nose (curved front face + dark wraparound windshield!)
-   carBox(len-2.1,len-.35,.92,1.52,halfW*.96,blueDeep,blueShd,blueDeep);
-   // Angled yellow-and-black striped cowcatcher/pilot skirt under front buffer
-   drawQuadZ(local(len-1.6,-halfW*.94,.52),local(len-.12,-halfW*.82,.48),local(len-.25,-halfW*.90,.94),local(len-1.6,-halfW*.94,.94),chassis);
-   drawLineZ(local(len-1.2,-halfW*.93,.68),local(len-.22,-halfW*.84,.68),pilotYellow,1);
-   // Swept front nose side & front cab face
-   const nFL=local(len-2.1,-halfW,1.52),nFR=local(len-.15,-halfW*.88,1.62);
-   const nTL=local(len-2.1,-halfW,3.34),nTR=local(len-.95,-halfW*.82,3.26);
-   const nBT=local(len-.95,halfW*.82,3.26),nBF=local(len-.15,halfW*.88,1.62);
-   drawQuadZ(nFL,nFR,nTR,nTL,blueMid);
-   drawQuadZ(nFR,nBF,nBT,nTR,blueShd);
-   // Pale cyan nose band curving around the front cab cheek
-   drawQuadZ(local(len-2.1,-halfW-.02,1.42),local(len-.20,-halfW*.90,1.52),local(len-.38,-halfW*.88,1.98),local(len-2.1,-halfW-.02,2.02),cyanBand);
-   // Rounded silver-grey curved cab roof & dome
-   drawQuadZ(nTL,nTR,nBT,local(len-2.1,halfW,3.34),roofHi);
-   drawQuadZ(local(.2,-halfW-.03,3.34),local(len-1.6,-halfW-.03,3.34),local(len-1.6,-halfW*.58,3.70),local(.2,-halfW*.58,3.70),roofHi);
-   drawQuadZ(local(.2,-halfW*.58,3.70),local(len-1.6,-halfW*.58,3.70),local(len-1.6,halfW*.58,3.70),local(.2,halfW*.58,3.70),roofMid);
-   // Distinctive dark wraparound split Class S12 windshield with diagonal sky reflection!
-   drawQuadZ(
-    local(len-.48,-halfW*.78,2.08),local(len-.48,halfW*.78,2.08),
-    local(len-.92,halfW*.72,3.06),local(len-.92,-halfW*.72,3.06),
-    cabGlass
-   );
-   drawLineZ(local(len-.66,-halfW*.52,2.24),local(len-.86,-halfW*.18,2.94),winGlint,1);
-   drawLineZ(local(len-.68,0,2.10),local(len-.92,0,3.04),chassis,1); // Center split windshield mullion!
-   // Rooftop diesel radiator blister & dedicated exhaust stack
-   carBox(2.6,10.2,3.68,3.92,halfW*.50,roofMid,roofDark,chassis);
-   carBox(5.2,6.2,3.88,4.16,halfW*.26,chassis,chassis,chassis);
-   // Crisp livery stripes & engine-bay side details
-   drawLineZ(local(.3,-halfW-.04,3.32),local(len-1.8,-halfW-.04,3.32),trimCream,1);
-   drawLineZ(local(.3,-halfW-.04,2.04),local(len-2.1,-halfW-.04,2.04),trimCream,1);
-   drawLineZ(local(.3,-halfW-.04,1.38),local(len-.3,-halfW-.04,1.38),blueDeep,1);
-   // Side cab window + recessed engine cooling louvre grilles + rear guard doorway
-   drawQuadZ(local(len-3.8,-halfW-.04,2.14),local(len-2.15,-halfW-.04,2.14),local(len-2.15,-halfW-.04,2.98),local(len-3.8,-halfW-.04,2.98),winGlass);
-   drawLineZ(local(len-3.7,-halfW-.05,2.90),local(len-2.4,-halfW-.05,2.90),winGlint,1);
-   for(const gx of [2.4,5.0,7.6,10.2]){
-    drawQuadZ(local(gx,-halfW-.04,2.12),local(gx+1.85,-halfW-.04,2.12),local(gx+1.85,-halfW-.04,2.94),local(gx,-halfW-.04,2.94),winFrame);
-    if(kCar>4){
-     for(let lv=0;lv<3;lv++)drawLineZ(local(gx+.15,-halfW-.06,2.30+lv*.22),local(gx+1.7,-halfW-.06,2.30+lv*.22),blueMid,1);
+   // S12 power car. The two cab windows sit in a continuous black mask above a blue chin.
+   carBox(.2,len-1.2,.9,3.36,halfW,blueMid,blueHi,blueShd);
+   carBox(.2,len-1.2,.9,1.23,halfW+.015,blueShd,blueShd,blueDeep);
+   const side=(x,y)=>local(x,-1.51,y);
+   const panel=(u,v,w,h,col)=>drawQuadZ(side(u,v),side(u+w,v),side(u+w,v+h),side(u,v+h),col);
+   drawQuadZ(local(.2,-halfW,3.36),local(len-1.2,-halfW,3.36),local(len-1.2,-.97,3.76),local(.2,-.97,3.76),blueHi);
+   carBox(.2,len-1.19,3.48,3.76,.98,roofMid,roofMid,blueShd);
+   carBox(2.6,10.2,3.74,3.91,.74,roofDark,roofMid,chassis);
+   carBox(5.2,6.2,3.9,4.16,.39,chassis,chassis,chassis);
+   for(let i=0;i<7;i++)drawLineZ(local(6.6+i*.45,-.7,3.94),local(6.6+i*.45,.64,3.94),roofDark);
+   // Cross sections wrap around the front and meet the roof without a pointed nose.
+   const rings=[[.9,.08,1.22],[1.56,0,1.25],[2.16,.035,1.22],[3.21,.37,1.16],[3.57,.62,1.09],[3.76,1.2,.97]];
+   for(let j=1;j<rings.length;j++){
+    const [y,a,w]=rings[j-1],[h,b,r]=rings[j];
+    const p=local(len-a,-w,y),q=local(len-b,-r,h);
+    drawQuadZ(local(len-1.22,-halfW,min(y,3.36)),p,q,local(len-1.22,-halfW,min(h,3.36)),j<2?blueShd:j<4?blueMid:blueHi);
+    drawQuadZ(p,local(len-a,w,y),local(len-b,r,h),q,j===1?blueShd:j===5?roofDark:chassis);
+   }
+   for(const sign of [-1,1]){
+    const a=sign*.055,b=sign*1.05;
+    drawQuadZ(local(len,a,2.2),local(len,b,2.2),local(len-.29,b,3.11),local(len-.29,a,3.11),cabGlass);
+    drawLineZ(local(len-.28,a,3.06),local(len-.28,b,3.06),roofHi);
+    drawLineZ(local(len+.02,a,2.19),local(len-.3,a,3.14),wheelRim);
+    drawLineZ(local(len+.05,b,2.26),local(len-.14,sign*.51,2.65),chassis);
+    drawLineZ(local(len+.02,b,1.21),local(len+.02,sign*.82,1.21),trimCream);
+    drawLineZ(local(len-.12,b,.79),local(len+.27,b,.79),chassis,2);
+    drawLineZ(local(len+.29,b-.21,.83),local(len+.29,b+.21,.83),bogieMetal,2);
+   }
+   drawQuadZ(local(len-.29,-1.15,.23),local(len-.29,1.15,.23),local(len,.99,.78),local(len,-.99,.78),chassis);
+   drawLineZ(local(len-.38,-.27,.66),local(len+.46,-.27,.58),bogieMetal,2);
+   drawLineZ(local(len+.46,-.27,.58),local(len+.32,-.24,.29),chassis);
+   for(const u of [.62,6.34,7.27,13.39]){
+    panel(u,1.03,.87,2.21,blueShd);
+    panel(u+.09,1.13,.68,2.03,blueHi);
+    panel(u+.12,2.28,.6,.78,cabGlass);
+    drawLineZ(local(u,-1.57,1.16),local(u,-1.57,3.2),wheelRim);
+    drawLineZ(local(u,-1.59,.85),local(u+.76,-1.59,.85),bogieMetal);
+   }
+   for(const u of [1.8,8.46]){
+    panel(u,1.41,4.27,1.19,blueMid);
+    for(let i=0;i<3;i++){
+     const a=u+.1+i*1.51;
+     panel(a,2.83,.93,.43,winFrame);
+     drawLineZ(local(a+.1,-1.56,3.16),local(a+.73,-1.56,3.16),roofMid);
+    }
+    for(let i=0;i<15;i++){
+     const a=u+.28*i;
+     drawLineZ(local(a,-1.54,2.62),local(a,-1.54,2.39),blueDeep);
+    }
+    drawLineZ(side(u,1.39),side(u+4.26,1.39),blueHi);
+    for(let i=0;i<5;i++){
+     const a=u+rand(i+F(u)*13)*4;
+     drawLineZ(side(a,1.06),side(a+.12,1.17+rand(i)*.29),blueShd);
     }
    }
-   // Cab driver silhouette
-   if(kCar>4.5){
-    const dr=local(len-2.9,-halfW-.07,2.56);
-    if(dr){drawPixelZ(R(dr[0]),R(dr[1]),dr[2]-.05,packRGB(184,126,82));drawPixelZ(R(dr[0]),R(dr[1]-1),dr[2]-.05,packRGB(26,20,18))}
+   panel(14.48,2.13,.85,.99,cabGlass);
+   drawLineZ(side(14.52,3.13),side(15.21,3.13),winGlint);
+   drawLineZ(side(13.56,1.81),side(14.06,1.81),trimCream);
+   if(kCar>5){
+    drawLineZ(local(14.85,-1.58,2.59),local(14.98,-1.58,2.65),packRGB(161,111,73),2);
+    drawLineZ(local(14.76,-1.59,2.78),local(14.98,-1.59,2.78),chassis);
    }
-   // Grille seams, access hatch, handrails and illuminated running board.
-   for(const u of [1.24,12.52]){
-    drawLineZ(local(u,-1.54,1.09),local(u,-1.54,3.12),blueShd);
-    drawLineZ(local(u+.14,-1.55,1.35),local(u+.14,-1.55,2.88),trimCream);
-    drawLineZ(local(u-.21,-1.56,.88),local(u+.45,-1.56,.88),bogieMetal);
-   }
-   drawLineZ(local(2.3,-1.54,1.18),local(10.9,-1.54,1.18),blueMid);
-   for(const u of [3,6.9,8.7])drawLineZ(local(u,-.71,3.96),local(u+.9,-.71,3.96),roofDark);
-   // Twin round Class S12 front headlights
-   for(const latL of [-halfW*.52,halfW*.26]){
-    const lamp=local(len-.16,latL,1.76);
-    if(lamp){
-     drawPixelZ(R(lamp[0]),R(lamp[1]),lamp[2]-.1,packRGB(255,248,204));
-     if(kCar>6)drawPixelZ(R(lamp[0])+1,R(lamp[1]),lamp[2]-.1,packRGB(255,242,180));
-    }
-   }
-   const lampMain=local(len-.16,-halfW*.35,1.76),beamEnd=local(len+12,-halfW*.35,.65);
-   if(lampAmt>.15&&lampMain&&beamEnd&&lampMain[0]>=0&&lampMain[0]<W&&lampMain[1]>=0&&lampMain[1]<H){
-    glows.push({depth:lampMain[2],x:R(lampMain[0]),y:R(lampMain[1]),x2:R(beamEnd[0]),y2:R(beamEnd[1]),r:min(14,max(4,R(kCar*.7))),kind:'headlight'});
-   }
-
+   // From the side the rounded rubber seal remains visible around the near cab corner.
+   drawLineZ(local(len-.03,-1.29,1.7),local(len-.39,-1.22,3.23),chassis,2);
+   drawLineZ(local(len-.39,-1.22,3.23),local(len-.76,-1.13,3.51),winFrame);
+   const lamp=local(len-.34,0,3.38);
+   if(lampAmt>.1&&lamp&&lamp[0]>=0&&lamp[0]<W&&lamp[1]>=0&&lamp[1]<H)
+    glows.push({kind:'headlight',depth:lamp[2],x:R(lamp[0]),y:R(lamp[1]),tx,td});
   }else{
    // --- DIVERSE SRI LANKAN PASSENGER COACHES (2nd Class, Open-Door 3rd Class, Panoramic Observation Tail!) ---
    carBox(.15,len-.15,.92,1.38,halfW,blueDeep,roofDark,blueDeep);
@@ -1486,7 +1530,9 @@ function drawTrain(cam,s,air,fogR,fogG,fogB){
 // Pixel silhouettes are drawn in the same depth pass as the train and branches.
 function animalPen(x,d,y,size){
  const [cx,cy]=project3D(x,d,y,cam),k=cam.focus*size/d;
- const p=(u,v)=>[cx+u*k,cy+v*k,d-.16];
+ // Match the float32 buffer so later eye and feather strokes never fail their own depth test.
+ const depth=Math.fround(d-.16);
+ const p=(u,v)=>[cx+u*k,cy+v*k,depth];
  function stroke(a,b,c,e,col,w=1){
   const x=p(a,b),z=p(c,e);
   drawLineZ(x,z,col,w);
@@ -1496,35 +1542,50 @@ function animalPen(x,d,y,size){
   const [u,v]=p(a,b),h=max(1,R(ry*k));
   for(let i=-h;i<=h;i++){
    const w=R(rx*k*sqrt(1-i*i/(h*h)));
-   for(let j=-w;j<=w;j++)drawPixelZ(R(u)+j,R(v)+i,d-.16,col);
+   for(let j=-w;j<=w;j++)drawPixelZ(R(u)+j,R(v)+i,depth,col);
   }
  }
  return {stroke,spot};
 }
 function hornbill(x,d,y,age,id){
- const {stroke,spot}=animalPen(x,d,y,.042);
+ const {stroke,spot}=animalPen(x,d,y,.051);
  const dark=packRGB(32,40,48),slate=packRGB(69,79,86),silver=packRGB(151,161,158);
  const cream=packRGB(240,221,158),ivory=packRGB(246,241,213),amber=packRGB(206,142,62);
  const fly=sm(0,.21,age),tilt=7-6*fly;
  const flap=age*22+id,beat=sin(flap)*(1-sm(.78,1.3,mod(age,1.47)));
  if(!fly){stroke(-2,2,-3,6,dark);stroke(1,2,1,6,dark)}
  for(let j=0;j<4;j++){
-  stroke(-3,j-1,-16,tilt+j-2,j===0?slate:dark);
-  stroke(-16,tilt+j-2,-13,tilt+j-2,ivory);
+  const tip=tilt+(j-1.5)*(1+fly*.95),end=-16+abs(j-1.5);
+  stroke(-3,j-1,end,tip,j===0?slate:dark,2);
+  stroke(end,tip,end+2.5,tip-.3,ivory);
  }
- if(fly)stroke(-1,0,7,(-7-beat*7)*fly,slate,2);
+ if(fly)for(let i=0;i<4;i++){
+  const tip=(1-beat*10)*fly;
+  stroke(-i,-1,5-i*1.25,tip+i*.48,i<2?slate:dark,2);
+  stroke(5-i*1.25,tip+i*.48,5-i*1.25,tip-2*beat,silver);
+ }
  spot(0,0,7,3.3,slate);spot(2,1,4,2,ivory);
  spot(5,-3,3.6,3.8,dark);stroke(3,-5,6,-6,silver);
- stroke(4,-1,7,-1,silver);spot(6,-4,.7,.7,cream);
- const bill=id%2?dark:cream;
- stroke(8,-4,13,-4,bill,2);stroke(8,-2,14,-3,bill);
- stroke(9,-5,13,-5,cream);stroke(13,-5,16,-2,bill);stroke(16,-2,16,0,amber);
- const sweep=-8-5*fly,tip=-2-fly*beat*13;
+ stroke(4,-1,7,-1,silver);stroke(2,-4,5,-5,slate);
+ spot(6,-4,1.55,1.4,cream);spot(6.4,-4,.65,.72,dark);
+ stroke(6,-4.7,6.2,-4.7,ivory);
+ const bill=id%2?slate:cream;
+ for(let j=0;j<10;j++){
+  const q=j/9,edge=-5.3-.8*sin(q*PI)+4.3*q*q;
+  stroke(8+j,edge,8+j,edge+3.6*(1-q),bill);
+  stroke(8+j,edge,8.5+j,edge,id%2?silver:ivory);
+  stroke(8+j,edge+3.5*(1-q),8.5+j,edge+3.5*(1-q),id%2?dark:amber);
+ }
+ stroke(8,-2,14,-2.8,dark);
+ const sweep=-8-4*fly,tip=-2-fly*beat*13;
  spot(-2,-1,5,2.8,dark);
  for(let i=0;i<6;i++){
   const u=sweep+i*1.65,v=tip+abs(i-3)*.9;
   stroke(1-i*.6,0,u,v,i<3?dark:slate,2);
+  stroke(-4-i*.36,0,u,v,i<4?dark:slate,2);
   stroke(u,v,u-3,v-2*beat*fly,i===5?silver:dark);
+  stroke(-1-i*.65,-1,u,v*.73,i%2?slate:silver);
+  if(fly&&i<4)stroke(u-3,v-2*beat,u-4,v-3*beat,ivory);
  }
  stroke(-4,-2,1,-3,silver);
 }
@@ -1553,8 +1614,9 @@ function canopyLife(air,s){
  if(z>46)return;
  const active=(s.night||0)<.48&&rain<.63;
  const base=F((cam.along+65)/246)*246;
- const bark=packRGB(62,46,37),rim=packRGB(136,104,65);
+
  function perch(x,d,h,dir,key){
+  const [wood,edge]=barkPairs[key&7],bark=paintTable[wood*32+15],rim=paintTable[edge*32+15];
   const root=x-dir*2.35;
   const wx=root+.7*dir;
   const y=nearValleyH(root,d);
@@ -1575,14 +1637,19 @@ function canopyLife(air,s){
  }
  const birds=base+44+(base?38*rand(base+25):0);
  const flock=base?2+F(3*rand(base+19)):3;
- if(abs(cam.along-birds)<58){
+ if(cam.along-birds> -58&&cam.along-birds<135){
   const d=22+(base?rand(base+21)*6:0),h=34.8,age=(cam.along-birds+11)/CRUISE;
   const sway=bendAt(birds,d,h-3,3,base)*.83;
-  perch(birds,d,h+sway,1,base+1);
+  if(cam.along-birds<40)perch(birds,d,h+sway,1,base+1);
   if(active&&(!base||rand(base+18)>.28))for(let i=0;i<flock;i++){
-   const a=max(0,age-i*(.17+.1*rand(base+7))),lift=sm(0,.5,a);
-   const x=birds-.46*i+9.4*a*sm(0,.40,a),depth=d-1.45*lift+i*.32;
-   const y=h+.23+sway-.09*i+lift*(1.25+.45*i)+a*(2.8+.32*i)+.19*sin(10*a)*lift;
+   const a=max(0,age-i*(.12+.04*rand(base+7))),lift=sm(0,.58,a);
+   const peel=max(0,a-4.12-.32*i),follow=sm(.6,1.68,a);
+   const takeoff=birds-1.48*i+10.4*a*sm(0,.41,a);
+   const alongside=cam.along+5.7-3.45*i+1.06*sin(a*1.63+i);
+   const x=takeoff+(alongside-takeoff)*follow-3.9*peel*peel;
+   const depth=d-3.3*lift+i*.62+follow*1.1*sin(a*2+i)+peel*2;
+   const y=h+.23+sway*(1-lift)-.09*i+lift*(1.59+.38*i)
+    +sm(.4,1.82,a)*(4.92-.55*i+.33*sin(a*3+i))+.14*sin(10*a)*lift+peel*(2.4+.38*i);
    if(abs(x-cam.along)<depth*.86)hornbill(x,depth,y,a,i);
   }
  }
@@ -1687,7 +1754,7 @@ function foliage(x,d,y,kind,size,key,fog,shade=0){
  const live=kind<6||kind>=10;
  const sway=live&&ph>5?min(ph,146)*bendAt(x,d,y,size,key):0;
  if(kind===10&&ph>4){
-  const pulse=wakeAt(x,d,y+size);
+  const pulse=wakeAt(x,d,y+size)+abs(trainGust(x,d,y));
   shade+=R(sin(x*.29+d*.15-t*(2+wind*.038))*(1+wind*.018)-pulse*4);
  }
  if(live&&z<16&&d<51&&abs(x-cam.along)<6)
@@ -1767,7 +1834,7 @@ function assemble(air,s){
      const path=abs(mod(x+depth*.17+3*sin(depth*.112)+5*sin(x*.06),31)-15.5);
      if(q===0&&path<1&&rv<.035)foliage(x,d,y,4,9+rand(key+13)*6,key,fog,shade);
      if(abs(terrace-R(terrace))<.23&&path>1.1&&crop>-.9)
-      foliage(x,depth,level,10,1.18+.21*crop+rand(key+q+2)*.22,key+q,fog,shade+R(4*crop+1.5*sin(x*.073+depth*.12))-1);
+      foliage(x,depth,level,10,1.18+.21*crop+rand(key+q+2)*.22,key+q,fog,shade+R(2*crop+1.2*sin(x*.073+depth*.12))-1);
     }
    }else if(d<290){
     const ravine=y<27,area=r.dx*d*.021;
@@ -1866,10 +1933,15 @@ function cpuMesh(){
    rgba[p]=packRGB(R(r/4)*4,R(g/4)*4,R(blue/4)*4);zbuf[p]=d;
   }
  }
+ stampPlants(Infinity,true);
+ g.putImageData(frameImg,0,0);
+}
+function stampPlants(limit,color,top=0,bottom=H){
  for(let i=0;i<plantCount*12;i+=12){
   const x=plants[i],y=plants[i+1],w=plants[i+2],h=plants[i+3],d=plants[i+8];
+  if(d>limit||y>=bottom||y+h<=top)continue;
   const pal=plants[i+9]*2048+plants[i+10];
-  for(let py=max(0,y);py<min(H,y+h);py++){
+  for(let py=max(top,y);py<min(bottom,y+h);py++){
    const v=(py+.5-y)/h,bend=plants[i+11];
    const rustle=h>35&&bend?sin(t*5+d+v*13)*min(1.8,abs(bend)*.48)*sin(v*PI):0;
    const dx=x+R((1-v)*(1-v*.52)*bend+rustle);
@@ -1877,11 +1949,10 @@ function cpuMesh(){
    for(let px=max(0,dx);px<min(W,dx+w);px++){
     const p=py*W+px;if(zbuf[p]<d)continue;
     const m=atlasPixels[start+F((px+.5-dx)*plants[i+6]/w)];
-    if(m){rgba[p]=paintTable[pal+m*32];zbuf[p]=d}
+    if(m){if(color)rgba[p]=paintTable[pal+m*32];zbuf[p]=d}
    }
   }
  }
- g.putImageData(frameImg,0,0);
 }
 // Private depth attachment on the existing WindClouds context. No readback.
 function ellaGL(gl,canvas){
@@ -2029,6 +2100,7 @@ function drawTerrain(cam,s,wetDark){
   drawNineArchBridge(cam,air,fogR,fogG,fogB);
   drawTrack(cam,air,fogR,fogG,fogB);
   drawTrain(cam,s,air,fogR,fogG,fogB);
+  trackLife();
   drawBirds(cam,s);
  }
  const ok=typeof WindClouds!=='undefined'&&WindClouds.terrain?.(ellaGL,W,H,lutKey);
@@ -2036,53 +2108,126 @@ function drawTerrain(cam,s,wetDark){
  if(!ok)cpuMesh();
 }
 
-// Test light sources against the same terrain and atlas without a GPU readback.
-function blockedLight(x,y,depth){
- if(x<0||x>=W||y<0||y>=H||zbuf[x+y*W]<depth-1)return true;
- for(let j=firstRing;j<=lastRing&&rows[j].d<depth;j++){
-  const d=rows[j].d,wx=cam.along+(x+.5-W*.5)*d/cam.focus;
-  if(cam.mid+(cam.eye-heightAt(rows[j],wx))*cam.focus/d+cam.focus*d/R2<y)return true;
- }
- for(let i=0;i<plantCount*12;i+=12){
-  if(plants[i+8]>=depth)continue;
-  const v=(y+.5-plants[i+1])/plants[i+3];
-  if(v<0||v>=1)continue;
-  const u=(x+.5-plants[i]-(1-v)*(1-v*.52)*plants[i+11])/plants[i+2];
-  if(u>=0&&u<1&&atlasPixels[(plants[i+5]+F(v*plants[i+7]))*2048+plants[i+4]+F(u*plants[i+6])])return true;
- }
- return false;
-}
-function drawGlows(s){
- if(!glows.length)return;
- const night=sat(s.night||0),warm=max(s.dusk||0,s.dawn||0);
- const a=sat(night*1.15+warm*.65);
- if(a<.12)return;
- g.save();
- for(const gl of glows){
-  if(blockedLight(gl.x,gl.y,gl.depth))continue;
-  if(gl.kind==='headlight'){
-   const dx=max(14,gl.x2-gl.x),dy=gl.y2-gl.y;
-   const steps=min(64,max(16,R(dx*.65)));
-   for(let i=0;i<steps;i++){
-    const u=i/steps,px=R(gl.x+dx*u),py=R(gl.y+dy*u);
-    const halfH=max(1,R(1+u*gl.r*.85));
-    g.globalAlpha=.26*a*(1-u*.86);
-    g.fillStyle=u<.35?'#fff8c4':'#ffdf8a';
-    g.fillRect(px,py-halfH,2,halfH*2+1);
+// Reuse the opaque depth buffer after drawing. Only the near slice needs a CPU
+// silhouette on WebGL, keeping the GPU asynchronous even in fog.
+function nearDepth(limit,top,bottom){
+ if(backend==='canvas')return;
+ occ.fill(bottom);
+ for(let j=firstRing;j<=lastRing&&rows[j].d<limit;j++){
+  const d=rows[j].d,end=(j+1)*NX*STRIDE;
+  for(let i=j*NX*STRIDE+STRIDE;i<end;i+=STRIDE){
+   const x0=mesh[i-STRIDE],x1=mesh[i];
+   if(x1<0||x0>=W)continue;
+   const y0=mesh[i-STRIDE+1],y1=mesh[i+1];
+   if(min(y0,y1)>=bottom)continue;
+   for(let x=max(0,C(x0-.5));x<min(W,C(x1-.5));x++){
+    const start=max(top,C(y0+(y1-y0)*(x+.5-x0)/(x1-x0)-.5));
+    if(start>=occ[x])continue;
+    for(let p=start*W+x;p<occ[x]*W+x;p+=W)zbuf[p]=min(zbuf[p],d);
+    occ[x]=start;
    }
-   g.globalAlpha=.92*a;g.fillStyle='#ffffec';
-   g.fillRect(gl.x-1,gl.y-1,2,2);
-  }else if(gl.kind==='winpx'){
-   g.globalAlpha=.88*a;g.fillStyle='#ffe496';
-   g.fillRect(gl.x,gl.y,1,1);
-  }else{
-   g.globalAlpha=.20*a;g.fillStyle='#ffcf6b';
-   g.fillRect(gl.x-gl.r,gl.y-gl.r,gl.r*2+1,gl.r*2+1);
-   g.globalAlpha=.72*a;g.fillStyle='#fff2b8';
-   g.fillRect(gl.x,gl.y,1,1);
   }
  }
- g.restore();
+ stampPlants(limit,false,top,bottom);
+}
+function visible(x,y,d){
+ return x>=0&&x<W&&y>=0&&y<H&&zbuf[x+y*W]>=d-.18;
+}
+const veil=make(640,H),ink=veil.getContext('2d');
+let film=null;
+function dab(x,y,d,col,alpha){
+ if(alpha<.005||!visible(x,y,d))return;
+ const i=(x+y*W)*4,b=film.data;
+ const old=b[i+3]/255*(1-alpha),a=old+alpha,u=alpha/a;
+ b[i]+=((col&255)-b[i])*u;
+ b[i+1]+=((col>>8&255)-b[i+1])*u;
+ b[i+2]+=((col>>16&255)-b[i+2])*u;
+ b[i+3]=255*a;
+}
+function valleyMist(s,strength){
+ const hue=mixInk(packRGB(198,216,213),packRGB(249,207,171),max(s.dawn||0,s.dusk||0));
+ const color=mixInk(hue,packRGB(67,88,115),s.night||0);
+ for(const d of [124,83,54,32]){
+  const k=cam.focus/d,drift=t*(.45+wind*.051);
+  for(let x=0;x<W;x+=3){
+   const wx=cam.along+(x-W*.5)/k,noise=N(wx+drift,d-t*.13,14);
+   const air=trainGust(wx,d,31)+wakeAt(wx,d,32);
+   const h=RAIL_Y+(d===124?6:d===32?-3:0)+noise*3+air*2;
+   const cy=cam.mid+(cam.eye-h)*k,radius=(4.1+1.8*noise)*k;
+   const density=strength*(.155+.108*noise)*(1-.67*abs(air));
+   for(let y=max(0,F(cy-radius));y<min(H,cy+radius);y+=2){
+    const q=(y-cy)/radius;
+    const a=density*(1-q*q)**2*(1+.62*N(wx+drift*1.3,d+q*4,4));
+    for(let i=0;i<3;i++){dab(x+i,y,d,color,a);dab(x+i,y+1,d,color,a)}
+   }
+  }
+ }
+}
+function drawGlows(s,mist){
+ const strength=lampLevel(s),warm=packRGB(255,217,141),white=packRGB(255,249,214);
+ for(const lamp of glows){
+  const {x,y,depth:d,tx,td}=lamp;
+  if(lamp.kind==='coach'){
+   if(!visible(x,y,d-.35))continue;
+   for(let j=-lamp.r;j<=lamp.r;j++)for(let i=-lamp.r;i<=lamp.r;i++)
+    dab(x+i,y+j,d-.35,warm,strength*(i||j?.14:.8));
+   continue;
+  }
+  // A fixed beam points down the cab axis. On curves the rails leave it.
+  const range=20-3*mist,amount=strength*(.18+.21*mist+.11*rain);
+  let last=x-1;
+  for(let i=0;i<=88;i++){
+   const u=i/88,l=range*u,wx=front+tx*l,wd=d+td*l,h=RAIL_Y+3.6-l*.215;
+   if(l>1&&nearValleyH(wx,wd)>h+.12)break;
+   const p=project3D(wx,wd,h,cam),k=cam.focus/wd;
+   const r=max(1,R(k*(.19+l*.112))),cy=R(p[1]);
+   const end=min(W-1,R(p[0]));
+   for(let a=last+1;a<=end;a++)for(let j=-r;j<=r;j++){
+    const b=cy+j,fall=(1-u*u)*(1-j*j/(r*r));
+    if(b<0||b>=H)continue;
+    const delta=wd-zbuf[b*W+a];
+    if(delta>.18&&delta<.6+l*.15)
+     dab(a,b,wd-delta,warm,fall*strength*(.32+.23*rain));
+    else dab(a,b,wd-.36,warm,fall*amount);
+   }
+   last=end;
+   if(end>=W-1)break;
+   if(l<6)continue;
+   for(const offset of [-1.96,-.88,.88,1.96]){
+    const rd=trackD(wx)+offset,rail=abs(offset)<1;
+    const f=1-sm(.5,1.2+l*.13,abs(rd-wd));
+    if(!f)continue;
+    const [sx,sy]=project3D(wx,rd,RAIL_Y+(rail?.16:.02),cam);
+    const shine=f*strength*sin(PI*(l-6)/(range-6))*(rail?.62+.36*wetness:.23+.26*wetness);
+    dab(R(sx),R(sy),rd-.52,rail?white:warm,shine);
+    dab(R(sx),R(sy)+1,rd-.52,warm,shine*.45);
+    if(offset===-1.96&&wx>BRIDGE_X0&&wx<BRIDGE_X1){
+     const [bx,by]=project3D(wx,rd-.63,RAIL_Y+.41,cam);
+     dab(R(bx),R(by),rd-.75,warm,shine);
+    }
+   }
+  }
+  if(visible(x,y,d-.55))for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)
+   dab(x+i,y+j,d-.55,white,strength/(1+.76*(i*i+j*j)));
+ }
+}
+function atmosphere(s){
+ if(z>54)return;
+ const mist=sat((s.kind==='fog'?1:0)+.81*(s.dawn||0)+.33*(s.dusk||0)+.48*rain+.32*wetness)
+   *(1-.53*sm(12,55,wind))*(1-sm(14,54,z));
+ if(!film||film.width!==W){veil.width=W;film=ink.createImageData(W,H)}
+ film.data.fill(0);
+ if(!mist&&!glows.length&&z>=40)return;
+ const smokeOnly=!mist&&!glows.length;
+ // In clear daylight only the band above the train needs a second depth pass.
+ const top=smokeOnly?max(0,F(cam.mid-cam.focus*6/33)):0;
+ const bottom=smokeOnly?min(H,C(cam.mid+cam.focus*(6.8+z)/33)):H;
+ nearDepth(mist?126:118,top,bottom);
+ if(mist>.015)valleyMist(s,mist);
+ exhaust(s);
+ drawGlows(s,mist);
+ ink.putImageData(film,0,0);
+ g.drawImage(veil,0,0);
 }
 
 function sky(out,w,h,s={},alt=0){
@@ -2109,6 +2254,10 @@ function scene(out,w,h,alt,time,s={},weather={},viewer=false){
 
  const focus=WindWorld.lens(W,H),eye=cameraEye(z),mid=H*midAt(z);
  const along=t*CRUISE;
+ front=trainX(t);
+ if(t<lastTime)wetness=0;
+ wetness=max(rain,sat(s.wet||0),wetness-max(0,t-lastTime)/42);
+ lastTime=t;
  const curveHeading=atan2(trackSlope(along),1)*close(z);
  cam={focus,eye,mid,along,horizon:mid+focus*2*WindWorld.horizon(eye)/R2,curveHeading};
 
@@ -2121,13 +2270,21 @@ function scene(out,w,h,alt,time,s={},weather={},viewer=false){
  tint('#061637',(s.night||0)*.81);
  tint('#6e9cb8',.12*sm(4500,26000,z));
  g.restore();
- exhaust(s);
- drawGlows(s);
+ atmosphere(s);
 
  out.save();out.imageSmoothingEnabled=false;
  out.drawImage(buf,0,0,w,h);
  out.restore();
- return typeof WindClouds==='undefined'?0:WindClouds.draw(out,w,h,z,s,'srilanka',time,wind,viewer);
+ if(typeof WindClouds==='undefined')return 0;
+ const crossing=WindClouds.draw(out,w,h,z,s,'srilanka',time,wind,viewer);
+ // The shared fog extends below the deck. Restore the locally misted valley beneath the cockpit veil.
+ if(s.kind==='fog'&&z<180){
+  out.save();out.imageSmoothingEnabled=false;
+  out.globalAlpha=.86*(1-sm(8,180,z));
+  out.drawImage(buf,0,0,w,h);
+  out.restore();
+ }
+ return crossing;
 }
 
 // Player glider keeps exact Windillion framing/physics/contrails untouched, with gentle banking along valley curves + unified shadow.
@@ -2180,7 +2337,7 @@ function present(dst,source,still){
 
 function reset(){
  WindWorld.camera.reset('srilanka');
- clock=0;running=playing=false;
+ clock=0;running=playing=false;wetness=lastTime=0;
 }
 function update(on,game,dt,still){
  if(!on||!game||(typeof depth!=='undefined'&&close(depth)<=.01))WindWorld.camera.reset('srilanka');

@@ -135,41 +135,6 @@ S.define('worker',{w:86,h:112,ox:36,oy:108,pal:'241a18 3b4a6b 5a6f9a a5694a d8d2
  line(g,'#b52c3c',6.5,[lean+4,-77,hx-2,hy]);line(g,'#e07a3c',6,[lean-2,-77,hx-13,hy-14]);
  oval(g,'#a5694a',lean+3,-91,7.4,7.6);oval(g,'#d8d2c2',lean+3,-97,13,3.4);oval(g,'#fff6e4',lean+2,-100,7.5,5)
 }});
-// Land Cruiser loaded for the crossing, 100 units = vehicle length; four wheel phases.
-S.define('jeep',{w:118,h:62,ox:58,oy:58,pal:'15181f 2a3038 4a525c 8fb4c8 d6ecf2 a92f2a d1483a ee7a5a f6e6cf c78a3a 3f7a5a 2f5f8c ffe9a0 7c8894',glow:[12],draw(g,f,u){
- const w=(x)=>{oval(g,'#15181f',x,-10,11.5,11.5);oval(g,'#4a525c',x,-10,6.4,6.4);oval(g,'#7c8894',x,-10,3.6,3.6);for(let i=0;i<4;i++){const a=f/4*PI/2+i*PI/2;line(g,'#15181f',max(1.4,u*.5),[x,-10,x+cos(a)*6,-10+sin(a)*6])}};
- box(g,'#15181f',-48,-14,96,6);
- poly(g,'#a92f2a',[-50,-12,-50,-31,-46,-34,22,-34,46,-29,50,-24,50,-12]);poly(g,'#d1483a',[-50,-20,-49,-31,-45,-34,22,-34,45,-29,49,-24,49,-20]);poly(g,'#ee7a5a',[-48,-30,-45,-33.4,22,-33.4,44,-28.6,30,-29,-46,-29]);
- poly(g,'#a92f2a',[-47,-33,-43,-50,9,-50,23,-33]);poly(g,'#f6e6cf',[-43,-50,9,-50,11,-47.4,-44,-47.4]);
- poly(g,'#2a3038',[-42,-34,-39.5,-46,-24,-46,-24,-34]);poly(g,'#8fb4c8',[-40,-35,-38,-45,-31,-45,-34,-35]);
- poly(g,'#2a3038',[-21,-34,-21,-46,-6,-46,-6,-34]);poly(g,'#8fb4c8',[-19,-35,-19,-45,-12,-45,-15,-35]);
- poly(g,'#2a3038',[-3,-34,-3,-46,8,-46,19,-34]);poly(g,'#d6ecf2',[1,-35,1,-45,7,-45,11,-40,7,-35]);
- box(g,'#ffe9a0',45.5,-27,4.5,5);box(g,'#d1483a',-51,-27,3,6);box(g,'#7c8894',44,-16,9,4);box(g,'#15181f',-54,-30,5,14);
- line(g,'#2a3038',max(1.4,u*.5),[-42,-53,10,-53]);[-40,-24,-8,8].forEach(x=>line(g,'#2a3038',max(1.4,u*.5),[x,-50,x,-54]));
- poly(g,'#2f5f8c',[-41,-54,-40,-60,-20,-61,-19,-54]);poly(g,'#c78a3a',[-18,-54,-17,-59,-6,-59,-5,-54]);poly(g,'#3f7a5a',[-4,-54,-3,-60,8,-59,9,-54]);line(g,'#f6e6cf',max(1.2,u*.4),[-31,-61,-31,-54]);
- w(-31);w(30)
-}});
-// Rusting steam locomotive from the Uyuni train cemetery. 100 units = 9 m.
-S.define('loco',{w:176,h:62,ox:88,oy:58,pal:'16110f 2b1c18 4a2a1f 713a24 9a4f2a c26f38 df9a58 f0c48a 5f6d78 8fa0a8 38606a 2f8fa0 e8e4d6 b8304a',draw(g,f,u){
- const wheel=(x,y,r)=>{oval(g,'#16110f',x,y,r,r);oval(g,'#713a24',x,y,r*.82,r*.82);oval(g,'#2b1c18',x,y,r*.62,r*.62);for(let i=0;i<4;i++)line(g,'#9a4f2a',max(1.4,u*.5),[x-cos(i*PI/4+.3)*r*.7,y-sin(i*PI/4+.3)*r*.7,x+cos(i*PI/4+.3)*r*.7,y+sin(i*PI/4+.3)*r*.7]);oval(g,'#c26f38',x,y,r*.2,r*.2)};
- box(g,'#4a2a1f',-86,-1,172,2.4);for(let x=-84;x<86;x+=8)box(g,'#2b1c18',x,1,5,2);
- // tender
- poly(g,'#4a2a1f',[-84,-14,-84,-38,-48,-38,-48,-14]);poly(g,'#713a24',[-83,-18,-83,-37,-50,-37,-50,-18]);poly(g,'#9a4f2a',[-82,-30,-82,-36,-58,-36,-62,-30]);poly(g,'#16110f',[-80,-38,-72,-43,-60,-41,-51,-38]);
- [-76,-64,-54].forEach(x=>wheel(x,-7,6.4));line(g,'#e8e4d6',max(1.6,u*.5),[-78,-24,-73,-29,-69,-23,-64,-29]);line(g,'#2f8fa0',max(1.6,u*.5),[-61,-22,-56,-28]);
- // frame, cab with empty windows
- box(g,'#2b1c18',-46,-17,124,6);poly(g,'#713a24',[-45,-16,-45,-52,-16,-52,-16,-16]);poly(g,'#9a4f2a',[-44,-32,-44,-51,-18,-51,-18,-46,-36,-44,-38,-32]);poly(g,'#4a2a1f',[-48,-52,-46,-56,-13,-55,-11,-51]);poly(g,'#c26f38',[-46,-54.5,-14,-54,-14,-53,-46,-53]);
- box(g,'#5f6d78',-41,-46,9,11);box(g,'#8fa0a8',-41,-46,9,4);box(g,'#5f6d78',-28,-46,8,11);box(g,'#8fa0a8',-28,-46,8,4);
- line(g,'#b8304a',max(1.8,u*.6),[-42,-25,-36,-30,-31,-23,-26,-29]);
- // boiler with bands, domes and an open smokebox
- poly(g,'#4a2a1f',[-16,-18,-16,-42,62,-42,66,-38,66,-20,62,-17]);poly(g,'#713a24',[-16,-22,-16,-41,62,-41,65,-37,65,-24]);poly(g,'#9a4f2a',[-16,-31,-16,-41,60,-41,62,-37,30,-34]);poly(g,'#c26f38',[-16,-37.5,-16,-40.4,58,-40.4,52,-38]);poly(g,'#df9a58',[-4,-39,-4,-40.4,26,-40.4,20,-39]);
- [-4,12,28,44].forEach(x=>{line(g,'#2b1c18',max(1.4,u*.5),[x,-41,x,-18]);line(g,'#c26f38',max(.9,u*.35),[x+1.4,-40,x+1.4,-26])});
- poly(g,'#2f8fa0',[4,-26,9,-32,13,-25,18,-31,22,-25,20,-22,6,-22]);
- poly(g,'#713a24',[2,-42,3,-50,12,-50,13,-42]);poly(g,'#c26f38',[3.4,-43,4.2,-49,7,-49,6.4,-43]);oval(g,'#713a24',26,-43,5,5.5);oval(g,'#9a4f2a',25,-45,3.2,3);
- poly(g,'#4a2a1f',[48,-41,46,-55,43,-58,60,-58,57,-55,56,-41]);poly(g,'#9a4f2a',[49.6,-42,48,-55,46,-57,51,-57,51.6,-42]);
- oval(g,'#16110f',64,-29,3.8,10.5);oval(g,'#2b1c18',65,-29,2.6,8);
- poly(g,'#4a2a1f',[52,-17,52,-9,70,-8,70,-17]);poly(g,'#713a24',[53,-16,53,-13,69,-13,69,-16]);poly(g,'#2b1c18',[70,-16,84,-2,70,-2]);[73,77,81].forEach((x,i)=>line(g,'#713a24',max(1.2,u*.45),[70,-14+i,x,-2]));
- [-32,-13,6,25].forEach(x=>wheel(x,-8.6,8.8));wheel(43,-5.4,5.4);line(g,'#df9a58',max(1.8,u*.6),[-32,-6,25,-6]);line(g,'#8fa0a8',max(1.4,u*.5),[25,-6,56,-12])
-}});
 // Flags of the world on the salt.
 S.define('flags',{w:120,h:104,ox:60,oy:100,pal:'5a4634 8a6f52 c22f3c e8b030 2f7f4c f4f0e4 2f5fa8 e07a3c 57a8d0 cfdfe8 86a3bf',draw(g,f,u){
  poly(g,'#86a3bf',[-58,2,-44,-8,-18,-13,20,-13,46,-7,58,2]);poly(g,'#cfdfe8',[-54,0,-42,-8,-18,-12,8,-12,0,0]);
@@ -384,11 +349,25 @@ function resize(W,H){
  mask=make();maskImg=mask.getContext('2d').createImageData(w,h);maskPix=new Uint32Array(maskImg.data.buffer);
  refl=make();reflImg=refl.getContext('2d').createImageData(w,h);reflPix=new Uint32Array(reflImg.data.buffer);
  turn=make();mirror=make();layer=make();frontLayer=make();
- edge=new Int32Array(w);edgeR=new Int32Array(w);silhouettes=cuts.map(()=>new Int32Array(w))
+ terrainDepth=new Float32Array(w*h);edge=new Int32Array(w);edgeR=new Int32Array(w);silhouettes=cuts.map(()=>new Int32Array(w))
+}
+let terrainDepth;
+// Clip each sprite column against the first solid terrain hit, including its mirror.
+function terrainSprite(c,s,x,y,d,mirror=false){
+ let shown=false;
+ for(let i=max(0,-x);i<min(s.width,w-x);i++){
+  let v=max(0,-y),end=min(s.height,h-y);
+  while(v<end&&terrainDepth[(y+v)*w+x+i]>=d-.05)v++;
+  if(v<=max(0,-y))continue;
+  shown=true;
+  if(mirror)c.drawImage(s,i,0,1,v,x+i,0,1,v);
+  else c.drawImage(s,i,0,1,v,x+i,y,1,v)
+ }
+ return shown
 }
 const props=[];
 function raster(s){
- pix.fill(0);reflPix.fill(0);edge.fill(h);edgeR.fill(0);props.length=0;
+ terrainDepth.fill(Infinity);pix.fill(0);reflPix.fill(0);edge.fill(h);edgeR.fill(0);props.length=0;
  const air=WindWorld.atmosphere(eye,s),limit=WindWorld.horizon(eye)+WindWorld.horizon(2600);
  const mirrorNear=z<900;let cut=0,flat=0;
  const settle=d=>{const k=f/d,b=mid+eye*k+f*d/diam,lat=d/(diam*f);for(let x=0;x<w;x++){const y=max(0,R(b+lat*(x-w*.5)**2));if(y<edge[x])edge[x]=y}};
@@ -412,6 +391,7 @@ function raster(s){
     const o0=fog+m*16;let tone=row.tone[p];
     if(top<end){
      const stop=e>0?min(end,R(b)+1):end,span=stop-top;
+     if(d<11000&&e>0)for(let y=top;y<stop;y++)terrainDepth[y*w+x]=d;
      if(span>3&&d<11000){
       // Cliffs get their own rock texture instead of a stretched column.
       const wx=q*dx,scale=d<600?2.4:26;
@@ -479,24 +459,27 @@ const ground=d=>mid+eye*f/d;
 function put(name,frame,xw,d,size,{flip=false,lift=0,alpha=1,unit=100,front=false,dx=0}={}){
  const k=f/d,spec=size*k/unit,sx=w*.5+(xw-X)*k+dx;
  if(sx<-170||sx>w+170)return;
+ if(name==='cone'&&d>120&&islands(xw,d)>.02)return;
  list.push({name,frame,d,xw,size,sx,sy:ground(d),k,px:spec,flip,lift:lift*k,alpha,front})
 }
-const HEIGHT={flamingo:112,flamfly:112,cactus:114,cone:104,llama:124,cholita:112,worker:112,jeep:62,loco:62,flags:104};
+const HEIGHT={flamingo:112,flamfly:112,cactus:114,cone:104,llama:124,cholita:112,worker:112,flags:104};
 function render(c,o,down){
  const s=S.get(o.name,o.frame,max(2,HEIGHT[o.name]*o.px),o.flip,sat((o.d-60)/900));
  c.globalAlpha=o.alpha*(down?.92:1);
  const x=R(o.sx-s.ax);
- if(!down)c.drawImage(s,x,R(o.sy-o.lift-s.ay));
+ if(o.name==='cone'&&o.d>120){
+  if(down){c.save();c.translate(0,R(o.sy+s.ay));c.scale(1,-1)}
+  terrainSprite(c,s,x,R(o.sy-s.ay),o.d,down);
+  if(down)c.restore();
+ }else if(!down)c.drawImage(s,x,R(o.sy-o.lift-s.ay));
  else{c.save();c.translate(0,R(o.sy+o.lift+s.ay));c.scale(1,-1);c.drawImage(s,x,0);c.restore()}
 }
 // Backs, bonnets and roofs that open up while climbing: [x, width, height, depth, colour] in metres.
 const V=K.solids(),TOPS={
- jeep:[1.55,1.5,1.46,1.7,'#ee7a5a',-.62,2.75,2.42,1.6,'#f6e6cf',-.9,1.0,2.92,1.2,'#2f5f8c',.05,.55,2.9,1.2,'#c78a3a',.7,.6,2.92,1.2,'#3f7a5a'],
- loco:[-6.1,3.2,3.45,2.5,'#16110f',-2.8,3.2,4.95,2.7,'#9a4f2a',2.2,7.2,3.7,1.7,'#c26f38',4.8,1.0,5.2,.9,'#16110f'],
  llama:[-.18,1.1,1.36,.46,'#c22f3c',.62,.2,1.92,.18,'#d3ab7c'],flamingo:[-.03,.46,1.0,.30,'#f7aca2']};
 function crown(c,o){
  const p=TOPS[o.name];if(!p||eye<2.6||o.k<1.2)return;
- const q=o.name==='jeep'?o.size/4.9:o.name==='loco'?o.size/9.2:o.name==='llama'?o.size/1.95:o.size/1.42,m=o.flip?-1:1,e=[];
+ const q=o.name==='llama'?o.size/1.95:o.size/1.42,m=o.flip?-1:1,e=[];
  for(let i=0;i<p.length;i+=5)e.push(p[i]*q*m,p[i+1]*q,p[i+2]*q,p[i+3]*q,p[i+4]);
  c.globalAlpha=o.alpha;V.begin(c,{w,h,mid,f,eye,X},lamp);V.tops(o.xw,o.d,e)
 }
@@ -512,7 +495,7 @@ function flamingos(vis){
    const mode=rand(s+5),pace=.55+rand(s+6)*.3,near=d<31&&mode<.62,gap=x-X-(9+rand(s+7)*13),age=near?-gap/cr:-1;
    if(age>0){
     const run=min(age,.55),fly=max(0,age-.55);
-    x+=run*run*9+fly*(9+min(8,fly*7));lift=fly>0?min(7.5,fly*fly*2.6+fly*.5)+.62*size:0;flip=false;
+    x+=run*run*9+fly*(9+8*fly/(fly+.55));lift=fly>0?min(7.5,fly*fly*2.6+fly*.5)+.62*size:0;flip=false;
     frame=fly>0?F((t*3.1+rand(s))*8)&7:F(age*22)&7;
     put(fly>0?'flamfly':'flamingo',frame,x,d,size,{lift,alpha:vis,front:d<16.5});continue
    }
@@ -532,7 +515,7 @@ function flamingos(vis){
  // A flock joins the glider for a while, skimming its own reflection.
  const cycle=48,q=mod(t+4,cycle),on=sm(0,7,q)*(1-sm(30,38,q));
  if(on>0){
-  const gone=mix(-34,0,sm(0,8,q))+sm(28,38,q)*44;
+  const gone=K.pass(q,cycle,18,4.3);
   for(let j=0;j<11;j++){
    const s=j*83+F((t+4)/cycle)*7,side=j&1?1:-1,rank=C(j/2),d=25+side*rank*2.1+4*rand(s);
    const x=X+gone+7.5-rank*2.5+1.1*sin(t*.5+j)+(d-25)*.10,lift=2.3+.35*rank+.5*sin(t*.8+j*1.7);
@@ -549,32 +532,16 @@ function scenes(vis){
    const d0=46+rand(s)*12;
    for(let a=0;a<3;a++)for(let b=0;b<9;b++)put('cone',(a*9+b)%6,cx-34+b*8.4+a*3+rand(s+a*9+b)*1.4,d0+a*9+rand(s+b)*1.5,2.5*(.86+rand(s+a+b*5)*.3),{alpha:vis});
    put('worker',F(t*1.8)&3,cx-27,d0-2,1.8,{alpha:vis});put('worker',F(t*1.6+2)&3,cx+9,d0+6,1.8,{alpha:vis,flip:true});
-   if(kind===3)put('jeep',0,cx+24,d0+5,4.9,{alpha:vis})
   }else if(kind===1){
    const d=41+rand(s)*10,step=t*1.25;put('cholita',F(t*8.5)&7,cx+13+step,d-1,1.75,{alpha:vis});
    for(let j=0;j<8;j++)put('llama',8*F(rand(s+j)*4)+(F(t*8+j*3)&7),cx+9-j*3+step+rand(s+j*3)*.8,d+rand(s+j*7)*3,1.95,{alpha:vis})
-  }else if(kind===2)put('loco',0,cx,58,9.2,{alpha:vis});
-  else{put('flags',F(t*7)%6,cx,64,6.4,{alpha:vis});put('flags',F(t*7+3)%6,cx+9,71,6,{alpha:vis})}
+  }else if(kind===4){put('flags',F(t*7)%6,cx,64,6.4,{alpha:vis});put('flags',F(t*7+3)%6,cx+9,71,6,{alpha:vis})}
  }
  // The same work goes on far across the salt and stays in view while the glider climbs.
  const L=190,wide=w*.5*640/f+80;
  for(let i=F((X-wide)/L);i<=F((X+wide)/L);i++){
   const s=i*1217+11,d=150+rand(s)*470,x=i*L+rand(s+1)*L;if(rand(s+2)<.30||abs(x-X)>w*.5*d/f+60)continue;
-  if(rand(s+3)<.72){for(let b=0;b<14;b++)put('cone',b%6,x+(b%7)*8.2+rand(s+b)*2,d+F(b/7)*13,2.5,{alpha:vis});if(rand(s+4)>.4)put('jeep',0,x+30,d+6,4.9,{alpha:vis})}
-  else for(let b=0;b<4;b++)put('jeep',F(t*14+b)&3,x+t*9-F(t*9/L)*L+b*15,d+b,4.9,{alpha:vis})
- }
- // Touring jeep that keeps the glider company, wheels throwing brine.
- const c=74,q=mod(t-26,c);
- if(q<27){const x=X-52+q*4.3,d=37;put('jeep',F(t*14)&3,x,d,4.9,{alpha:vis});if(q>1)spray.push(x-2.3,d,1.2)}
-}
-const spray=[];
-function drawSpray(c,vis){
- for(let i=0;i<spray.length;i+=3){
-  const d=spray[i+1],k=f/d,x=w*.5+(spray[i]-X)*k,y=ground(d);
-  for(let j=0;j<34;j++){
-   const u=(t*1.9+rand(j*7))%1,r=rand(j*13+3),px=x-u*k*(2+r*4.2),py=y-sin(PI*min(1,u*1.15))*k*(.35+r*1.0);
-   c.globalAlpha=vis*(1-u)*.85;c.fillStyle=lamp.night>.5?'#8fa6c8':j%3?'#ffffff':'#c8e4f0';c.fillRect(R(px),R(py),max(1,R(k*.09*(1+r))),max(1,R(k*.07)))
-  }
+  if(rand(s+3)<.72){for(let b=0;b<14;b++)put('cone',b%6,x+(b%7)*8.2+rand(s+b)*2,d+F(b/7)*13,2.5,{alpha:vis})}
  }
 }
 
@@ -588,9 +555,9 @@ function reflections(out,W,H){
  const cw=out.canvas.width,scaleY=out.canvas.height/h,top=y0-2;
  for(let y=y0;y<h;y++){const v=y-y0,r=v*(1-.16*sm(0,y0*.8,v)),q=r>top?2*top-r:r;c.drawImage(out.canvas,0,max(0,(y0-q-1)*scaleY),cw,scaleY,0,y,w,1)}
  refl.getContext('2d').putImageData(reflImg,0,0);c.drawImage(refl,0,0);
- for(let i=props.length-7;i>=0;i-=7)if(props[i+4]<600){
+ for(let i=props.length-7;i>=0;i-=7)if(props[i+4]<600&&props[i+6]===2){
   const s=S.get('cactus',props[i+3],max(2,114*props[i+2]*(5.6+props[i+3]*.42)/100),props[i+3]&1,sat((props[i+4]-60)/2400));
-  c.save();c.translate(0,R(props[i+5]+s.ay));c.scale(1,-1);c.drawImage(s,R(props[i]-s.ax),0);c.restore()
+  c.save();c.translate(0,R(props[i+5]+s.ay));c.scale(1,-1);terrainSprite(c,s,R(props[i]-s.ax),R(props[i+1]-s.ay)+1,props[i+4],true);c.restore()
  }
  for(const o of list)render(c,o,true);
  c.globalAlpha=1;
@@ -606,18 +573,18 @@ function reflections(out,W,H){
 function scene(out,W,H,alt,time,s,weather={}){
  z=alt;t=time;sky=s;we=weather;resize(W,H);
  eye=cameraEye(z);mid=h*midAt(z);f=WindWorld.lens(w,h);X=t*cr;rainFill=.10+.17*(1-sm(20,140,z))+.35*(we.rain||0)-.62*sm(60,520,z)-.12*sm(2000,9000,z);
- paint(s);list=[];spray.length=0;
+ paint(s);list=[];
  const air=raster(s);pan(air);
  // Cacti stand on the islands at every altitude.
  for(let i=props.length-7;i>=0;i-=7){
   const k=props[i+2],d=props[i+4],px=114*k*(d<600?5.6+props[i+3]*.42:11)/100,x=R(props[i]);if(px<1.6||x<0||x>=w)continue;
   const y=R(props[i+1]);if(y<edge[x]-2||y>=h||!pix[y*w+x])continue;
-  if(px<4){const ink=lut[2*M*16+13*16+3];for(let j=0;j<px+1;j++)if(y-j>=0)pix[(y-j)*w+x]=ink}else props[i+6]=2
+  if(px<4){const ink=lut[2*M*16+13*16+3];for(let j=0;j<px+1;j++)if(y-j>=0&&terrainDepth[(y-j)*w+x]>=d-.05)pix[(y-j)*w+x]=ink}else props[i+6]=2
  }
  g.putImageData(img,0,0);
  for(let i=props.length-7;i>=0;i-=7)if(props[i+6]===2){
   const c=S.get('cactus',props[i+3],114*props[i+2]*(props[i+4]<600?5.6+props[i+3]*.42:11)/100,props[i+3]&1,sat((props[i+4]-60)/2400));
-  g.drawImage(c,R(props[i]-c.ax),R(props[i+1]-c.ay)+1)
+  if(!terrainSprite(g,c,R(props[i]-c.ax),R(props[i+1]-c.ay)+1,props[i+4]))props[i+6]=0
  }
  out.save();out.imageSmoothingEnabled=false;
  // Dust-free high desert air: a thin bright rim along the horizon.
@@ -635,7 +602,7 @@ function scene(out,W,H,alt,time,s,weather={}){
  if(vis>0){
   const c=layer.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);
   for(const o of list)if(!o.front){render(c,o,false);if(!o.lift)crown(c,o)}
-  drawSpray(c,vis);c.globalAlpha=1;
+  c.globalAlpha=1;
   // Rings where birds feed and walk.
   c.fillStyle=lamp.night>.5?'#6f86ac':'#ffffff';
   for(const o of list)if(o.name==='flamingo'&&o.d<48&&o.frame<12){

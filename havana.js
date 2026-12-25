@@ -1047,7 +1047,7 @@ function drawGlows(c){
  c.globalCompositeOperation='lighter';for(const [x,y,r,ry,q,a] of glows){c.globalAlpha=min(1,a);c.drawImage(halo[q],R(x-r),R(y-ry),R(r*2),R(ry*2))}c.globalAlpha=1;c.globalCompositeOperation='source-over'
 }
 const KINDS=['fins','cabrio','round','coupe','cabrio','pickup','fins','round','coupe','wagon','fins','cabrio','round','coupe','fins','wagon','cabrio','bus','coco','sidecar'];
-const LANES=[{d:54.4,v:cr-1.3,gap:14.5,s:11},{d:61.6,v:cr+1.9,gap:14,s:505},{d:69.8,v:-12.5,gap:15,s:907},{d:77.4,v:-17,gap:17,s:1709}];
+const LANES=[{d:54.4,v:cr-1.3,gap:14.5,s:11},{d:61.6,v:cr-4.8,gap:14,s:505},{d:69.8,v:-12.5,gap:15,s:907},{d:77.4,v:-17,gap:17,s:1709}];
 const CS=1.22;
 function car(kind,colour,x,d,flip,phase,parked=false){
  const q=CARS[kind],sc=kind==='bus'?1.32:q[2]/36,s=flip?-1:1,occ=F(t*2.2+phase*5)&1,W=kind==='bus'?4.2:kind==='coco'||kind==='sidecar'?1:2.6;
@@ -1084,14 +1084,14 @@ function traffic(){
 }
 function wallLife(){
  const P=2.7,half=w*.5*WALL1/f+2,ps=.84;
- for(let i=F((X-half)/P)-1;i<=F((X+half)/P)+1;i++){
+ for(let i=F((X-half-44)/P)-1;i<=F((X+half)/P)+1;i++){
   const s=i*173+29,x=i*P+rand(s)*1.1,r=rand(s+1),crowd=n(i,3,9)*.5+.5,near=abs(x-X-1)<8,on=mouthAt(x);
   if(r<.20+.30*crowd&&!on){const v=F(rand(s+2)*24),wave=near&&rand(s+3)<.7;put('sitter',(wave?(v&~3)+1:v)*2+(F(t*(wave?6:.9)+rand(s+4)*5)&1),x,WALL0+.1,{y:WTOP,scale:ps})}
   else if(r<.27+.32*crowd&&!on)put('couple',F(rand(s+2)*8)*2+(F(t*.8+r*9)&1),x,WALL0+.2,{y:WTOP,scale:ps});
   else if(r<.64&&r>.59)put('angler',(F(rand(s+2)*15)<<2)+(F(t*1.7+rand(s+4)*4)&3),x,WALL0+.4,{y:WTOP,scale:ps});
   else if(r<.71&&r>.64&&!on)put('cat',F(rand(s+2)*3)*7+(near?F(t*3)&1:rand(s+3)<.5?2:F(t+r*9)&1),x,WALL0+.3,{y:WTOP,scale:1.1});
   else if(r>.71&&r<(on?.90:.75)){// pelicans leave when the glider comes close
-   const gap=x-X-(4+rand(s+5)*7),age=-gap/cr;if(age>0)put('pelican',F(age*16)&7,x+age*(6+age*9),WALL0-.4,{scale:.8,y:WTOP+.5,lift:min(9,age*age*3.4+age*1.4)});else put('pelsit',F(t*.6+r*20)&1,x,WALL0+.3,{y:WTOP,flip:rand(s+6)<.5})}
+   const gap=x-X-(4+rand(s+5)*7),age=-gap/cr;if(age>0)put('pelican',F(age*16)&7,x+age*(6+9*age/(age+.56)),WALL0-.4,{scale:.8,y:WTOP+.5,lift:min(9,age*age*3.4+age*1.4)});else put('pelsit',F(t*.6+r*20)&1,x,WALL0+.3,{y:WTOP,flip:rand(s+6)<.5})}
  }
  // bands playing for the promenade, with dancers
  const Q=62,hq=half+10;
@@ -1145,8 +1145,8 @@ function seaLife(){
  // a squadron of pelicans keeps the glider company
  const cyc=46,q=mod(t+31,cyc),on=sm(0,7,q)*(1-sm(31,38,q));
  if(lamp.night>.5)return;
- if(on>0){const gone=mix(-34,0,sm(0,8,q))+sm(29,39,q)*46;for(let j=0;j<6;j++){const d=39-j*1.2,x=X+gone+17-j*3.4+.6*sin(t*.6+j*1.3),gl=mod(t*.35+j*.17,1)>.62;put('pelican',gl?8:F(t*9+j*1.7)&7,x,d,{y:0,scale:.78,lift:12.4-.5*j+.35*sin(t*.9+j*.8)})}}
- for(let i=F((X-120)/52);i<=F((X+120)/52)+1;i++){const s=i*59;if(rand(s)<.45)continue;put('frigate',F(t*1.4+i)&3,i*52+rand(s+1)*20+t*4+6*sin(t*.3+i),110+rand(s+2)*40,{y:0,lift:29+rand(s+3)*9+2*sin(t*.4+i*2),scale:1.1,flip:rand(s+4)<.3})}
+ if(on>0){const gone=K.pass(q,cyc,18,5.6);for(let j=0;j<6;j++){const d=39-j*1.2,x=X+gone+17-j*3.4+.6*sin(t*.6+j*1.3),gl=mod(t*.35+j*.17,1)>.62;put('pelican',gl?8:F(t*9+j*1.7)&7,x,d,{y:0,scale:.78,lift:12.4-.5*j+.35*sin(t*.9+j*.8)})}}
+ for(let i=F((X-t*4-150)/52);i<=F((X-t*4+150)/52)+1;i++){const s=i*59;if(rand(s)<.45)continue;put('frigate',F(t*1.4+i)&3,i*52+rand(s+1)*20+t*4+6*sin(t*.3+i),110+rand(s+2)*40,{y:0,lift:29+rand(s+3)*9+2*sin(t*.4+i*2),scale:1.1,flip:rand(s+4)<.3})}
 }
 // Breakers burst against the wall and rain back over the parapet.
 function surf(c){

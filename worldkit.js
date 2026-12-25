@@ -167,5 +167,10 @@ function solids(){
  return {begin,face,box,gable,hip,lathe,tops,px,py,shade}
 }
 
-return Object.freeze({sat,sm,mix,rand,n,lod,hex,canvas,light,abgr,mixInk,atlas,art,solids,speed:100/3.6,diameter:12742000});
+// Positive closing speed in m/s. Each encounter wraps well outside the viewport.
+function pass(time,period,centre,closing){
+ const phase=time-centre;
+ return (period*F(phase/period+.5)-phase)*closing
+}
+return Object.freeze({pass,sat,sm,mix,rand,n,lod,hex,canvas,light,abgr,mixInk,atlas,art,solids,speed:100/3.6,diameter:12742000});
 })();
