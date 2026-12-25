@@ -437,7 +437,28 @@ function horn(x,d){
 const iceAt=i=>i*HP+8600+(i?(rand(i*9+4)-.5)*4000:0);
 const icePath=(x0,d)=>x0+1250*sin((d-8300)/7000*PI*2)*(1-.35*sm(12500,16500,d))+(d-12000)*.10;
 const iceHalf=d=>(120+520*sm(8500,9700,d))*(1+2.6*sm(15000,17600,d));
-const iceTop=d=>330+(d-8400)*.155;
+const iceTop=d=>330+(d-8400)*.155+max(0,d-17700)*.09;
+// The margin of the ice wanders: iceU is the crooked distance from its middle, iceW half its width.
+let iceU=0,iceW=1;
+function ice(x,d){
+ const x0=iceAt(R((x-8600)/HP));iceW=iceHalf(d);
+ iceU=x-icePath(x0,d)+(120*n(x,d,1350)+62*n(x+900,d,460)+26*n(x,d+300,165))*sm(8300,9400,d);return x0
+}
+// Behind the firn basin stand Jungfrau, the saddle of the Jungfraujoch, Mönch and the darker Eiger.
+const JOCH=[[-3000,20900,3760,4300],[850,21000,3560,3300],[4300,21700,3500,3500]];let eiger=false;
+function jung(x,d){
+ eiger=false;if(d<15000||d>29000)return 0;
+ const X0=icePath(iceAt(R((x-8600)/HP)),18500),u0=x-X0;if(u0<-8600||u0>9200)return 0;
+ const b=n(x,d,900),c=n(x,d,330),u=u0+260*n(x,d,1700)+90*n(x+9,d,560),v0=d+260*n(x+3e3,d,1700);let e=0;
+ const s_=sm(-5600,-3200,u0)*sm(6400,4300,u0),k=abs(v0-20450-.2*max(0,u0));
+ e=s_*(2560+80*b+50*c)*max(0,1-k/4200)**1.2; // the ridge that joins them; its lowest point is the Joch
+ for(let i=0;i<3;i++){
+  const q=JOCH[i],dx=u-q[0],dd=(v0-q[1])*.82,r=sqrt(dx*dx+dd*dd),v=r/q[3]*mix(.90,1.22,sm(-700,700,i===2?-dx:dx));if(v>1.35)continue;
+  const rib=.5+.5*cos((i===1?5:6)*Math.atan2(dd,dx)+i*2.1+1.3*b),p=q[2]*(max(0,1-v*.76)**1.10*(.86+.14*rib*sm(.05,.45,v)+.14*sm(.22,0,v))+.075*rib*sm(.12,.28,v)*sm(.7,.40,v))*(.95+.07*b+.05*c);
+  if(p>e){e=p;eiger=i===2&&v<.95}
+ }
+ return e*sm(15000,17200,d)*sm(29000,26000,d)
+}
 const damAt=i=>[i*HP+5200+(i?(rand(i*3+8)-.5)*3000:0),6350];
 const DAML=360;
 function basinOf(x,d){const q=damAt(R((x-5200)/HP)),u=(x-q[0])/1750,v=(d-q[1]-620-.00006*(x-q[0])**2)/560;return sqrt(u*u+v*v)*(1+.0)+.16*n(x,d,620)+.07*n(x,d,200)}
@@ -452,9 +473,14 @@ function high(x,d){
  if(d>5200&&d<9600){const u=abs(x-icePath(iceAt(R((x-8600)/HP)),max(d,8300)));if(u<2600)h=mix(h,h*.38+(d-5200)*.02,sm(2600,700,u)*sm(5200,6800,d)*sm(9600,8500,d))}
  const p=horn(x,d);
  if(p>0){const r=sqrt((x-hornAt(R((x-2150)/HP)))**2+((d-HD)*1.1)**2);h*=.42+.58*sm(1500,4600,r);h=max(h,p+.10*h)}
- if(d>8200&&d<18600){
-  const before=h,x0=iceAt(R((x-8600)/HP)),gx=icePath(x0,d),w=iceHalf(d),t=abs(x-gx);
-  if(t<w+2600){const top=iceTop(d)+26*(1-(t/w)**2)+5*n(x,d,130),wall=max(h,top+(t-w)*.42+120*n(x,d,420));h=t<w?top:mix(wall,h,sm(w+300,w+2600,t));h=mix(before,h,sm(8200,8900,d)*sm(18600,17700,d))}
+ if(d>8200&&d<20200){
+  const before=h;ice(x,d);const w=iceW,t=abs(iceU),o=t-w;
+  if(o<2600){
+   // valley sides with gullies instead of a cut, and a rubble ridge along the ice
+   const top=iceTop(d)+26*(1-min(1,t/w)**2)+5*n(x,d,130);
+   if(o<0)h=top;else{const steep_=.52+.26*n(x,d,620)+.16*n(x,d,190),side=max(min(h,top+16+o*steep_),top+o*.15);h=mix(side,h,sm(450,2600,o))+sm(15600,14600,d)*(17+12*n(x,d,240))*max(0,1-abs(o-85)/80)}
+   h=mix(before,h,sm(8200,8900,d)*sm(20200,19300,d))
+  }
  }
  if(d>5000&&d<8600){
   const e=basinOf(x,d);if(e<2.3){
@@ -616,7 +642,7 @@ function lowSurface(x,d,e,gx,gd){
  }
  if(d>14500&&e>700||d>19500){
   const a2=n(x,d,1900),b2=n(x+77,d,560),c2=n(x,d,190),alt=e+230*a2+130*b2+60*c2;
-  if(alt>1500){const hold=1.34-steep*.80+.62*b2+.72*c2+.34*(alt-1900)/900-.18*(sun<-.1?1:0);if(hold>.30)return put3(sun>-.12?M_.snow2:sun>-.5?M_.snow1:M_.snow0,7.6+3.6*sun+.8*c2);return put3(sun>.25?M_.rock3:sun>-.2?M_.rock1:M_.rock0,7+4.4*sun+2*c2)}
+  if(alt>1500){const hold=1.34-steep*.80+.62*b2+.72*c2+.34*(alt-1900)/900-.18*(sun<-.1?1:0)-(eiger?.62:0);if(hold>.30)return put3(sun>-.12?M_.snow2:sun>-.5?M_.snow1:M_.snow0,7.6+3.6*sun+.8*c2);return put3(sun>.25?M_.rock3:sun>-.2?M_.rock1:M_.rock0,7+4.4*sun+2*c2)}
   if(alt>1150)return put3(c2>0?M_.rock2:M_.alp0,7+4.6*sun+1.6*c2);
   if(.55*a2+.6*b2+.3*c2+.3*steep>0)return put3(c2>.2?M_.forest1:M_.forest0,7+4*sun+2.2*c2,12);
   return put3(b2>0?M_.meadow1:M_.alp0,7+4*sun+1.6*c2)
@@ -642,7 +668,7 @@ function lowSurface(x,d,e,gx,gd){
 }
 function height(x,d){
  if(d<58)return 0;
- if(d>=15000)return max(d<20500?mix(lowland(x,d),alpHeight(x,d),alpW(x,d)):alpHeight(x,d),chain(x,d));
+ if(d>=15000)return max(d<20500?mix(lowland(x,d),alpHeight(x,d),alpW(x,d)):alpHeight(x,d),chain(x,d),jung(x,d));
  const v=alpW(x,d);return v>=1?alpHeight(x,d):v<=0?lowland(x,d):mix(lowland(x,d),alpHeight(x,d),v)
 }
 
@@ -718,6 +744,12 @@ const TOWN=760,townAt=i=>{const x=i*TOWN+rand(i*23+5)*330,s=rand(i*29+1);if(i<-2
 function town(x,d){let e=0;const c=F(x/TOWN);for(let i=c-1;i<=c+1;i++){const q=townAt(i),r=sqrt((x-q[0])**2+((d-q[1])*1.2)**2)/q[2];e=max(e,sm(1.5,.7,r))}return e}
 const out3=[0,7,0];
 function surface(x,d,e,gx,gd,dx){
+ if(d>=15000&&d<29000&&e>700&&jung(x,d)>=e-1){
+  // the research station on the saddle, a lit window in the high ice at night
+  const u=x-icePath(iceAt(R((x-8600)/HP)),18500);if(abs(u+930)<150&&abs(d+260*n(x+3e3,d,1700)-20400)<130){const q=abs(u+930);out3[0]=q<62?M_.win1:q<105?M_.dam0:M_.crag1;out3[1]=q<62?10:u<-930?10:5;out3[2]=q<105?150+130*max(0,1-q/62):90;return}
+  lowSurface(x,d,e,gx,gd);return
+ }
+ eiger=false;
  if(d>=15000&&d<41000&&e>200&&chain(x,d)>=e-1||d<20500&&alpW(x,d)+.28*n(x,d,60+d*.05)<.5)lowSurface(x,d,e,gx,gd);else alpSurface(x,plan(x,d),e,gx,gd,dx)
 }
 function alpSurface(x,d,e,gx,gd,dx){
@@ -770,13 +802,20 @@ function alpSurface(x,d,e,gx,gd,dx){
   const s1=max(24,1),a=n(x,d,1100),b=n(x+77,d,330),c=n(x,d,105),alt=e+230*a+120*b+60*c;
   if(d<8700){const w=basinOf(x,d);if(w<1&&e<DAML+3){out3[0]=w<.78?M_.lake2:M_.lake3;out3[1]=7+1.4*b+c;out3[2]=0;return}
    if(w<1.12){out3[0]=M_.gravel;out3[1]=6+2*c;out3[2]=0;return}}
-  if(d>8300&&d<18600){
-   const x0=iceAt(R((x-8600)/HP)),gx=icePath(x0,d),w=iceHalf(d),t=(x-gx)/w;
-   if(abs(t)<1.03){
-    const firn=sm(14600,16400,d+500*a),j=.03*c+.02*b,mo=(abs(t+.30+j)<.042+px*.9/w||abs(t-.24+j)<.052+px*.9/w)&&d<15700+500*b||abs(t)>.95&&d<15000;
-    const ogive=sin(d*.026-t*t*7+3*b),crev=c+.5*n(x,d,42);
-    m=mo?M_.moraine:firn>.5?(crev<-.62?M_.snow1:M_.snow2):crev+.25*ogive>.42?M_.ice2:crev+.25*ogive>-.34?M_.ice1:M_.ice0;l=(mo?7:8)+2*sun+1.3*c+(firn>.5?1:.9*ogive);out3[0]=m;out3[1]=l;out3[2]=0;return}
-   if(abs(t)<1.22&&d<14500){out3[0]=c>0?M_.moraine:M_.rock2;out3[1]=7+4*sun+2*c;out3[2]=0;return}
+  if(d>8300&&d<19700){
+   ice(x,d);const w=iceW,q=iceU/w,o=abs(iceU)-w,fine=n(x,d,52);
+   if(o<0){
+    const firn=sm(14600,16400,d+500*a),edge=1-abs(q),rub=c+.6*fine,splay=sm(13300,15700,d);
+    // medial moraines come from the side basins, swing, swell, thin out and break up
+    const m1=-.27-.45*splay+.060*n(3,d,1600)+.036*n(8,d,520)+.014*n(x*.4,d,170),m2=.21+.52*splay+.055*n(21,d,1450)+.034*n(27,d,460)+.014*n(x*.4+50,d,150);
+    const h1=.027+.020*n(5,d,620)+.013*c,h2=.036+.026*n(12,d,700)+.016*c,thin=px*.55/w;
+    const medial=(abs(q-m1)<max(.008,h1)+thin||abs(q-m2)<max(.010,h2)+thin)&&rub>-.62&&d<15600+500*b;
+    // side moraines: a ragged belt of rubble that eats into the ice, with stones strewn ahead of it
+    const belt=(.055+.060*n(x,d,560)+.042*n(x+40,d,185)+.026*c)*sm(16000,14600,d),lateral=edge<belt||edge<belt+.075&&fine>.30&&d<15200;
+    const ogive=sin(d*.026-q*q*7+3*b),crev=c+.5*n(x,d,42),mo=medial||lateral;
+    m=mo?(lateral&&rub>.42?M_.crag1:rub<-.40?M_.crag0:M_.moraine):firn>.5?(crev<-.62?M_.snow1:M_.snow2):crev+.25*ogive>.42?M_.ice2:crev+.25*ogive>-.34?M_.ice1:M_.ice0;
+    l=(mo?7+1.4*fine:8)+2*sun+1.3*c+(firn>.5?1:.9*ogive);out3[0]=m;out3[1]=l;out3[2]=0;return}
+   if(d<15400&&o<130+150*n(x,d,430)+75*n(x,d,150)+40*fine){out3[0]=c+.5*fine>.22?M_.gravel:b+.5*fine>-.05?M_.moraine:M_.crag1;out3[1]=7+4*sun+2.2*fine;out3[2]=0;return}
   }
   const hi_=R((x-2150)/HP),hu=x-hornAt(hi_),hv=d-HD;
   if(abs(hu)<2300&&abs(hv)<2400&&e>620&&e>760+150*b&&horn(x,d)>e*.90){
