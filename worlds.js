@@ -2,7 +2,7 @@
    Each stub flies on a plain sky until its script has arrived, then the real world takes its place. */
 (()=>{
 'use strict';
-const VERSION='0.4.81.maps1';
+const VERSION='0.4.83';
 const worlds=[
  ['salt','uyuni.js','Salar de Uyuni – Flamingos','Salar de Uyuni – Flamingos'],
  ['iceland','iceland.js','Island – Feuer und Moos','Iceland – Fire and Moss'],
