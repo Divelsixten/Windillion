@@ -568,10 +568,11 @@ reset();const url=new URL(request.url),origin=request.headers.get('Origin');if(o
   }catch{return respond({timing:null})}
  }
  if(input?.action==='scoringVote206'){
-  const sc=Number(input.score),v=Number(input.vote);
+  const sc=Number(input.score),v=Number(input.vote),tp=typeof input.topic==='string'&&TOPICS.has(input.topic)?input.topic:'';
   if(!env.POOL||!Number.isInteger(sc)||sc<5||sc>100||sc%5!==0||![-1,0,1].includes(v))return respond({error:'Ungültige Stimme'},400);
-  await query(env.POOL,'CREATE TABLE IF NOT EXISTS scoringVotes206(id INTEGER PRIMARY KEY AUTOINCREMENT,score INTEGER NOT NULL,vote INTEGER NOT NULL,at INTEGER NOT NULL)').run();
-  await query(env.POOL,'INSERT INTO scoringVotes206(score,vote,at) VALUES(?,?,?)',sc,v,Date.now()).run();
+  await query(env.POOL,"CREATE TABLE IF NOT EXISTS scoringVotes206(id INTEGER PRIMARY KEY AUTOINCREMENT,score INTEGER NOT NULL,vote INTEGER NOT NULL,topic TEXT NOT NULL DEFAULT '',at INTEGER NOT NULL)").run();
+  try{await query(env.POOL,"ALTER TABLE scoringVotes206 ADD COLUMN topic TEXT NOT NULL DEFAULT ''").run()}catch{}
+  await query(env.POOL,'INSERT INTO scoringVotes206(score,vote,topic,at) VALUES(?,?,?,?)',sc,v,tp,Date.now()).run();
   return respond({ok:true});
  }
  if(input?.action==='audit047')return await audit047(input,env);
@@ -2072,19 +2073,48 @@ async function account20(request,env,ip){const db=env.POOL;await init20(db);if(!
  if(op==='question'){const q=await query(db,'SELECT id,topic,de,en,state,review FROM questions WHERE id=?',Number(d.q)).first();if(!q)return fail('Frage fehlt',404);return respond({question:q,prepared:JSON.parse((await query(db,'SELECT payload FROM prepared192 WHERE q=?',q.id).first())?.payload||'[]')})}
  if(op==='import')return fail('Import nur in Ground Control',410);
  if(op==='scoringVotes206'){
-  await query(db,'CREATE TABLE IF NOT EXISTS scoringVotes206(id INTEGER PRIMARY KEY AUTOINCREMENT,score INTEGER NOT NULL,vote INTEGER NOT NULL,at INTEGER NOT NULL)').run();
-  const agg=await rows(db,'SELECT score,count(*) total,sum(vote=-1) low,sum(vote=0) ok,sum(vote=1) high FROM scoringVotes206 GROUP BY score ORDER BY score');
-  const bySc=new Map(agg.map(r=>[Number(r.score),r]));
-  const total=agg.reduce((s,r)=>s+(Number(r.total)||0),0);
-  const brackets=SCORING_STEPS206.map(sc=>{
-   const r=bySc.get(sc)||{total:0,low:0,ok:0,high:0};
-   const n=Number(r.total)||0,low=Number(r.low)||0,ok=Number(r.ok)||0,high=Number(r.high)||0;
-   // Positive net means players feel this bracket scored too low -> suggest higher score (damped by n/(n+10)).
-   const net=n?(low-high)/n:0,weight=n/(n+10),shift=+(net*weight*15).toFixed(1);
-   const suggested=Math.max(5,Math.min(100,+(sc+shift).toFixed(1)));
-   return {score:sc,total:n,low,ok,high,netPct:n?Math.round(net*100):0,suggested};
-  });
-  return respond({ok:true,total,brackets});
+  await query(db,"CREATE TABLE IF NOT EXISTS scoringVotes206(id INTEGER PRIMARY KEY AUTOINCREMENT,score INTEGER NOT NULL,vote INTEGER NOT NULL,topic TEXT NOT NULL DEFAULT '',at INTEGER NOT NULL)").run();
+  try{await query(db,"ALTER TABLE scoringVotes206 ADD COLUMN topic TEXT NOT NULL DEFAULT ''").run()}catch{}
+  const agg=await rows(db,'SELECT topic,score,count(*) total,sum(vote=-1) low,sum(vote=0) ok,sum(vote=1) high FROM scoringVotes206 GROUP BY topic,score');
+  const buildCurve=(rowsIn,priorShifts=null)=>{
+   const bySc=new Map();
+   for(const r of rowsIn){
+    const sc=Number(r.score),cur=bySc.get(sc)||{total:0,low:0,ok:0,high:0};
+    cur.total+=Number(r.total)||0;cur.low+=Number(r.low)||0;cur.ok+=Number(r.ok)||0;cur.high+=Number(r.high)||0;
+    bySc.set(sc,cur);
+   }
+   const totalN=[...bySc.values()].reduce((s,x)=>s+x.total,0);
+   // Smooth across neighboring score brackets with a Gaussian kernel (sigma=14) so sparse bins interpolate cleanly.
+   const shifts=SCORING_STEPS206.map(sc=>{
+    let wSum=0,vSum=0;
+    for(const [b,r] of bySc.entries()){
+     if(!r.total)continue;
+     const w=r.total*Math.exp(-Math.pow((b-sc)/14,2));
+     wSum+=w;vSum+=w*((r.low-r.high)/r.total);
+    }
+    const localShift=wSum?(vSum/wSum)*(wSum/(wSum+8))*15:0;
+    if(!priorShifts)return +localShift.toFixed(1);
+    const idx=SCORING_STEPS206.indexOf(sc),shrink=totalN/(totalN+15);
+    return +(shrink*localShift+(1-shrink)*(priorShifts[idx]||0)).toFixed(1);
+   });
+   const brackets=SCORING_STEPS206.map((sc,i)=>{
+    const r=bySc.get(sc)||{total:0,low:0,ok:0,high:0};
+    return {score:sc,total:r.total,low:r.low,ok:r.ok,high:r.high,shift:shifts[i],suggested:Math.max(5,Math.min(100,+(sc+shifts[i]).toFixed(1)))};
+   });
+   return {total:totalN,shifts,brackets};
+  };
+  const global=buildCurve(agg,null);
+  const byTopic=new Map();
+  for(const r of agg){if(!r.topic)continue;if(!byTopic.has(r.topic))byTopic.set(r.topic,[]);byTopic.get(r.topic).push(r)}
+  const topicSummaries=[...byTopic.entries()].map(([topic,tRows])=>{
+   const c=buildCurve(tRows,global.shifts);
+   const avgShift=+(c.shifts.reduce((s,x)=>s+x,0)/c.shifts.length).toFixed(1);
+   const maxDev=+(Math.max(...c.shifts.map(x=>Math.abs(x)))).toFixed(1);
+   return {topic,total:c.total,avgShift,maxDev};
+  }).sort((a,b)=>b.maxDev-a.maxDev||b.total-a.total);
+  const selTopic=typeof d.topic==='string'&&TOPICS.has(d.topic)?d.topic:'';
+  const active=selTopic?buildCurve(byTopic.get(selTopic)||[],global.shifts):global;
+  return respond({ok:true,topic:selTopic,total:active.total,globalTotal:global.total,globalBrackets:global.brackets,brackets:active.brackets,topics:topicSummaries});
  }
  return fail('Unbekannte Aktion',404)
 }
