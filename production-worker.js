@@ -1033,9 +1033,10 @@ function buildAsk19Messages206(system,data){
 function fixedRulesText206(c){
  const n=Math.max(10,Math.min(20,Number(c?.answerCount)||20));
  const target=c?.target||90;
+ const legacyLocalHints=c?.topicPromptsEnabled===true?'':' Allow local knowledge for Schweiz and Kanton Zürich. Schweiz should span Switzerland; Kanton Zürich should include places beyond the city. Geräusche und Klänge asks about sounds and their sources. For these local themes, local knowledge is sufficient.';
  return {
-  scope:scope1923.trim(),
-  generateMixed:`Aim for an average ${target}% answerability across a varied set, not identical difficulty. Allow local knowledge for Schweiz and Kanton Zürich. Schweiz should span Switzerland; Kanton Zürich should include places beyond the city. Geräusche und Klänge asks about sounds and their sources. For these local themes, local knowledge is sufficient. Learn from playerQuality examples without copying. Give a real, extremely rare valid answer in German.\nUse each slot as a distinct source of inspiration. Keep the answer category naturally linked to its topic. No defaulting to countries or capitals. Draw on different cultures worldwide. Mix direct knowledge with everyday observations. Keep a familiar entry point and a large range of distinct correct answers. A condition should add play value, not exclude common answers for specialist reasons. Avoid unique facts, hints and expert trivia. Prefer skipping a slot over adding a contrived condition or repeating a concept.\nReturn zero or one item per slot using its original integer i. Complete German and equivalent English, max 180 characters each, starting Nenne ein/eine/einen and Name a/an/one or direct questions. ${candidateInstructions2002(n)} An empty items array is permitted.`,
+  scope:c?.topicPromptsEnabled===true?'(durch aktive Themenprompts ersetzt)':scope1923.trim(),
+  generateMixed:`Aim for an average ${target}% answerability across a varied set, not identical difficulty.${legacyLocalHints} Learn from playerQuality examples without copying. Give a real, extremely rare valid answer in German.\nUse each slot as a distinct source of inspiration. Keep the answer category naturally linked to its topic. No defaulting to countries or capitals. Draw on different cultures worldwide. Mix direct knowledge with everyday observations. Keep a familiar entry point and a large range of distinct correct answers. A condition should add play value, not exclude common answers for specialist reasons. Avoid unique facts, hints and expert trivia. Prefer skipping a slot over adding a contrived condition or repeating a concept.\nReturn zero or one item per slot using its original integer i. Complete German and equivalent English, max 180 characters each, starting Nenne ein/eine/einen and Name a/an/one or direct questions. ${candidateInstructions2002(n)} An empty items array is permitted.`,
   generateRetry:`Return a JSON items array. Each item has its original integer i, de and en. Start de with Nenne ein, Nenne eine or Nenne einen and en with Name a, Name an or Name one. One complete question per slot. ${candidateInstructions2002(n)}`,
   generateRewrite:`Write complete German questions and matching English translations, include a real exceptional German answer in rare, max 180 characters each. Use Nenne ein/eine/einen and Name a/an/one or a direct question. Use i=0 for the question to rewrite. ${candidateInstructions2002(n)}`,
   checkCriteria:criteria193.trim(),
@@ -1158,7 +1159,7 @@ function similar19(a,b){
 async function work19(env,j,c){
  if(!c.preApplied20)c=await apply195(env.POOL,c);
  c={...c,jobGuard:()=>checkJob191(env.POOL,j)};await c.jobGuard();
- const scope=' Regional topics Afrika, Lateinamerika and Süd- und Südostasien span history, everyday life, arts, food, science, people and nature. Rotate these areas and countries; avoid concentrating on capitals or stereotypical associations. Schweizer Geografie focuses on Swiss physical and human geography. Dinosaurier focuses on dinosaurs; Ausgestorbene Tiere focuses on other extinct animals. Historical personalities include science, arts and social movements across regions and genders, alongside politics.';
+ const scope=c.topicPromptsEnabled===true?'':scope1923;
  c={...c,generate:c.generate+scope,check:c.check+scope};
  const db=env.POOL,topics=[...TOPICS],size=Math.min(j.errors>=2?1:2,j.total-j.done);
  if(j.kind==='recovery')return recover192(env,j,c);
@@ -1336,7 +1337,7 @@ async function wave1923(env,conf){
  const jobs=(await query(db,`UPDATE jobs SET untilms=? WHERE id IN (SELECT id FROM jobs WHERE ${eligible} AND kind=? AND version=? AND errors=? AND ref IS NOT NULL AND total=1 ORDER BY id LIMIT ?) RETURNING *`,now+360000,now,head.kind,head.version,head.errors,size*parallel).all()).results.sort((a,b)=>a.id-b.id);if(!jobs.length)return false;
  if(db.cronBudget)db.cronBudget.claims.push(...jobs);
  const map=new Map(jobs.map(j=>[j.id,j]));
- let c=jobs[0].version===0?{...defaults,version:0}:await config19(db,jobs[0].version);c=await apply195(db,c);c={...c,check:c.check+scope1923};
+ let c=jobs[0].version===0?{...defaults,version:0}:await config19(db,jobs[0].version);c=await apply195(db,c);if(c.topicPromptsEnabled!==true)c={...c,check:c.check+scope1923};
  const questions=(await rows(db,`SELECT j.id jid,q.*,r.state rstate,r.job rjob,d.payload draft FROM jobs j LEFT JOIN questions q ON q.id=j.ref LEFT JOIN recovery192 r ON r.q=q.id LEFT JOIN drafts192 d ON d.k='v1910/'||j.id||'/recovery' WHERE j.id IN (SELECT value FROM json_each(?)) ORDER BY j.id`,JSON.stringify(jobs.map(j=>j.id)))).map(q=>({...q,job:map.get(q.jid)}));
  const refs=new Map();for(const r of await rows(db,`SELECT q.id,q.topic,q.de,q.fingerprint FROM json_each(?) t JOIN questions q ON q.id IN (SELECT id FROM questions WHERE topic=t.value AND state='active' ORDER BY id DESC LIMIT 60)`,JSON.stringify([...new Set(questions.map(q=>q.topic).filter(Boolean))]))) {if(!refs.has(r.topic))refs.set(r.topic,[]);refs.get(r.topic).push(r)}
  // Catch exact concept and fingerprint collisions outside the per-topic reference window before commit.
@@ -1706,7 +1707,8 @@ async function admin19(r,e,u){
    baseCfg=await config19(db,ver);
   }
   const withPrefs=await apply195(db,baseCfg);
-  const runtimeCfg={...withPrefs,generate:withPrefs.generate+scope1923,check:withPrefs.check+scope1923};
+  const scopeAdd=withPrefs.topicPromptsEnabled===true?'':scope1923;
+  const runtimeCfg={...withPrefs,generate:withPrefs.generate+scopeAdd,check:withPrefs.check+scopeAdd};
   const sampleEntries=[{i:0,topic}];
   const sampleData=mode==='generate'
    ?{slots:[{i:0,topic}],avoid:['[Beispieldaten · bestehende aktive Frage zum Thema]'],lessons:[]}
@@ -1727,7 +1729,7 @@ async function admin19(r,e,u){
    sections:{
     globalPrompt:mode==='generate'?baseCfg.generate:mode==='check'?baseCfg.check:baseCfg.recovery,
     groupPreferences:mode==='recovery'?'':(groupHints.length?'Optional group preferences, subordinate to all game rules and the target success rate: '+groupHints.join(' ')+' Keep topic variety and room for exceptional answers.':''),
-    regionalScope:mode==='recovery'?'':scope1923.trim(),
+    regionalScope:mode==='recovery'?'':(scopeAdd?scope1923.trim():'(durch aktive Themenprompts ersetzt)'),
     fixedWorkerRules:mode==='generate'?fixedRulesText206(runtimeCfg).generateMixed:mode==='check'?criteria193.trim()+'\n'+fixedRulesText206(runtimeCfg).checkMixed:fixedRulesText206(runtimeCfg).recoverySingle,
     topicBlock:composed.topicBlock.trim(),
     ask19Suffix:fixedRulesText206(runtimeCfg).ask19Suffix

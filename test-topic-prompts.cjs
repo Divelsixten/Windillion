@@ -464,7 +464,8 @@ function createMockDb() {
     const prev = await prevRes.json();
     // Reproduce exact runtime config & call ask19 against mockFetch
     const cfg = await W.apply195(db4, await W.config19(db4, 2));
-    const rt = { ...cfg, generate: cfg.generate + W.scope1923, check: cfg.check + W.scope1923 };
+    const scopeAdd = cfg.topicPromptsEnabled === true ? '' : W.scope1923;
+    const rt = { ...cfg, generate: cfg.generate + scopeAdd, check: cfg.check + scopeAdd };
     const sampleData = JSON.parse(prev.user);
     const composed = W.composeProductionPrompt206(rt, mode, [{ i: 0, topic: 'Chemie' }], sampleData, mode === 'recovery' ? 'recover' : 'mixed');
     capturedCalls.length = 0;
@@ -472,6 +473,9 @@ function createMockDb() {
     await W.ask19({ POOL: db4, DEEPSEEK_API_KEY: 'sk-super-secret-value', DEEPSEEK_GENERATION: 'amd-test' }, rt, composed.system, composed.data, mode === 'check');
     assert.strictEqual(prev.system, capturedCalls[0].messages[0].content, `Preview system message must equal ask19 system message (${mode})`);
     assert.strictEqual(prev.user, capturedCalls[0].messages[1].content, `Preview user message must equal ask19 user message (${mode})`);
+    if (mode === 'generate') {
+      assert(!prev.system.includes('Kanton Zürich') && !prev.system.includes('Dinosaurier'), 'Redundant legacy topic hints must not appear when topicPromptsEnabled=true');
+    }
     assert(!prev.system.includes('sk-super-secret-value') && !prev.system.includes(adminPw), 'No secrets in preview');
   }
   assert(!W.adminHTML.includes('sk-super-secret-value') && !W.adminHTML.includes(adminPw), 'No secrets in adminHTML');
