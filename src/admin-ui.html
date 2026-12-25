@@ -1068,10 +1068,62 @@ async function viewGenerator(initialVersion=null){
    ======================================================================== */
 async function viewImport(){
  const tok=++epoch;currentView='import';activeRefresh=null;
- let tab='json';
+ let tab='raw';
  const tabs=h('div',{class:'tabs',role:'tablist'});const host=h('div',{class:'stack'});
  app.replaceChildren(tabs,host);
- const paintTabs=()=>{tabs.replaceChildren(...[['json','Manueller JSON-Import'],['proto','ProtoQA-Import & Screening']].map(([k,l])=>{const b=h('button',{type:'button',role:'tab','aria-selected':tab===k?'true':'false',class:'tab'+(tab===k?' active':''),text:l});b.onclick=()=>{tab=k;paintTabs();if(k==='json')renderJson();else renderProto().catch(e=>{host.replaceChildren(h('div',{class:'banner err',text:'Fehler: '+e.message}));toast(e.message,'err')})};return b}))};
+ const paintTabs=()=>{tabs.replaceChildren(...[['raw','Rohfragen → KI-Prüfung'],['json','Manueller JSON-Import (fertig)'],['proto','ProtoQA-Import & Screening']].map(([k,l])=>{const b=h('button',{type:'button',role:'tab','aria-selected':tab===k?'true':'false',class:'tab'+(tab===k?' active':''),text:l});b.onclick=()=>{tab=k;paintTabs();if(k==='raw')renderRaw();else if(k==='json')renderJson();else renderProto().catch(e=>{host.replaceChildren(h('div',{class:'banner err',text:'Fehler: '+e.message}));toast(e.message,'err')})};return b}))};
+
+ function renderRaw(){
+  let stop=false,running=false,selected=null;
+  const fIn=h('input',{type:'file',accept:'.json,application/json',style:{display:'none'}});
+  const startIn=h('input',{type:'number',min:1,value:1,style:{width:'90px'}});
+  const progTxt=h('p',{class:'muted',text:'Noch keine Datei ausgewählt.'});
+  const barFill=h('i',{style:{width:'0%'}});
+  const chatPrompt=`Erstelle 100 originelle, international zugängliche Windillion-Fragen zum Thema "<THEMA>" als reines JSON-Array.\nRegeln:\n- Jede Frage fragt nach GENAU EINEM Beispiel aus einem grossen, objektiv prüfbaren Antwortraum (Dutzende/Hunderte Antworten, klares Seltenheitsspektrum von offensichtlich bis extrem selten).\n- Kurz, intuitiv, max. 180 Zeichen, Start mit "Nenne ein/eine/einen ..." bzw. "Name a/an/one ..." oder direkter Frage.\n- Maximal EINE einfache, breite Bedingung (keine verschachtelten Zusatzbedingungen).\n- Gleichwertige deutsche (de) und englische (en) Version + 1 echte, extrem seltene Beispielantwort (rare).\n- Exaktes JSON-Format (keine Erklärungen, nur JSON):\n[{"topic":"<THEMA>","de":"Nenne ...","en":"Name ...","rare":"..."}]`;
+  const read=async()=>{
+   const file=fIn.files?.[0];if(!file)throw Error('JSON-Datei auswählen');
+   const bytes=await file.arrayBuffer(),raw=JSON.parse(new TextDecoder().decode(bytes)),items=Array.isArray(raw)?raw:raw.items;
+   if(!Array.isArray(items)||!items.length)throw Error('Keine Fragen in der Datei');
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+   const key='windillion-importRaw206:'+hash;const saved=Number(localStorage.getItem(key)||0)||0;
+   selected={file,key,items};startIn.value=Math.min(items.length+1,saved+1);
+   progTxt.textContent=file.name+' · '+saved+' / '+items.length+' verarbeitet';
+   barFill.style.width=Math.round(saved/items.length*100)+'%';
+  };
+  fIn.onchange=()=>read().catch(e=>toast(e.message,'err'));
+  host.replaceChildren(
+   h('div',{class:'card'},
+    h('div',{class:'card-h'},h('div',{},h('h3',{text:'Rohfragen → KI-Prüfung (Chat-KI-Import)'}),h('p',{text:'Importiert einfache JSON-Fragen ({topic, de, en, rare?}) in Quarantäne und reiht sie automatisch in 10er-Prüfpakete (Faktencheck + Antwortcache) ein.'}))),
+    fIn,h('div',{class:'dropzone',onclick:()=>fIn.click()},h('strong',{text:'Rohfragen-JSON auswählen'}),h('div',{class:'muted',text:'50 Fragen je Paket · Duplikate & Formfehler werden automatisch aussortiert'})),
+    h('div',{class:'row',style:{marginTop:'14px'}},
+     h('span',{class:'muted',text:'Startzeile:'}),startIn,
+     btn('Zur KI-Prüfung einreihen',async()=>{
+      if(running)return;if(!selected||selected.file!==fIn.files?.[0])await read();
+      const {items,key}=selected;let i=Number(startIn.value)-1;if(!Number.isInteger(i)||i<0||i>items.length)throw Error('Startzeile ungültig');
+      running=true;stop=false;let added=0,skipped=0,rej=0;
+      try{while(i<items.length&&!stop&&tok===epoch){
+       const chunk=items.slice(i,i+50);
+       const r=await api('importRaw206',{items:chunk,group:key.split(':').at(-1)},true);
+       added+=r.inserted||0;skipped+=r.skipped||0;rej+=r.rejected||0;i+=chunk.length;startIn.value=i+1;localStorage.setItem(key,String(i));
+       progTxt.textContent=i+' / '+items.length+' · '+added+' eingereiht · '+skipped+' Duplikate · '+rej+' ungültig';
+       barFill.style.width=Math.round(i/items.length*100)+'%';
+       await new Promise(rs=>setTimeout(rs,400));
+      }toast('Rohfragen eingereiht: '+added+' neu ('+skipped+' Duplikate, '+rej+' ungültig).','ok')}finally{running=false}
+     },'primary'),
+     btn('Pausieren',()=>{stop=true;toast('Import pausiert.')})
+    ),
+    h('div',{class:'bar green',style:{margin:'12px 0 6px'}},barFill),progTxt,
+    h('details',{style:{marginTop:'14px'}},
+     h('summary',{text:'Copy-Paste-Prompt für Chat-KI (Gemini / ChatGPT / Claude)'}),
+     h('div',{class:'row',style:{margin:'10px 0'}},
+      btn('Prompt kopieren',async()=>{await navigator.clipboard.writeText(chatPrompt);toast('Prompt kopiert.','ok')},'sm'),
+      btn('100 Themen kopieren',async()=>{await navigator.clipboard.writeText(TOPICS_LIST.join('\n'));toast('Alle 100 Themen kopiert.','ok')},'sm')
+     ),
+     h('pre',{class:'code',text:chatPrompt})
+    )
+   )
+  );
+ }
 
  function renderJson(){
   let stop=false,running=false,selected=null;
@@ -1156,7 +1208,7 @@ async function viewImport(){
   );
  }
 
- paintTabs();renderJson();
+ paintTabs();renderRaw();
 }
 
 /* ========================================================================
