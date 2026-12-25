@@ -533,28 +533,23 @@ function createMockDb() {
     crypto: globalThis.crypto, fetch: async () => new Response('{}', { status: 200 }), AbortSignal, setTimeout, clearTimeout,
     Date, Math, JSON, Object, Array, Map, Set, Number, String, Boolean, Error, SyntaxError, RegExp, Promise, Uint8Array, Intl, btoa, atob
   });
-  vm.runInContext(aiSrc.replace(/\bexport default\s*\{/, 'const __aiw={') + '\n;globalThis.__AI={geminiDecisionConfig0415,decisionRarityEstimate0415,nudgeCurve206,applyCurve206};', aiCtx);
+  vm.runInContext(aiSrc.replace(/\bexport default\s*\{/, 'const __aiw={') + '\n;globalThis.__AI={geminiDecisionConfig0415,decisionRarityEstimate0415,rarityScore};', aiCtx);
   const decCfg = aiCtx.__AI.geminiDecisionConfig0415({ GEMINI_API_KEY: 'gm-test' });
   assert.strictEqual(decCfg.rejectMax, 0.30, 'Default rejectMax must be 0.30');
   assert.strictEqual(decCfg.acceptMin, 0.80, 'Default acceptMin must be 0.80');
   const fakeReq = { user: { lang: 'de', category: 'Test', answer: 'X' } };
   const fakeSrc = { provider: 'Gemini', model: 'gemini-decision-2' };
-  const sLow = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 2.1 }, fakeSrc);
-  const sObvious = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 3.0 }, fakeSrc);
-  const sMax = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 8.85 }, fakeSrc);
-  assert.strictEqual(sLow.score, 5, 'Very obvious decision-2 score (<=2.2) must map to 5');
-  assert(sObvious.score >= 5 && sObvious.score <= 15, `Obvious answer (3.0/9) expected 5..15, got ${sObvious.score}`);
-  assert.strictEqual(sMax.score, 100, 'Truly obscure decision-2 score (>=8.75/9) must reach 100 Windillion');
-  assert.strictEqual(sMax.exceptional, true, '100-point decision-2 score must set exceptional=true');
-  // Per-bracket Gaussian curve: nudging "higher" twice at 20 lifts 20 without changing 90, and preserves monotonicity.
-  let curve = aiCtx.__AI.nudgeCurve206(null, 20, 'higher');
-  curve = aiCtx.__AI.nudgeCurve206(curve, 20, 'higher');
-  assert(aiCtx.__AI.applyCurve206(20, curve) > 20, 'Nudging higher at 20 must raise 20-bracket');
-  assert.strictEqual(aiCtx.__AI.applyCurve206(90, curve), 90, 'Nudging at 20 must not affect 90-bracket');
-  for (let b = 10; b <= 100; b += 5) {
-    assert(aiCtx.__AI.applyCurve206(b, curve) >= aiCtx.__AI.applyCurve206(b - 5, curve), 'Scoring curve must remain monotonic');
+  const validSteps = new Set([5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
+  for (let s = 1.5; s <= 9.0; s += 0.25) {
+    const r = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: s }, fakeSrc);
+    assert(validSteps.has(r.score), `Score ${r.score} for raw=${s} must be in 5,10,20..100`);
   }
-  console.log('OK · 7b/7c. Dual AMD DeepSeek routing, 30%/80% decision thresholds & 5..100 per-bracket curve verified');
+  assert.strictEqual(aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 2.1 }, fakeSrc).score, 5);
+  assert.strictEqual(aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { type: 'score', score: 8.85 }, fakeSrc).score, 100);
+  // Check strict 97.5 -> 100 boundary: freq=0.015 gives raw ~96.6 -> 90; freq=0.01 gives raw=100 -> 100.
+  assert.strictEqual(aiCtx.__AI.rarityScore(0.015), 90, 'raw ~96.6 must round to 90, not 100');
+  assert.strictEqual(aiCtx.__AI.rarityScore(0.01), 100, 'raw >= 97.5 must round to 100');
+  console.log('OK · 7b/7c. Dual AMD DeepSeek routing, 30%/80% decision thresholds & 5/10/20..100 steps verified');
 
   // =========================================================================
   // 8. Prompt size before vs after measurement on representative local batches

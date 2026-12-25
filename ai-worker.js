@@ -240,7 +240,7 @@ function singleQuestion(q,lang){
 }
 function topicQuestion(q,topic){const geographic=/^(?:Nenne\s+ein(?:e|en)?\s+(?:Land|Stadt|Hauptstadt|Insel|Kontinent|Fluss|See|Gebirge|Berg|Region|Bundesland)|Name\s+(?:a|an|one)\s+(?:country|city|capital|island|continent|river|lake|mountain|region|state|province))\b/iu.test(q);return !geographic||/Länder|Städte|Hauptstädte|Inseln|Flüsse und Seen|Berge und Landschaften|Orte und Alltagssituationen|Verkehr und Reisen|Sehenswürdigkeiten|Weltkulturen|Flaggen|Geschichte der Welt|Wetter und Klima|Wildtiere und Lebensräume/.test(topic);}
 // Fixed logarithmic calibration: 30% -> 5, 0.01% -> 100; nearest 5 points.
-function rarityScore(p){return Math.max(5,Math.min(100,5*Math.round((5+95*Math.log(30/Math.max(.01,p))/Math.log(3000))/5)));}
+function rarityScore(p){const raw=5+95*Math.log(30/Math.max(.01,p))/Math.log(3000);if(raw<7.5)return 5;if(raw<15)return 10;if(raw>=97.5)return 100;if(raw>=85)return 90;return 10*Math.round(raw/10);}
 const strictSpelling04=category=>/\b(?:[Bb]uchstabe\p{L}*|[Aa]nfangsbuchstabe\p{L}*|[Ee]ndbuchstabe\p{L}*|[Rr]eim\p{L}*|[Ss]ilbe\p{L}*|[Ss]chreibweise\p{L}*|[Rr]echtschreibung|[Aa]nagramm\p{L}*|letter\p{L}*|spelling|rhym\p{L}*|syllable\p{L}*|anagram\p{L}*|begin\p{L}* with|start\p{L}* with|end\p{L}* with|beginnt mit|endet mit|enthält das Wort|contains the word)\b/iu.test(category);
 function validate(raw,req){let v=extract(raw);if(req.action==='generate'){
  if(Array.isArray(v))v={questions:v};
@@ -567,6 +567,13 @@ reset();const url=new URL(request.url),origin=request.headers.get('Origin');if(o
    return respond({timing:row?JSON.parse(row.data):null})
   }catch{return respond({timing:null})}
  }
+ if(input?.action==='scoringVote206'){
+  const sc=Number(input.score),v=Number(input.vote);
+  if(!env.POOL||!Number.isInteger(sc)||sc<5||sc>100||sc%5!==0||![-1,0,1].includes(v))return respond({error:'Ungültige Stimme'},400);
+  await query(env.POOL,'CREATE TABLE IF NOT EXISTS scoringVotes206(id INTEGER PRIMARY KEY AUTOINCREMENT,score INTEGER NOT NULL,vote INTEGER NOT NULL,at INTEGER NOT NULL)').run();
+  await query(env.POOL,'INSERT INTO scoringVotes206(score,vote,at) VALUES(?,?,?)',sc,v,Date.now()).run();
+  return respond({ok:true});
+ }
  if(input?.action==='audit047')return await audit047(input,env);
  if(input?.action==='judge')return await judge192(input,env);
  if(input?.action==='check197')return await check197(input,env);
@@ -809,59 +816,15 @@ async function requestGeminiDecision0415(env,dec,inputObj,questions){
  }finally{st.inflight--}
 }
 const GEMINI_DECISION_RARITY_INSTRUCTIONS0415='Assuming the answer is valid for this trivia question, how rare is this answer among 100000 adults worldwide asked spontaneously with 25 seconds and no research? Ignore typos, misspellings, and language variants—always score the rarity of the intended real entity (e.g. "roley" = "Rolex", "ice hoycke" = "ice hockey"). If the question asks for a general type, concept, profession, tool, or place type (not a specific named entity), score the underlying common category—never boost rarity just because the player added a brand name, specific location, or qualifier (e.g. "DeWalt screwdriver" = "screwdriver", "Galle Beach" = "beach", "Rega paramedic" = "paramedic").';
-const SCORING_BINS206=20;
-const zeroCurve206=()=>Array(SCORING_BINS206).fill(0);
-let scoringCurveCache206={offsets:zeroCurve206(),at:0};
-function cleanCurve206(arr){
- if(!Array.isArray(arr)||arr.length!==SCORING_BINS206)return zeroCurve206();
- return arr.map(v=>{const n=Number(v);return Number.isFinite(n)?Math.max(-30,Math.min(30,+n.toFixed(2))):0});
-}
-function nudgeCurve206(offsets,score,dir){
- const out=cleanCurve206(offsets);
- if(dir==='reset')return zeroCurve206();
- const delta=dir==='higher'?4:dir==='lower'?-4:0;
- if(!delta)return out;
- const center=Math.max(5,Math.min(100,Number(score)||50));
- for(let i=0;i<SCORING_BINS206;i++){
-  const bin=(i+1)*5,w=Math.exp(-Math.pow((bin-center)/14,2));
-  out[i]=Math.max(-30,Math.min(30,+(out[i]+delta*w).toFixed(2)));
- }
- // Keep effective curve monotonic so a rarer answer never scores below a more common one.
- for(let i=1;i<SCORING_BINS206;i++){
-  const prev=(i)*5+out[i-1],cur=(i+1)*5+out[i];
-  if(cur<prev)out[i]=+(prev-(i+1)*5).toFixed(2);
- }
- return out;
-}
-function applyCurve206(baseScore,offsets){
- const i=Math.max(0,Math.min(SCORING_BINS206-1,Math.round((Number(baseScore)||5)/5)-1));
- const adj=(Number(baseScore)||5)+(offsets?.[i]||0);
- return Math.max(5,Math.min(100,5*Math.round(adj/5)));
-}
-async function getScoringCurve206(env,force=false){
- if(!force&&Date.now()-scoringCurveCache206.at<30000)return scoringCurveCache206.offsets;
- const db=env?.POOL;if(!db)return scoringCurveCache206.offsets;
- try{
-  const row=await query(db,'SELECT data FROM scoringCurve206 WHERE k=1').first();
-  scoringCurveCache206={offsets:row?.data?cleanCurve206(JSON.parse(row.data)):zeroCurve206(),at:Date.now()};
- }catch{scoringCurveCache206.at=Date.now()}
- return scoringCurveCache206.offsets;
-}
-function decisionRarityEstimate0415(req,scoreAns,source,offsets=null){
+const SCORING_STEPS206=[5,10,20,30,40,50,60,70,80,90,100];
+function decisionRarityEstimate0415(req,scoreAns,source){
  if(!scoreAns||(scoreAns.type&&scoreAns.type!=='score')||!Number.isFinite(scoreAns.score))return null;
- // Decision-2 expected values cluster in ~2.2..8.9; per-bracket admin offsets (5..100) tune each region smoothly.
+ // Decision-2 expected values cluster in ~2.2..8.9; smooth curve maps onto 5, 10, 20..90, 100.
  const u=Math.max(0,Math.min(1,(scoreAns.score-2.2)/6.7));
  const norm=Math.pow(u,1.15);
  const anyCount=Math.round(90000*Math.pow(0.10,norm));
  const choicePct=Number((32*Math.pow(0.0028,norm)).toFixed(4));
- try{
-  const est=estimate047(req,Math.max(50,anyCount),Math.max(0.01,choicePct),source);
-  if(Array.isArray(offsets)&&offsets.length===SCORING_BINS206){
-   est.score=applyCurve206(est.score,offsets);
-   est.exceptional=est.score===100;
-  }
-  return est;
- }catch{return null;}
+ try{return estimate047(req,Math.max(50,anyCount),Math.max(0.01,choicePct),source);}catch{return null;}
 }
 async function geminiDecisionPrecheck0415(req,env,data,solo){
  const dec=geminiDecisionConfig0415(env);
@@ -884,14 +847,14 @@ async function geminiDecisionPrecheck0415(req,env,data,solo){
    criteria:GEMINI_DECISION_RARITY_CRITERIA0415
   };
  }
- const [answers,offsets]=await Promise.all([requestGeminiDecision0415(env,dec,data,questions),solo&&dec.soloRarity?getScoringCurve206(env):Promise.resolve(null)]);
+ const answers=await requestGeminiDecision0415(env,dec,data,questions);
  const ms=Date.now()-started;
  if(!answers)return {decisionCheck:{model:dec.model,valid_pct:null,verdict:'error',ms},hit:null,rarityEstimate:null};
  const v=answers.is_valid;
  if(!v||(v.type&&v.type!=='noul')||!Number.isFinite(v.noul))return {decisionCheck:{model:dec.model,valid_pct:null,verdict:'error',ms},hit:null,rarityEstimate:null};
  const pValid=v.noul,valid_pct=Math.round(pValid*1000)/10;
  const source={provider:'Gemini',model:dec.model};
- const rarityEstimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source,offsets):null;
+ const rarityEstimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source):null;
  // Clear false (<= 50% by default): skip gemini-helium completely.
  if(pValid<=dec.rejectMax){
   const decisionCheck={model:dec.model,valid_pct,verdict:'reject',ms};
@@ -2108,18 +2071,20 @@ async function account20(request,env,ip){const db=env.POOL;await init20(db);if(!
  if(op==='trashList')return respond({items:await rows(db,"SELECT id,topic,de,en FROM questions WHERE state='deleted' ORDER BY checked DESC LIMIT 100")});
  if(op==='question'){const q=await query(db,'SELECT id,topic,de,en,state,review FROM questions WHERE id=?',Number(d.q)).first();if(!q)return fail('Frage fehlt',404);return respond({question:q,prepared:JSON.parse((await query(db,'SELECT payload FROM prepared192 WHERE q=?',q.id).first())?.payload||'[]')})}
  if(op==='import')return fail('Import nur in Ground Control',410);
- if(op==='tuneScoring206'){
-  if(!['higher','lower','reset','get'].includes(d.dir))return fail('Richtung ungültig');
-  await query(db,'CREATE TABLE IF NOT EXISTS scoringCurve206(k INTEGER PRIMARY KEY,data TEXT NOT NULL,updated INTEGER NOT NULL)').run();
-  let offsets=await getScoringCurve206(env,true);
-  const sc=Math.max(5,Math.min(100,5*Math.round((Number(d.score)||50)/5)));
-  if(d.dir!=='get'){
-   offsets=nudgeCurve206(offsets,sc,d.dir);
-   await query(db,'INSERT INTO scoringCurve206(k,data,updated) VALUES(1,?,?) ON CONFLICT(k) DO UPDATE SET data=excluded.data,updated=excluded.updated',JSON.stringify(offsets),now).run();
-   scoringCurveCache206={offsets,at:now};
-  }
-  const idx=Math.max(0,Math.min(SCORING_BINS206-1,Math.round(sc/5)-1));
-  return respond({ok:true,score:sc,offset:offsets[idx],offsets});
+ if(op==='scoringVotes206'){
+  await query(db,'CREATE TABLE IF NOT EXISTS scoringVotes206(id INTEGER PRIMARY KEY AUTOINCREMENT,score INTEGER NOT NULL,vote INTEGER NOT NULL,at INTEGER NOT NULL)').run();
+  const agg=await rows(db,'SELECT score,count(*) total,sum(vote=-1) low,sum(vote=0) ok,sum(vote=1) high FROM scoringVotes206 GROUP BY score ORDER BY score');
+  const bySc=new Map(agg.map(r=>[Number(r.score),r]));
+  const total=agg.reduce((s,r)=>s+(Number(r.total)||0),0);
+  const brackets=SCORING_STEPS206.map(sc=>{
+   const r=bySc.get(sc)||{total:0,low:0,ok:0,high:0};
+   const n=Number(r.total)||0,low=Number(r.low)||0,ok=Number(r.ok)||0,high=Number(r.high)||0;
+   // Positive net means players feel this bracket scored too low -> suggest higher score (damped by n/(n+10)).
+   const net=n?(low-high)/n:0,weight=n/(n+10),shift=+(net*weight*15).toFixed(1);
+   const suggested=Math.max(5,Math.min(100,+(sc+shift).toFixed(1)));
+   return {score:sc,total:n,low,ok,high,netPct:n?Math.round(net*100):0,suggested};
+  });
+  return respond({ok:true,total,brackets});
  }
  return fail('Unbekannte Aktion',404)
 }

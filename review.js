@@ -12,6 +12,13 @@ window.v17ExportLast=()=>{const r=window.lastV17Review;if(!r){alert(window.gameL
  @keyframes windillion-slide-out{to{transform:translateX(calc(-100% - 24px));opacity:0}}
  @media(prefers-reduced-motion:reduce){.windillion-notice,.windillion-notice.leaving{animation:none}}
  .windillion-export-all{display:block;margin:16px 0;padding:10px 14px;font: bold 13px ui-monospace,monospace;cursor:pointer}
+ .windillion-vote-bar{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:12px 0 4px;padding:8px 10px;background:#10283a;color:#e4f7ff;font:bold 11px/1.3 ui-monospace,monospace;letter-spacing:.03em;box-shadow:0 0 0 2px #071521,0 0 0 4px #2a5372,4px 4px 0 4px #071521;image-rendering:pixelated}
+ .windillion-vote-bar button{font:inherit;font-size:11px;padding:4px 9px;background:#16364d;color:#e4f7ff;border:2px solid #3a6b8f;cursor:pointer;text-transform:uppercase;letter-spacing:.04em}
+ .windillion-vote-bar button:hover:not(:disabled){background:#1f4a68;border-color:#7cc4fa}
+ .windillion-vote-bar button.picked{background:#184e3b;border-color:#50f5b0;color:#50f5b0}
+ .windillion-vote-bar button:disabled{opacity:.6;cursor:default}
+ .windillion-graph-bg{position:fixed;inset:0;z-index:10001;background:rgba(4,12,20,.82);display:grid;place-items:center;padding:16px}
+ .windillion-graph-box{width:min(580px,100%);background:#0d2130;color:#e4f7ff;padding:16px;font:12px/1.45 ui-monospace,monospace;box-shadow:0 0 0 3px #071521,0 0 0 6px #50f5b0,6px 6px 0 6px #071521;max-height:88vh;overflow:auto}
  `;
  document.head.append(css);
  window.windillionNotice=(name,delta,detail={})=>{
@@ -57,25 +64,45 @@ window.v17ExportLast=()=>{const r=window.lastV17Review;if(!r){alert(window.gameL
   b.textContent=window.gameLanguage?.()==='en'?'Export all questions as JSON':'Alle Fragen als JSON exportieren';
   b.onclick=()=>window.windillionExportAll(players);return b
  };
- window.windillionAdminTuneBar=entry=>{
-  if(!entry?.valid||window.W20?.profile?.()?.role!=='admin')return null;
-  const wrap=document.createElement('div');
-  wrap.className='windillion-admin-tune';
-  wrap.style.cssText='display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:10px 0 4px;font:11px/1.3 ui-monospace,monospace;opacity:.92';
-  const lbl=document.createElement('span');lbl.textContent='Admin-Skala:';lbl.style.opacity='.75';
-  const info=document.createElement('span');info.style.cssText='margin-left:4px;opacity:.8';
-  const mk=(text,dir,cb)=>{
+ async function openScoringGraphModal(){
+  const bg=document.createElement('div');bg.className='windillion-graph-bg';
+  const box=document.createElement('div');box.className='windillion-graph-box';
+  box.textContent='Lade Bewertungs-Graph …';
+  bg.append(box);bg.onclick=e=>{if(e.target===bg)bg.remove()};document.body.append(bg);
+  try{
+   const d=await window.W20.api('scoringVotes206');
+   const br=d.brackets||[],W=520,H=180,pad=28;
+   const px=i=>pad+i*(W-pad*2)/Math.max(1,br.length-1),py=v=>H-pad-(v/100)*(H-pad*2);
+   const basePts=br.map((b,i)=>`${px(i).toFixed(1)},${py(b.score).toFixed(1)}`).join(' ');
+   const sugPts=br.map((b,i)=>`${px(i).toFixed(1)},${py(b.suggested).toFixed(1)}`).join(' ');
+   const dots=br.map((b,i)=>`<circle cx="${px(i).toFixed(1)}" cy="${py(b.suggested).toFixed(1)}" r="${b.total?4:2}" fill="${b.total?'#50f5b0':'#527a96'}"/><text x="${px(i).toFixed(1)}" y="${H-8}" text-anchor="middle" fill="#8bb4cf" font-size="10">${b.score}</text>`).join('');
+   const rowsHtml=br.map(b=>`<tr><td>${b.score}</td><td>${b.total}</td><td>${b.low}</td><td>${b.ok}</td><td>${b.high}</td><td style="color:${b.suggested>b.score?'#50f5b0':b.suggested<b.score?'#ff6b7a':'#8bb4cf'}">${b.suggested}</td></tr>`).join('');
+   box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><strong>BEWERTUNGS-FEEDBACK · ${d.total} STIMMEN</strong><button type="button" id="w-g-close" style="font:inherit;background:#16364d;color:#e4f7ff;border:2px solid #3a6b8f;padding:2px 8px;cursor:pointer">✕</button></div><div style="font-size:11px;color:#8bb4cf;margin-bottom:8px">Gestrichelt = Aktuell · Grün = Vorgeschlagene Kurve (nur Auswertung, nicht aktiv)</div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:#081622;border:2px solid #244863;margin-bottom:10px"><polyline fill="none" stroke="#527a96" stroke-width="2" stroke-dasharray="4 4" points="${basePts}"/><polyline fill="none" stroke="#50f5b0" stroke-width="2.5" points="${sugPts}"/>${dots}</svg><table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right"><thead><tr style="color:#8bb4cf;border-bottom:1px solid #244863"><th>Stufe</th><th>Stimmen</th><th>Zu wenig</th><th>Passt</th><th>Zu viel</th><th>Vorschlag</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+   box.querySelector('#w-g-close').onclick=()=>bg.remove();
+  }catch(e){box.textContent='Fehler: '+(e.message||e)}
+ }
+ window.windillionScoringVoteBar=entry=>{
+  if(!entry?.valid||!entry.score)return null;
+  const en=window.gameLanguage?.()==='en';
+  const wrap=document.createElement('div');wrap.className='windillion-vote-bar';
+  const lbl=document.createElement('span');lbl.textContent=en?'SCORE?':'PUNKTE?';lbl.style.color='#8bb4cf';
+  const info=document.createElement('span');info.style.cssText='color:#50f5b0;font-size:10px';
+  const btns=[];
+  const mk=(text,vote)=>{
    const b=document.createElement('button');b.type='button';b.textContent=text;
-   b.style.cssText='font:inherit;font-size:11px;padding:3px 8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;border-radius:4px';
    b.onclick=async()=>{
-    if(!dir){info.textContent='Passt ✓';return}
-    b.disabled=true;
-    try{const r=await window.W20.api('tuneScoring206',{dir,score:entry.score});info.textContent=dir==='reset'?'Reset (0 Pkt.)':`${r.score}er-Bereich: ${r.offset>0?'+':''}${r.offset} Pkt.`;if(cb)cb(r)}
-    catch(e){info.textContent=e.message||'Fehler'}finally{b.disabled=false}
+    btns.forEach(x=>x.disabled=true);b.classList.add('picked');
+    try{await windillionGameFetch033({action:'scoringVote206',score:entry.score,vote},8000);info.textContent=en?'THANKS ✓':'DANKE ✓'}
+    catch{btns.forEach(x=>x.disabled=false);b.classList.remove('picked');info.textContent='!'}
    };
-   return b;
+   btns.push(b);return b;
   };
-  wrap.append(lbl,mk('Zu tief ↑','higher'),mk('Passt ✓',null),mk('Zu hoch ↓','lower'),mk('Reset','reset'),info);
+  wrap.append(lbl,mk(en?'Too low':'Zu wenig',-1),mk(en?'Fair':'Passt',0),mk(en?'Too high':'Zu viel',1));
+  if(window.W20?.profile?.()?.role==='admin'){
+   const gb=document.createElement('button');gb.type='button';gb.textContent='Graph';gb.style.borderColor='#50f5b0';
+   gb.onclick=openScoringGraphModal;wrap.append(gb);
+  }
+  wrap.append(info);
   return wrap;
  };
 })();
