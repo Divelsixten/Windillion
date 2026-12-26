@@ -827,7 +827,7 @@ async function requestGeminiDecision0415(env,dec,inputObj,questions){
   return null;
  }finally{st.inflight--}
 }
-const GEMINI_DECISION_RARITY_INSTRUCTIONS0415='Assuming the answer is valid for this trivia question, how rare is this answer among 100000 adults worldwide asked spontaneously with 25 seconds and no research? Ignore typos, misspellings, and language variants—always score the rarity of the intended real entity (e.g. "roley" = "Rolex", "ice hoycke" = "ice hockey"). If the question asks for a general type, concept, profession, tool, or place type (not a specific named entity), score the underlying common category—never boost rarity just because the player added a brand name, specific location, or qualifier (e.g. "DeWalt screwdriver" = "screwdriver", "Galle Beach" = "beach", "Rega paramedic" = "paramedic").';
+const GEMINI_DECISION_RARITY_INSTRUCTIONS0415='Assuming the answer is valid for this trivia question, how rare is this answer among 100000 adults worldwide asked spontaneously with 25 seconds and no research? Ignore typos, misspellings, and language variants—always score the rarity of the intended real entity (e.g. "roley" = "Rolex", "ice hoycke" = "ice hockey").';
 const SCORING_STEPS206=[5,10,20,30,40,50,60,70,80,90,100];
 function logDecisionCurve206(env,req,rawScore){
  const db=env?.POOL;if(!db||!Number.isFinite(rawScore))return;
@@ -875,12 +875,12 @@ async function geminiDecisionPrecheck0415(req,env,data,solo){
  if(!v||(v.type&&v.type!=='noul')||!Number.isFinite(v.noul))return {decisionCheck:{model:dec.model,valid_pct:null,verdict:'error',ms},hit:null,rarityEstimate:null};
  const pValid=v.noul,valid_pct=Math.round(pValid*1000)/10;
  const source={provider:'Gemini',model:dec.model};
- const rarityEstimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source,env):null;
- // Clear false (<= 50% by default): skip gemini-helium completely.
+ // Clear false (<= 50% by default): skip gemini-helium and do not log to curve table.
  if(pValid<=dec.rejectMax){
   const decisionCheck={model:dec.model,valid_pct,verdict:'reject',ms};
   return {decisionCheck,hit:{result:{valid:false,corrected_answer:null},source,estimate:null,gemini:true,decision_check:decisionCheck},rarityEstimate:null};
  }
+ const rarityEstimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source,env):null;
  // Clear true (>= 80% by default): skip helium validity and use decision rarity directly.
  if(pValid>=dec.acceptMin){
   const decisionCheck={model:dec.model,valid_pct,verdict:'accept',ms};
