@@ -1413,7 +1413,7 @@ function v164DrawPuffs(){
 function aeroTier206(score){
  const s=Math.max(0,Math.min(100,Number(score)||0));
  if(s>=100)return {score:100,col:'#FFD45C',hi:'#fffbe0',sh:'#b87616',pitchDeg:27,rings:7,ringThick:2,ringScale:1.32,shake:1.50,zoomPunch:.10,dur:3900};
- if(s>80)  return {score:95, col:'#A58AFF',hi:'#eee6ff',sh:'#4c3899',pitchDeg:23,rings:6,ringThick:2,ringScale:1.24,shake:1.10,zoomPunch:.075,dur:3600};
+ if(s>=80) return {score:95, col:'#A58AFF',hi:'#eee6ff',sh:'#4c3899',pitchDeg:23,rings:6,ringThick:2,ringScale:1.24,shake:1.10,zoomPunch:.075,dur:3600};
  if(s>60)  return {score:80, col:'#FF4055',hi:'#ffd4da',sh:'#941c31',pitchDeg:19,rings:5,ringThick:2,ringScale:1.18,shake:.85, zoomPunch:.05, dur:3400};
  if(s>40)  return {score:60, col:'#57B9FF',hi:'#dcf2ff',sh:'#1e5b9c',pitchDeg:14,rings:4,ringThick:1,ringScale:1.12,shake:.30, zoomPunch:.03, dur:3200};
  if(s>20)  return {score:40, col:'#50F5B0',hi:'#dbfff0',sh:'#1b8562',pitchDeg:9, rings:3,ringThick:1,ringScale:1.06,shake:0,   zoomPunch:.015,dur:3000};
@@ -2108,7 +2108,6 @@ function drawTrails206(tips,t,roll,force){
  const spawnThick=(tier&&tier.score>=80&&trailAfter206>.35)?2:1;
  const vyDrift=(climbing&&tier)?(.65+1.45*(tier.score/100))*14*dt*Math.min(1,force+.25):(trailAfter206>0&&tier?3.5*trailAfter206*dt:0);
  const spawnCol=tier&&trailAfter206>.18?tier.col:baseCol;
- const spawnHi=tier&&trailAfter206>.30&&tier.score>=60?tier.hi:spawnCol;
  const spawnAlpha=Math.max(humBase,climbStrength,gold?.90:0);
  ctx.save();
  for(let i=0;i<2;i++){
@@ -2116,7 +2115,7 @@ function drawTrails206(tips,t,roll,force){
   for(const p of a){p.x-=W*.28*dt;p.y+=vyDrift;p.age+=dt;}
   while(a.length&&(a[0].age>=a[0].maxAge||a.length>150))a.shift();
   // Always capture emitted point color, alpha & thickness so exiting climb never wipes or recolors old trail!
-  a.push({x:tips[i][0],y:tips[i][1],age:0,maxAge:spawnMaxAge,col:spawnCol,hi:spawnHi,thick:spawnThick,alpha:spawnAlpha,gold:gold||(tier&&tier.score===100&&trailAfter206>.4)});
+  a.push({x:tips[i][0],y:tips[i][1],age:0,maxAge:spawnMaxAge,col:spawnCol,thick:spawnThick,alpha:spawnAlpha,gold:gold||(tier&&tier.score===100&&trailAfter206>.4)});
   for(let j=1;j<a.length;j++){
    const p=a[j-1],q=a[j],f=p.age/p.maxAge;
    if(f>=1)continue;
@@ -2125,7 +2124,7 @@ function drawTrails206(tips,t,roll,force){
    const ptAlpha=Math.max(p.alpha,trailAlpha206*.35);
    const al=ptAlpha*Math.pow(1-f,1.45);
    if(al<.025)continue;
-   const col=f<.14?p.hi:(f<.72?p.col:baseCol);
+   const col=p.col;
    const thick=f<.34?p.thick:1;
    aeroSeg206(p.x,p.y,q.x,q.y,col,thick,al);
    if(p.gold&&j%6===0&&f<.78&&rand(j*17+Math.floor(t*8))>.56){
