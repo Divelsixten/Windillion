@@ -514,13 +514,14 @@ async function viewQuestions(initialTopic=''){
   body.replaceChildren();
   const [versions,jobOptions]=await Promise.all([api('versions',{},true),api('jobOptions',{},true)]);
   if(tok!==epoch)return;
-  const f={search:'',state:'',topic:overrideTopic??initialTopic??'',version:'',job:'',source:'',quality:'',gold:'',sort:'new',limit:50,offset:0,group:''};
+  const f={search:'',state:'',topic:overrideTopic??initialTopic??'',version:'',job:'',source:'',quality:'',gold:'',cache:'',sort:'new',limit:50,offset:0,group:''};
   const selected=new Set();let items=[],total=0,seq=0,showAdv=false;
 
   const searchIn=h('input',{type:'search',placeholder:'Frage, Thema oder #ID suchen …',style:{flex:'1',minWidth:'220px'}});
   const statusTabs=h('div',{class:'tabs',style:{marginBottom:'0'}});
   const advPanel=h('div',{class:'fgrid',style:{marginTop:'14px',paddingTop:'14px',borderTop:'1px solid var(--border)',display:'none'}});
   const advBtn=btn('Erweiterte Filter',()=>{showAdv=!showAdv;advPanel.style.display=showAdv?'grid':'none'},'sm');
+  const cache100Btn=btn('Nur Cache = 100',()=>{f.cache=f.cache==='all100'?'':'all100';cache100Btn.className='btn sm'+(f.cache==='all100'?' primary':'');f.offset=0;selected.clear();fetchList()},'sm');
 
   const mkSel=(label,key,opts)=>{
    const s=h('select',{},opts.map(([v,t])=>h('option',{value:v,text:t})));
@@ -550,7 +551,7 @@ async function viewQuestions(initialTopic=''){
 
   const bulkBar=h('div',{class:'banner info row',style:{display:'none',justifyContent:'space-between'}});
   const filterCard=h('div',{class:'card'},
-   h('div',{class:'row',style:{marginBottom:'10px'}},searchIn,advBtn,btn('JSON Export',()=>exportFn('JSON'),'sm'),btn('CSV Export',()=>exportFn('CSV'),'sm')),
+   h('div',{class:'row',style:{marginBottom:'10px'}},searchIn,cache100Btn,advBtn,btn('JSON Export',()=>exportFn('JSON'),'sm'),btn('CSV Export',()=>exportFn('CSV'),'sm')),
    statusTabs,
    advPanel
   );
@@ -825,7 +826,6 @@ async function viewGenerator(initialVersion=null){
     h('div',{class:'field'},h('label',{text:'Produktionsmodus'}),modeSel),
     h('div',{class:'fgrid'},
      numField('Tagesziel (Plätze 0–1000)','daily'),
-     numField('Reserveprüfung Sonntag','weekly'),
      numField('Mindestqualität (0–100)','min'),
      numField('Zielquote (%)','target'),
      numField('Temperatur (0–1)','temperature',0.05),
