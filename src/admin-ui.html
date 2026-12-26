@@ -1071,7 +1071,7 @@ async function viewImport(){
  let tab='raw';
  const tabs=h('div',{class:'tabs',role:'tablist'});const host=h('div',{class:'stack'});
  app.replaceChildren(tabs,host);
- const paintTabs=()=>{tabs.replaceChildren(...[['raw','Rohfragen → KI-Prüfung'],['json','Manueller JSON-Import (fertig)'],['proto','ProtoQA-Import & Screening']].map(([k,l])=>{const b=h('button',{type:'button',role:'tab','aria-selected':tab===k?'true':'false',class:'tab'+(tab===k?' active':''),text:l});b.onclick=()=>{tab=k;paintTabs();if(k==='raw')renderRaw();else if(k==='json')renderJson();else renderProto().catch(e=>{host.replaceChildren(h('div',{class:'banner err',text:'Fehler: '+e.message}));toast(e.message,'err')})};return b}))};
+ const paintTabs=()=>{tabs.replaceChildren(...[['raw','Rohfragen → KI-Prüfung'],['json','Manueller JSON-Import (fertig)'],['remove','Fragen entfernen (ID-JSON)'],['proto','ProtoQA-Import & Screening']].map(([k,l])=>{const b=h('button',{type:'button',role:'tab','aria-selected':tab===k?'true':'false',class:'tab'+(tab===k?' active':''),text:l});b.onclick=()=>{tab=k;paintTabs();if(k==='raw')renderRaw();else if(k==='json')renderJson();else if(k==='remove')renderRemoveIds();else renderProto().catch(e=>{host.replaceChildren(h('div',{class:'banner err',text:'Fehler: '+e.message}));toast(e.message,'err')})};return b}))};
 
  function renderRaw(){
   let stop=false,running=false,selected=null;
@@ -1143,7 +1143,7 @@ async function viewImport(){
   };
   fIn.onchange=()=>read().catch(e=>toast(e.message,'err'));
   host.replaceChildren(h('div',{class:'card'},
-   h('div',{class:'card-h'},h('div',{},h('h3',{text:'Manueller JSON-Import'}),h('p',{text:'5–20 vorbereitete Antworten je Frage · direkter Import in Turso ohne KI-Aufrufe.'}))),
+   h('div',{class:'card-h'},h('div',{},h('h3',{text:'Manueller JSON-Import'}),h('p',{text:'Antwortcache optional (0–20 Antworten) · direkter Import als Aktiv in Turso ohne KI-Aufrufe.'}))),
    fIn,h('div',{class:'dropzone',onclick:()=>fIn.click()},h('strong',{text:'JSON-Datei auswählen'}),h('div',{class:'muted',text:'Unterstützt Wiederaufnahme nach Unterbrechung'})),
    h('div',{class:'row',style:{marginTop:'14px'}},
     h('span',{class:'muted',text:'Startzeile:'}),startIn,
@@ -1160,6 +1160,46 @@ async function viewImport(){
     btn('Pausieren',()=>{stop=true;toast('Import pausiert.')})
    ),
    h('div',{class:'bar green',style:{margin:'12px 0 6px'}},barFill),progTxt
+  ));
+ }
+
+ function renderRemoveIds(){
+  let running=false,ids=[];
+  const fIn=h('input',{type:'file',accept:'.json,application/json',style:{display:'none'}});
+  const progTxt=h('p',{class:'muted',text:'Noch keine ID-JSON-Datei ausgewählt.'});
+  const barFill=h('i',{style:{width:'0%'}});
+  const parseIds=raw=>{
+   const arr=Array.isArray(raw)?raw:(raw?.ids||raw?.remove||raw?.delete||raw?.items);
+   if(!Array.isArray(arr))throw Error('JSON muss ein Array aus IDs sein (z. B. [12, 45, 108] oder {"ids":[12, 45]}).');
+   const out=[...new Set(arr.map(x=>Number(typeof x==='object'&&x!==null?x.id:x)).filter(n=>Number.isSafeInteger(n)&&n>0))];
+   if(!out.length)throw Error('Keine gültigen positiven Frage-IDs gefunden.');
+   return out;
+  };
+  const read=async()=>{
+   const file=fIn.files?.[0];if(!file)throw Error('JSON-Datei auswählen');
+   ids=parseIds(JSON.parse(await file.text()));
+   progTxt.textContent=file.name+' · '+ids.length+' eindeutige Frage-ID(s) bereit (z. B. #'+ids.slice(0,8).join(', #')+(ids.length>8?' …':'')+')';
+   barFill.style.width='0%';
+  };
+  fIn.onchange=()=>read().catch(e=>{ids=[];progTxt.textContent='Fehler: '+e.message;toast(e.message,'err')});
+  host.replaceChildren(h('div',{class:'card'},
+   h('div',{class:'card-h'},h('div',{},h('h3',{text:'Fragen per ID-JSON entfernen'}),h('p',{text:'Verschiebt alle genannten Frage-IDs in den Papierkorb (reversibel). Akzeptiert [12, 45, 108], {"ids":[…]} oder [{"id":12}].'}))),
+   fIn,h('div',{class:'dropzone',onclick:()=>fIn.click()},h('strong',{text:'ID-JSON auswählen'}),h('div',{class:'muted',text:'Verarbeitet automatisch in 100er-Paketen'})),
+   h('div',{class:'row',style:{marginTop:'14px'}},
+    btn('In Papierkorb verschieben',async()=>{
+     if(running)return;if(!ids.length)await read();
+     if(!confirm(ids.length+' Frage(n) wirklich in den Papierkorb verschieben?'))return;
+     running=true;let done=0;
+     try{for(let i=0;i<ids.length&&tok===epoch;i+=100){
+      const chunk=ids.slice(i,i+100);
+      await api('bulk',{action:'deleted',ids:chunk},true);
+      done+=chunk.length;
+      progTxt.textContent=done+' / '+ids.length+' in den Papierkorb verschoben';
+      barFill.style.width=Math.round(done/ids.length*100)+'%';
+     }toast(done+' Frage(n) in den Papierkorb verschoben.','ok');ids=[]}finally{running=false}
+    },'danger')
+   ),
+   h('div',{class:'bar red',style:{margin:'12px 0 6px'}},barFill),progTxt
   ));
  }
 
