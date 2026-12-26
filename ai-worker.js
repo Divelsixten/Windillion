@@ -113,10 +113,14 @@ async function migrateStep205(env){const db=env.POOL;const remote=await callProd
  if(s.phase==='verify'){const counts={};for(const t of s.tables){if(!COPY205.includes(t))throw Error('Migration table not allowed');counts[t]=(await query(db,`SELECT count(*) n FROM ${ident205(t)}`).first()).n;}return callProd205(env,'finish',{counts});}throw Error('Unbekannte Migrationsphase');}
 async function flushScoringVotes206(env){
  const db=env.POOL;if(!db||!env.PRODUCTION)return;
- let items;try{items=await rows(db,'SELECT id,score,vote,topic,at FROM scoringVotes206 ORDER BY id LIMIT 200')}catch{return}
- if(!items.length)return;
- await callProd205(env,'scoringVotes206',{items:items.map(({score,vote,topic,at})=>({score,vote,topic,at}))});
- await query(db,'DELETE FROM scoringVotes206 WHERE id<=?',items[items.length-1].id).run();
+ try{
+  const items=await rows(db,'SELECT id,score,vote,topic,at FROM scoringVotes206 ORDER BY id LIMIT 200');
+  if(items.length){await callProd205(env,'scoringVotes206',{items:items.map(({score,vote,topic,at})=>({score,vote,topic,at}))});await query(db,'DELETE FROM scoringVotes206 WHERE id<=?',items[items.length-1].id).run();}
+ }catch{}
+ try{
+  const samples=await rows(db,'SELECT id,category,answer,raw_score,at FROM decisionCurve206 ORDER BY id LIMIT 200');
+  if(samples.length){await callProd205(env,'decisionCurve206',{items:samples.map(({category,answer,raw_score,at})=>({category,answer,raw_score,at}))});await query(db,'DELETE FROM decisionCurve206 WHERE id<=?',samples[samples.length-1].id).run();}
+ }catch{}
 }
 async function syncGame205(env){const db=env.POOL;if(!env.PRODUCTION)return {paused:'PRODUCTION fehlt'};await flushGeminiUsage0414(env).catch(e=>console.warn('geminiUsage0414',String(e?.message||e).slice(0,200)));await flushScoringVotes206(env).catch(e=>console.warn('scoringVotes206',String(e?.message||e).slice(0,200)));const remote=await callProd205(env,'status');if(remote.migration.phase!=='ready')return {paused:'Migration'};await initGame205(db);if(!remote.pending&&!await query(db,'SELECT q FROM gamechanges205 LIMIT 1').first())return {pending:0};const token=crypto.randomUUID(),now=Date.now();const lease=await query(db,`INSERT INTO syncLease205 VALUES(1,?,?) ON CONFLICT(k) DO UPDATE SET token=excluded.token,untilms=excluded.untilms WHERE untilms<=? RETURNING token`,token,now+600000,now).first();if(!lease)return {paused:'Synchronisation läuft'};try{return await syncWork205(env,remote)}finally{await query(db,'DELETE FROM syncLease205 WHERE k=1 AND token=?',token).run()}}
 async function syncWork205(env,remote){const db=env.POOL;const day=utc205(),now=Date.now();
@@ -825,8 +829,17 @@ async function requestGeminiDecision0415(env,dec,inputObj,questions){
 }
 const GEMINI_DECISION_RARITY_INSTRUCTIONS0415='Assuming the answer is valid for this trivia question, how rare is this answer among 100000 adults worldwide asked spontaneously with 25 seconds and no research? Ignore typos, misspellings, and language variants—always score the rarity of the intended real entity (e.g. "roley" = "Rolex", "ice hoycke" = "ice hockey"). If the question asks for a general type, concept, profession, tool, or place type (not a specific named entity), score the underlying common category—never boost rarity just because the player added a brand name, specific location, or qualifier (e.g. "DeWalt screwdriver" = "screwdriver", "Galle Beach" = "beach", "Rega paramedic" = "paramedic").';
 const SCORING_STEPS206=[5,10,20,30,40,50,60,70,80,90,100];
-function decisionRarityEstimate0415(req,scoreAns,source){
+function logDecisionCurve206(env,req,rawScore){
+ const db=env?.POOL;if(!db||!Number.isFinite(rawScore))return;
+ const cat=String(req?.user?.category||'').slice(0,180),ans=String(req?.user?.answer||'').slice(0,120);
+ if(!cat||!ans)return;
+ query(db,'CREATE TABLE IF NOT EXISTS decisionCurve206(id INTEGER PRIMARY KEY AUTOINCREMENT,category TEXT NOT NULL,answer TEXT NOT NULL,raw_score REAL NOT NULL,at INTEGER NOT NULL)').run()
+  .then(()=>query(db,'INSERT INTO decisionCurve206(category,answer,raw_score,at) VALUES(?,?,?,?)',cat,ans,Number(rawScore.toFixed(3)),Date.now()).run())
+  .catch(()=>{});
+}
+function decisionRarityEstimate0415(req,scoreAns,source,env){
  if(!scoreAns||(scoreAns.type&&scoreAns.type!=='score')||!Number.isFinite(scoreAns.score))return null;
+ logDecisionCurve206(env,req,scoreAns.score);
  // Decision-2 expected values cluster in ~2.2..8.9; smooth curve maps onto 5, 10, 20..90, 100.
  const u=Math.max(0,Math.min(1,(scoreAns.score-2.2)/6.7));
  const norm=Math.pow(u,1.15);
@@ -862,7 +875,7 @@ async function geminiDecisionPrecheck0415(req,env,data,solo){
  if(!v||(v.type&&v.type!=='noul')||!Number.isFinite(v.noul))return {decisionCheck:{model:dec.model,valid_pct:null,verdict:'error',ms},hit:null,rarityEstimate:null};
  const pValid=v.noul,valid_pct=Math.round(pValid*1000)/10;
  const source={provider:'Gemini',model:dec.model};
- const rarityEstimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source):null;
+ const rarityEstimate=solo&&dec.soloRarity?decisionRarityEstimate0415(req,answers.rarity_level,source,env):null;
  // Clear false (<= 50% by default): skip gemini-helium completely.
  if(pValid<=dec.rejectMax){
   const decisionCheck={model:dec.model,valid_pct,verdict:'reject',ms};
@@ -1123,7 +1136,7 @@ async function scoreVerified046(requests,env,limit=55000){
        criteria:GEMINI_DECISION_RARITY_CRITERIA0415
       }
      });
-     return ans?decisionRarityEstimate0415(r,ans.rarity_level,decSource):null;
+     return ans?decisionRarityEstimate0415(r,ans.rarity_level,decSource,env):null;
     }));
     if(decScores.every(Boolean)){
      scores=decScores;
@@ -1527,7 +1540,8 @@ const gamePending192=new Map(), previewHints192=new Map();
 async function spellHint192(req,env){const u=req.user,a=answerNorm192(u.answer);if(a.length<5||!env.POOL)return null;const col=u.lang==='en'?'en':'de';const matches=await rows(env.POOL,`SELECT p.payload FROM prepared192 p JOIN questions q ON q.id=p.q AND q.fingerprint=p.fingerprint WHERE q.state='active' AND q.${col}=? LIMIT 2`,u.category);if(matches.length!==1)return null;const list=JSON.parse(matches[0].payload);const near=list.filter(x=>x.aliases.some(b=>b.length>=5&&edit197(a,b)===1));return near.length===1?{possible_spelling:u.lang==='en'?near[0].en:near[0].de,caution:'Possible typo only. Independently verify the exact input and whether the correction is unambiguous.'}:null}
 function saveHint192(k,h){if(previewHints192.size>=500)previewHints192.delete(previewHints192.keys().next().value);previewHints192.set(k,{...h,until:Date.now()+60000})}
 
-async function cached192(req,env){const k=await cacheKey(req.user),db=env.POOL;const ready=await preparedHit192(req,env);if(ready)return {result:ready,source:{provider:'Windillion',model:'Prepared answers'}};if(db){try{const x=await query(db,'SELECT result FROM gamecache192 WHERE k=? AND expires>?',k,Date.now()).first();if(x)return {result:JSON.parse(x.result),source:{provider:'Windillion',model:'Answer cache'}}}catch{}}const old=await readEvaluation(env,k);return old?{result:old,source:{provider:'Windillion',model:'Answer cache'}}:null}
+const snapScore206=res=>{if(res&&res.valid&&Number.isFinite(res.score)){const s=res.score;res={...res,score:s<7.5?5:s<15?10:s>=97.5?100:s>=85?90:10*Math.round(s/10)}}return res};
+async function cached192(req,env){const k=await cacheKey(req.user),db=env.POOL;const ready=await preparedHit192(req,env);if(ready)return {result:snapScore206(ready),source:{provider:'Windillion',model:'Prepared answers'}};if(db){try{const x=await query(db,'SELECT result FROM gamecache192 WHERE k=? AND expires>?',k,Date.now()).first();if(x)return {result:snapScore206(JSON.parse(x.result)),source:{provider:'Windillion',model:'Answer cache'}}}catch{}}const old=await readEvaluation(env,k);return old?{result:snapScore206(old),source:{provider:'Windillion',model:'Answer cache'}}:null}
 const sourceCooldown192=new Map();
 async function knowledge192(u,env){
  if(env.KNOWLEDGE_LOOKUP==='off'||!env.PRODUCTION||!env.SYNC_SECRET||env.SYNC_SECRET.length<32||typeof u.answer!=='string'||u.answer.length<2||u.answer.length>65||!(/^[\p{L}\p{M}\p{N} .’'()-]+$/u.test(u.answer)))return null;

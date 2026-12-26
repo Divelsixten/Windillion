@@ -1394,7 +1394,23 @@ async function viewSystem(){
        {label:'Zu viel',render:r=>num(r.high)},
        {label:'Vorschlag',render:r=>pill(r.suggested+' ('+(r.shift>0?'+':'')+r.shift+')',r.shift>0.5?'green':r.shift<-0.5?'red':'')}
       ],br)
-     )
+     ),
+     (()=>{
+      const sim=(s,hi,exp)=>{const u=Math.max(0,Math.min(1,(s-2.2)/(hi-2.2))),n=Math.pow(u,exp),any=Math.round(90000*Math.pow(0.10,n)),ch=Number((32*Math.pow(0.0028,n)).toFixed(4)),p=Math.max(50,any)*Math.max(0.01,ch)/100/1000,raw=5+95*Math.log(30/Math.max(.01,p))/Math.log(3000);return raw<7.5?5:raw<15?10:raw>=97.5?100:raw>=85?90:10*Math.round(raw/10)};
+      const sm=d.samples||[];
+      return h('div',{class:'card'},
+       h('div',{class:'card-h'},h('div',{},h('h3',{text:'Live-Vergleich: Decision-2 Kurven ('+sm.length+' Antworten)'}),h('p',{text:'Zeichnet während dem Spiel automatisch jede Decision-2-Bewertung auf und zeigt, welche Punkte jede Kurve vergeben hätte.'}))),
+       sm.length?mkTable([
+        {label:'Frage',render:r=>h('span',{style:{maxWidth:'260px',display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'},title:r.category,text:r.category})},
+        {label:'Antwort',render:r=>h('strong',{text:r.answer})},
+        {label:'Roh',render:r=>h('span',{class:'mono muted',text:Number(r.raw_score).toFixed(2)})},
+        {label:'Aktuell (8.9/1.15)',render:r=>h('span',{class:'mono',text:sim(r.raw_score,8.9,1.15)})},
+        {label:'Milde (8.2/0.95)',render:r=>pill(sim(r.raw_score,8.2,0.95),'green')},
+        {label:'Linear (7.8/1.00)',render:r=>h('span',{class:'mono',text:sim(r.raw_score,7.8,1.00)})},
+        {label:'Kräftiger (7.8/0.85)',render:r=>h('span',{class:'mono',text:sim(r.raw_score,7.8,0.85)})}
+       ],sm):h('p',{class:'muted',text:'Noch keine Live-Antworten aufgezeichnet – spiele ein paar Runden (Sync läuft jede Minute).'})
+      );
+     })()
     );
    };
    await renderScore();
