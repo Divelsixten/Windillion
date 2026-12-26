@@ -1398,13 +1398,20 @@ async function viewSystem(){
      ),
      (()=>{
       const sim=(s,hi,exp)=>{const u=Math.max(0,Math.min(1,(s-2.2)/(hi-2.2))),n=Math.pow(u,exp),any=Math.round(90000*Math.pow(0.10,n)),ch=Number((32*Math.pow(0.0028,n)).toFixed(4)),p=Math.max(50,any)*Math.max(0.01,ch)/100/1000,raw=5+95*Math.log(30/Math.max(.01,p))/Math.log(3000);return raw<7.5?5:raw<15?10:raw>=97.5?100:raw>=85?90:10*Math.round(raw/10)};
+      const f2=v=>v!=null&&Number.isFinite(Number(v))?Number(v).toFixed(2):'–';
       const sm=d.samples||[];
       return h('div',{class:'card'},
-       h('div',{class:'card-h'},h('div',{},h('h3',{text:'Live-Vergleich: Decision-2 Kurven ('+sm.length+' Antworten)'}),h('p',{text:'Zeichnet während dem Spiel automatisch jede Decision-2-Bewertung auf und zeigt, welche Punkte jede Kurve vergeben hätte.'}))),
+       h('div',{class:'card-h'},h('div',{},h('h3',{text:'Live-Vergleich: Decision-2 4D & Kurven ('+sm.length+' Antworten)'}),h('p',{text:'Zeichnet automatisch akzeptierte Decision-2-Bewertungen mit allen 4 Dimensionen (topic_f, ans_f, ret_d, comp), ans_rarity, raw_score, vergebenen Punkten und Kurven-Vergleich auf.'}))),
        sm.length?mkTable([
-        {label:'Frage',render:r=>h('span',{style:{maxWidth:'260px',display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'},title:r.category,text:r.category})},
+        {label:'Frage',render:r=>h('span',{style:{maxWidth:'220px',display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'},title:r.category,text:r.category})},
         {label:'Antwort',render:r=>h('strong',{text:r.answer})},
-        {label:'Roh',render:r=>h('span',{class:'mono muted',text:Number(r.raw_score).toFixed(2)})},
+        {label:'topic_f',render:r=>h('span',{class:'mono muted',title:'Frage-Hürde (topic_familiarity)',text:f2(r.topic_f)})},
+        {label:'ans_f',render:r=>h('span',{class:'mono muted',title:'Antwort-Bekanntheit (answer_familiarity)',text:f2(r.ans_f)})},
+        {label:'ret_d',render:r=>h('span',{class:'mono muted',title:'Spontan-Abruf (retrieval_difficulty, 50%)',text:f2(r.ret_d)})},
+        {label:'comp',render:r=>h('span',{class:'mono muted',title:'Konkurrenz (answer_competition, 30%)',text:f2(r.comp)})},
+        {label:'ans_rarity',render:r=>h('span',{class:'mono',title:'0.20*ans_f + 0.50*ret_d + 0.30*comp',text:f2(r.ans_rarity)})},
+        {label:'raw_score',render:r=>h('span',{class:'mono',title:'finalRaw',text:f2(r.raw_score)})},
+        {label:'Punkte',render:r=>r.points!=null&&Number.isFinite(Number(r.points))?pill(Number(r.points),'amber'):h('span',{class:'mono muted',text:'–'})},
         {label:'Aktuell (8.9/1.15)',render:r=>h('span',{class:'mono',text:sim(r.raw_score,8.9,1.15)})},
         {label:'Milde (8.2/0.95)',render:r=>pill(sim(r.raw_score,8.2,0.95),'green')},
         {label:'Linear (7.8/1.00)',render:r=>h('span',{class:'mono',text:sim(r.raw_score,7.8,1.00)})},

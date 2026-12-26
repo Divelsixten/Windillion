@@ -533,7 +533,7 @@ function createMockDb() {
     crypto: globalThis.crypto, fetch: async () => new Response('{}', { status: 200 }), AbortSignal, setTimeout, clearTimeout,
     Date, Math, JSON, Object, Array, Map, Set, Number, String, Boolean, Error, SyntaxError, RegExp, Promise, Uint8Array, Intl, btoa, atob
   });
-  vm.runInContext(aiSrc.replace(/\bexport default\s*\{/, 'const __aiw={') + '\n;globalThis.__AI={geminiDecisionConfig0415,decisionRarityEstimate0415,rarityScore};', aiCtx);
+  vm.runInContext(aiSrc.replace(/\bexport default\s*\{/, 'const __aiw={') + '\n;globalThis.__AI={geminiDecisionConfig0415,decisionRarityEstimate0415,rarityScore,combineDecision4D0416,extractDecision4D0416,GEMINI_DECISION_4D_QUESTIONS0416,geminiDecisionPrecheck0415};', aiCtx);
   const decCfg = aiCtx.__AI.geminiDecisionConfig0415({ GEMINI_API_KEY: 'gm-test' });
   assert.strictEqual(decCfg.rejectMax, 0.30, 'Default rejectMax must be 0.30');
   assert.strictEqual(decCfg.acceptMin, 0.80, 'Default acceptMin must be 0.80');
@@ -549,7 +549,118 @@ function createMockDb() {
   // Check strict 97.5 -> 100 boundary: freq=0.015 gives raw ~96.6 -> 90; freq=0.01 gives raw=100 -> 100.
   assert.strictEqual(aiCtx.__AI.rarityScore(0.015), 90, 'raw ~96.6 must round to 90, not 100');
   assert.strictEqual(aiCtx.__AI.rarityScore(0.01), 100, 'raw >= 97.5 must round to 100');
-  console.log('OK · 7b/7c. Dual AMD DeepSeek routing, 30%/80% decision thresholds & 5/10/20..100 steps verified');
+
+  // 7d. 4-Dimension rarity formula, bounds, smoothness, fallback, prompt hygiene & logging guard
+  const { combineDecision4D0416, extractDecision4D0416, GEMINI_DECISION_4D_QUESTIONS0416 } = aiCtx.__AI;
+  // Easy question + 10/10 exotic stays exactly 10 (simple question never pulls exotics down)
+  const exoticEasyQ = combineDecision4D0416({ topic_familiarity: 1, answer_familiarity: 10, retrieval_difficulty: 10, answer_competition: 10 });
+  assert.strictEqual(exoticEasyQ.ans_rarity, 10);
+  assert.strictEqual(exoticEasyQ.raw_score, 10);
+  // Easy question + mid answer stays equal to ans_rarity
+  const midEasyQ = combineDecision4D0416({ topic_familiarity: 1, answer_familiarity: 6, retrieval_difficulty: 8, answer_competition: 7 });
+  assert(Math.abs(midEasyQ.ans_rarity - (0.20 * 6 + 0.50 * 8 + 0.30 * 7)) < 1e-9);
+  assert(Math.abs(midEasyQ.raw_score - midEasyQ.ans_rarity) < 1e-9);
+  // Hard question lifts floor smoothly without kink: tf=10, ans=(1,1,1) -> 1 + 0.38 * 9 = 4.42
+  const commonHardQ = combineDecision4D0416({ topic_familiarity: 10, answer_familiarity: 1, retrieval_difficulty: 1, answer_competition: 1 });
+  assert(Math.abs(commonHardQ.raw_score - 4.42) < 1e-9, `Expected 4.42, got ${commonHardQ.raw_score}`);
+  // Smooth monotonic lift in topic_familiarity (constant step per +1 tf for fixed answerRarity)
+  const diffs = [];
+  for (let tf = 1; tf <= 10; tf++) {
+    const cur = combineDecision4D0416({ topic_familiarity: tf, answer_familiarity: 3, retrieval_difficulty: 4, answer_competition: 5 });
+    assert(cur.raw_score >= 1 && cur.raw_score <= 10, 'raw_score must stay in [1, 10]');
+    if (tf > 1) {
+      const prev = combineDecision4D0416({ topic_familiarity: tf - 1, answer_familiarity: 3, retrieval_difficulty: 4, answer_competition: 5 });
+      diffs.push(cur.raw_score - prev.raw_score);
+      assert(cur.raw_score >= prev.raw_score, 'raw_score must be non-decreasing in topic_familiarity');
+    }
+  }
+  for (let i = 1; i < diffs.length; i++) {
+    assert(Math.abs(diffs[i] - diffs[0]) < 1e-9, 'topic_familiarity lift must be linear/smooth without kink');
+  }
+  // Clamping out-of-range inputs into [1, 10] and mapping to valid 5,10,20..100 steps
+  const loClamp = combineDecision4D0416({ topic_familiarity: -5, answer_familiarity: 0, retrieval_difficulty: 0, answer_competition: -2 });
+  const hiClamp = combineDecision4D0416({ topic_familiarity: 20, answer_familiarity: 15, retrieval_difficulty: 12, answer_competition: 11 });
+  assert.strictEqual(loClamp.raw_score, 1);
+  assert.strictEqual(hiClamp.raw_score, 10);
+  for (const tf of [1, 5, 10]) {
+    for (const rd of [1, 3, 5, 7, 9, 10]) {
+      const est = aiCtx.__AI.decisionRarityEstimate0415(fakeReq, {
+        topic_familiarity: { type: 'score', score: tf },
+        answer_familiarity: { type: 'score', score: rd },
+        retrieval_difficulty: { type: 'score', score: rd },
+        answer_competition: { type: 'score', score: rd }
+      }, fakeSrc);
+      assert(est && validSteps.has(est.score), `4D estimate score must be in 5,10,20..100 (got ${est?.score})`);
+    }
+  }
+  // Missing dimension fallback: falls back to rarity_level if present, else null (no crash)
+  assert.strictEqual(extractDecision4D0416({ topic_familiarity: { type: 'score', score: 5 }, answer_familiarity: { type: 'score', score: 5 } }), null);
+  assert.strictEqual(aiCtx.__AI.decisionRarityEstimate0415(fakeReq, { topic_familiarity: { type: 'score', score: 5 } }, fakeSrc), null);
+  const fb = extractDecision4D0416({ topic_familiarity: { type: 'score', score: 5 }, rarity_level: { type: 'score', score: 6.4 } });
+  assert.strictEqual(fb.raw_score, 6.4);
+  assert.strictEqual(fb.topic_f, null);
+  // Prompt hygiene: 4 keys, 10 criteria each, none of the concrete test cases leaked into prompts
+  const dimKeys = Object.keys(GEMINI_DECISION_4D_QUESTIONS0416);
+  assert.deepStrictEqual(dimKeys, ['topic_familiarity', 'answer_familiarity', 'retrieval_difficulty', 'answer_competition']);
+  const promptText = JSON.stringify(GEMINI_DECISION_4D_QUESTIONS0416).toLowerCase();
+  for (const k of dimKeys) {
+    assert.strictEqual(GEMINI_DECISION_4D_QUESTIONS0416[k].type, 'score');
+    assert.strictEqual(GEMINI_DECISION_4D_QUESTIONS0416[k].criteria.length, 10, `${k} must have 10 criteria`);
+  }
+  for (const forbidden of ['huxley', 'papua', 'tic tac', 'james cook', 'kolumbus', 'columbus', 'gabbro', 'schmuckkitta', 'lederschildkr', 'leatherback']) {
+    assert(!promptText.includes(forbidden), `Forbidden test case "${forbidden}" must not appear in 4D prompts`);
+  }
+  // Single request + reject does NOT log + accept logs 4D columns and points
+  const curveInserts = [];
+  let decFetchCalls = 0, lastDecBody = null, mockNoul = 0.12;
+  const aiCtx2 = vm.createContext({
+    console, URL, URLSearchParams, Response, Request, Headers, TextEncoder, TextDecoder,
+    crypto: globalThis.crypto, AbortSignal, setTimeout, clearTimeout,
+    Date, Math, JSON, Object, Array, Map, Set, Number, String, Boolean, Error, SyntaxError, RegExp, Promise, Uint8Array, Intl, btoa, atob,
+    fetch: async (_url, init) => {
+      decFetchCalls++;
+      lastDecBody = JSON.parse(init.body);
+      return new Response(JSON.stringify({
+        answers: {
+          is_valid: { type: 'noul', noul: mockNoul },
+          topic_familiarity: { type: 'score', score: 4.5 },
+          answer_familiarity: { type: 'score', score: 6.0 },
+          retrieval_difficulty: { type: 'score', score: 7.5 },
+          answer_competition: { type: 'score', score: 8.0 }
+        }
+      }), { status: 200 });
+    }
+  });
+  vm.runInContext(aiSrc.replace(/\bexport default\s*\{/, 'const __aiw={') + '\n;globalThis.__AI={geminiDecisionPrecheck0415};', aiCtx2);
+  const waitTasks = [];
+  const mockPool = {
+    prepare: sql => ({
+      bind: (...args) => ({
+        run: async () => { if (/^INSERT INTO decisionCurve206/i.test(sql)) curveInserts.push(args); return { meta: { changes: 1 } }; },
+        first: async () => null,
+        all: async () => ({ results: [] })
+      })
+    })
+  };
+  const preEnv = { GEMINI_API_KEY: 'gm-test', POOL: mockPool, knowledgeCtx04: { waitUntil: p => waitTasks.push(p) } };
+  const rejRes = await aiCtx2.__AI.geminiDecisionPrecheck0415(fakeReq, preEnv, { category: 'Test', lang: 'de', answer: 'Wrong' }, true);
+  await Promise.all(waitTasks);
+  assert.strictEqual(decFetchCalls, 1, 'Solo precheck must use exactly 1 decision-2 request');
+  assert.deepStrictEqual(Object.keys(lastDecBody.questions).sort(), ['answer_competition', 'answer_familiarity', 'is_valid', 'retrieval_difficulty', 'topic_familiarity']);
+  assert.strictEqual(rejRes.decisionCheck.verdict, 'reject');
+  assert.strictEqual(curveInserts.length, 0, 'Rejected answer (pValid <= rejectMax) must not be logged');
+  mockNoul = 0.94;
+  const accRes = await aiCtx2.__AI.geminiDecisionPrecheck0415(fakeReq, preEnv, { category: 'Test', lang: 'de', answer: 'Good' }, true);
+  await Promise.all(waitTasks);
+  assert.strictEqual(decFetchCalls, 2);
+  assert.strictEqual(accRes.decisionCheck.verdict, 'accept');
+  assert.strictEqual(curveInserts.length, 1, 'Accepted answer must be logged once');
+  assert.strictEqual(curveInserts[0][4], 4.5, 'Logged topic_f');
+  assert.strictEqual(curveInserts[0][5], 6, 'Logged ans_f');
+  assert.strictEqual(curveInserts[0][6], 7.5, 'Logged ret_d');
+  assert.strictEqual(curveInserts[0][7], 8, 'Logged comp');
+  assert.strictEqual(curveInserts[0][9], accRes.rarityEstimate.score, 'Logged points must match game score');
+  console.log('OK · 7b/7c/7d. Dual AMD DeepSeek routing, 4D decision-2 formula/prompts/logging & 5/10/20..100 steps verified');
 
   // =========================================================================
   // 8. Prompt size before vs after measurement on representative local batches
