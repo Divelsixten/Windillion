@@ -522,6 +522,7 @@ async function viewQuestions(initialTopic=''){
   const advPanel=h('div',{class:'fgrid',style:{marginTop:'14px',paddingTop:'14px',borderTop:'1px solid var(--border)',display:'none'}});
   const advBtn=btn('Erweiterte Filter',()=>{showAdv=!showAdv;advPanel.style.display=showAdv?'grid':'none'},'sm');
   const cache100Btn=btn('Nur Cache = 100',()=>{f.cache=f.cache==='all100'?'':'all100';cache100Btn.className='btn sm'+(f.cache==='all100'?' primary':'');f.offset=0;selected.clear();fetchList()},'sm');
+  const purgeCacheBtn=btn('Cache ≥ 80 löschen',async()=>{if(!confirm('Alle Cache-Antworten mit ≥ 80 Punkten (oder fehlerhaftem any_count) dauerhaft aus dem Antwortcache entfernen?'))return;const r=await api('purgeHighCache206');toast((r.removed||0)+' Cache-Einträge aus '+(r.touched||0)+' Fragen entfernt.','ok');fetchList()},'danger sm');
 
   const mkSel=(label,key,opts)=>{
    const s=h('select',{},opts.map(([v,t])=>h('option',{value:v,text:t})));
@@ -551,7 +552,7 @@ async function viewQuestions(initialTopic=''){
 
   const bulkBar=h('div',{class:'banner info row',style:{display:'none',justifyContent:'space-between'}});
   const filterCard=h('div',{class:'card'},
-   h('div',{class:'row',style:{marginBottom:'10px'}},searchIn,cache100Btn,advBtn,btn('JSON Export',()=>exportFn('JSON'),'sm'),btn('CSV Export',()=>exportFn('CSV'),'sm')),
+   h('div',{class:'row',style:{marginBottom:'10px'}},searchIn,cache100Btn,purgeCacheBtn,advBtn,btn('JSON Export',()=>exportFn('JSON'),'sm'),btn('CSV Export',()=>exportFn('CSV'),'sm')),
    statusTabs,
    advPanel
   );
