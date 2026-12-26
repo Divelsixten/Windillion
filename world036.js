@@ -2,17 +2,26 @@
 window.WindWorld=(()=>{
  'use strict';
  const maximum=32000, diameter=12742000;
- const gains=Object.freeze([0,50,100,160,225,295,375,465,575,680,800,940,1100,1260,1450,1675,1925,2200,2500,2830,3200]);
+ const gains=Object.freeze([0,75,150,225,300,380,460,545,630,725,820,925,1030,1145,1260,1380,1500,1625,1750,2125,2500]);
  function lift(score){
   const pos=Math.min(20,Math.max(0,(Number(score)||0)/5)), i=Math.floor(pos);
   return Math.round(gains[i]+(gains[Math.ceil(pos)]-gains[i])*(pos-i));
  }
  function total(results,recorded=false,recalculate=false){
-  let height=0;
+  let height=0,s70=0,s80=0,s90=0,s100=0;
   for(const r of results||[]){
-   const gain=r.reason==='api-error'?0:recorded&&Number.isFinite(r.altitude_delta)?r.altitude_delta:lift(r.score);
+   const sc=r.reason==='api-error'?0:(Number(r.score)||0);
+   if(r.reason==='api-error'){s70=s80=s90=s100=0;}
+   else{
+    s70=sc>=70?s70+1:0;s80=sc>=80?s80+1:0;s90=sc>=90?s90+1:0;s100=sc>=100?s100+1:0;
+   }
+   // Stackable streak bonus starting at 2 consecutive rounds: >=70 (+5%), >=80 (+10%), >=90 (+15%), 100 (+20%), capped at +100%.
+   const bonusPct=s100>=2?Math.min(100,(s100-1)*20):s90>=2?Math.min(100,(s90-1)*15):s80>=2?Math.min(100,(s80-1)*10):s70>=2?Math.min(100,(s70-1)*5):0;
+   const baseGain=r.reason==='api-error'?0:lift(sc);
+   const gain=r.reason==='api-error'?0:recorded&&Number.isFinite(r.altitude_delta)?r.altitude_delta:Math.round(baseGain*(1+bonusPct/100));
    const before=height;
    height=Math.max(0,Math.min(maximum,height+gain));
+   r.streak_bonus_pct=bonusPct;
    if(recalculate)r.altitude_delta=height-before;
   }
   return height;

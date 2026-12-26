@@ -488,7 +488,7 @@ function createMockDb() {
   const fbFetch = async (url, opts) => {
     const body = JSON.parse(opts.body);
     fbModelsCalled.push(body.model);
-    if (body.model === 'nvidia/nemotron-3-ultra-550b-a55b') {
+    if (body.model === 'minimaxai/minimax-m3.1-flash') {
       return new Response(JSON.stringify({ status: 404, detail: "Function '8c5526a6': Not found for account" }), { status: 404 });
     }
     return new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ items: [{ i: 0 }] }) } }], usage: { total_tokens: 42 } }), { status: 200 });
@@ -498,12 +498,12 @@ function createMockDb() {
   const cfgFb = { ...Wfb.defaults, version: 1 };
   const items1 = await Wfb.ask19({ POOL: dbFb, NVIDIA_API_KEY: 'nvapi-test' }, cfgFb, 'sys', { slots: [{ i: 0 }] }, false);
   assert.strictEqual(items1.length, 1);
-  assert.deepStrictEqual(fbModelsCalled, ['nvidia/nemotron-3-ultra-550b-a55b', 'moonshotai/kimi-k3.1-pro'], 'Must fall back immediately from 404 primary to kimi-k3.1-pro');
-  assert.strictEqual(cfgFb.lastModel047, 'moonshotai/kimi-k3.1-pro');
+  assert.deepStrictEqual(fbModelsCalled, ['minimaxai/minimax-m3.1-flash', 'z-ai/glm-5.3-flash'], 'Must fall back immediately from 404 primary to glm-5.3-flash');
+  assert.strictEqual(cfgFb.lastModel047, 'z-ai/glm-5.3-flash');
   // Second call skips cooled-down 404 model directly!
   fbModelsCalled.length = 0;
   await Wfb.ask19({ POOL: dbFb, NVIDIA_API_KEY: 'nvapi-test' }, cfgFb, 'sys', { slots: [{ i: 0 }] }, false);
-  assert.deepStrictEqual(fbModelsCalled, ['moonshotai/kimi-k3.1-pro'], 'Cooled-down 404 primary must be skipped on subsequent call');
+  assert.deepStrictEqual(fbModelsCalled, ['z-ai/glm-5.3-flash'], 'Cooled-down 404 primary must be skipped on subsequent call');
   console.log('OK · 7. Automatic NVIDIA model fallback on HTTP 404 + cooldown verified');
 
   // 7b. Dual-provider AMD DeepSeek parallel preference + mutual fallback to NVIDIA

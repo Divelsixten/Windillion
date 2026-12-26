@@ -369,7 +369,7 @@ function renderSummaryRows(summary,p){
   const ansText=r.corrected_answer||r.answer||tr('Keine gültige Antwort','No valid answer');
   const inputNote=r.corrected_answer&&r.answer&&r.answer!==r.corrected_answer?` (${tr('Eingabe','Input')}: ${r.answer})`:'';
   const status=r.valid
-   ?`${tierLabel} · ${(Number(r.altitude_delta)||0)>=0?'+':''}${fmt(r.altitude_delta)} m`
+   ?`${tierLabel} · ${(Number(r.altitude_delta)||0)>=0?'+':''}${fmt(r.altitude_delta)} m${r.streak_bonus_pct?` (+${r.streak_bonus_pct}% Streak)`:''}`
    :(r.reason==='api-error'?tr('Bewertung fehlgeschlagen','Assessment failed'):r.reason==='timeout'?tr('Zeit abgelaufen','Time expired'):r.reason==='skip'?tr('Übersprungen','Skipped'):tr('Kein Höhengewinn','No altitude gain'));
   meta.textContent=`${ansText}${inputNote} · ${status}`;
   body.append(q,meta);

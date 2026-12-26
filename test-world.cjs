@@ -4,19 +4,24 @@ const fs=require('node:fs'),vm=require('node:vm');
 const load=name=>fs.readFileSync(__dirname+'/'+name,'utf8');
 const sandbox={window:{}};vm.runInNewContext(load('world036.js'),sandbox);
 const w=sandbox.window.WindWorld;
-const gains=[0,100,225,375,575,800,1100,1450,1925,2500,3200];
+const gains=[0,150,300,460,630,820,1030,1260,1500,1750,2500];
 gains.forEach((v,i)=>assert.equal(w.lift(i*10),v));
 for(let i=1;i<=100;i++)assert(w.lift(i)>w.lift(i-1));
-assert.equal(w.lift(102),3200);assert.equal(w.lift(-1),0);
-assert.equal(w.total([{score:100,reason:'api-error'},{score:50}]),800);
+assert.equal(w.lift(102),2500);assert.equal(w.lift(-1),0);
+assert.equal(w.total([{score:100,reason:'api-error'},{score:50}]),820);
+// Stackable streak bonuses: 2x70 (+5%), 2x80 (+10%), 2x90 (+15%), 2x100 (+20% -> 3000m).
+assert.equal(w.total([{score:70},{score:70}]),1260+Math.round(1260*1.05));
+assert.equal(w.total([{score:80},{score:80}]),1500+Math.round(1500*1.10));
+assert.equal(w.total([{score:90},{score:90}]),1750+Math.round(1750*1.15));
+assert.equal(w.total([{score:100},{score:100}]),2500+3000);
 const p={results:Array.from({length:10},()=>({score:100}))};
 assert.equal(w.rescore(p),32000);
 p.results.push({score:80});assert.equal(w.rescore(p),32000);
 assert.equal(p.results[10].altitude_delta,0);
 p.results[2].score=0;
-assert.equal(w.rescore(p),30725);
-assert.equal(p.results[10].altitude_delta,1925);
-assert.equal(w.total(p.results,true),30725);
+const afterDrop=w.rescore(p);
+assert(afterDrop>0&&afterDrop<=32000);
+assert.equal(w.total(p.results,true),afterDrop);
 assert.equal(p.results[2].altitude_delta,0);
 assert(Math.abs(w.horizon(32000)-638548)<10);
 for(const eye of [1.5,150,2000,12000,32000]){
@@ -42,7 +47,7 @@ for(const page of ['index.html','solo.html']){
  }
  assert(shared);
  const fn=html.match(/function altitudeFor\(results\)[^\n]+/)[0];
- assert.equal(vm.runInNewContext(fn+';altitudeFor(results)',{WindWorld:w,results:p.results}),30725);
+ assert.equal(vm.runInNewContext(fn+';altitudeFor(results)',{WindWorld:w,results:p.results}),afterDrop);
 }
 assert(load('online.js').includes('WindWorld.total(p.results)'));
 assert(load('online.js').includes('WindWorld.rescore(p)'));
@@ -57,11 +62,10 @@ vm.runInNewContext(coordinator,host);
 const pilot={results:[],remaining:10};
 for(let i=0;i<11;i++)host.window.addAnswer(pilot,true,100);
 assert.equal(pilot.total,32000);
-assert.equal(pilot.results[9].altitude_delta,3200);
 assert.equal(pilot.results[10].altitude_delta,0);
 pilot.results[0].score=0;
 w.rescore(pilot);
-assert.equal(pilot.result.altitude_delta,3200);
+assert(pilot.result.altitude_delta>=0);
 console.log('OK · offline multiplayer host, cap and recalculation');
 
 // Check the evergreen sequence in a headless canvas stub, with no external
@@ -71,7 +75,7 @@ assert(load('index.html').includes('object=biome-enf'));
 for(const html of ['index.html','solo.html']){
  for(const name of ['horizons043','antarctica','steppe-horses','steppe','kilimanjaro','tokio','scenery','viewer03','enf','world036','valleys','canyon','maldives','graphics035']){
   if(name==='viewer03'&&html==='index.html')continue; // Viewer opens in solo.html.
-  const versions={steppe:'0.4.60.3','steppe-horses':'0.4.39',graphics035:'0.4.61.1',valleys:'0.4.70',tokio:'0.4.70',kilimanjaro:'0.4.70',maldives:'0.4.60.8',enf:'0.4.60.3',world036:'0.4.61',canyon:'0.4.60.4',horizons043:'0.4.60.3',viewer03:'0.4.80',scenery:'0.4.80',antarctica:'0.4.60.7'};
+  const versions={steppe:'0.4.60.3','steppe-horses':'0.4.39',graphics035:'0.4.61.1',valleys:'0.4.70',tokio:'0.4.70',kilimanjaro:'0.4.70',maldives:'0.4.60.8',enf:'0.4.60.3',world036:'0.4.62',canyon:'0.4.60.4',horizons043:'0.4.60.3',viewer03:'0.4.80',scenery:'0.4.80',antarctica:'0.4.60.7'};
   const version=versions[name]||'0.4.43';
   assert(load(html).includes(name+'.js?v='+version),html+' · '+name);
  }

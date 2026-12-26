@@ -190,8 +190,8 @@ const TOPICS=new Set(["Alltagsgegenstände und Materialien", "Animation", "Antik
 // 1 IN A WINDILLION Cloud Worker V20.0. Free-tier allowlist, fixed game operations, no arbitrary chat proxy.
 const ORIGIN='https://divelsixten.github.io';
 const routes=[
- {id:"nvgen",provider:"NVIDIA",model:"nvidia/nemotron-3-ultra-550b-a55b",key:"NVIDIA_API_KEY",url:"https://integrate.api.nvidia.com/v1/chat/completions"},
- {id:"nvjudge",provider:"NVIDIA",model:"nvidia/nemotron-3-ultra-550b-a55b",key:"NVIDIA_API_KEY",url:"https://integrate.api.nvidia.com/v1/chat/completions"},
+ {id:"nvgen",provider:"NVIDIA",model:"minimaxai/minimax-m3.1-flash",key:"NVIDIA_API_KEY",url:"https://integrate.api.nvidia.com/v1/chat/completions"},
+ {id:"nvjudge",provider:"NVIDIA",model:"minimaxai/minimax-m3.1-flash",key:"NVIDIA_API_KEY",url:"https://integrate.api.nvidia.com/v1/chat/completions"},
 ];
 // Gemini intentionally disabled: free API use for public Swiss API clients is restricted.
 // Counters are best-effort per Worker isolate; provider limits remain authoritative.
@@ -1138,10 +1138,10 @@ async function config19(db,id){
 }
 const log19=(db,actor,action,detail)=>query(db,'INSERT INTO logs(at,actor,action,detail) VALUES(?,?,?,?)',Date.now(),actor,action,JSON.stringify(detail).slice(0,3500)).run();
 const NV_MODELS206=[
- 'nvidia/nemotron-3-ultra-550b-a55b',
+ 'minimaxai/minimax-m3.1-flash',
+ 'z-ai/glm-5.3-flash',
  'moonshotai/kimi-k3.1-pro',
- 'nvidia/nemotron-3.5-super-vl-120b-a12b',
- 'nvidia/nemotron-3.5-lightning-30b-a3b'
+ 'nvidia/nemotron-3.5-super-vl-120b-a12b'
 ];
 const nvModelCooldown206=new Map();
 async function ask19(env,c,system,data,check){
@@ -1162,7 +1162,7 @@ async function ask19(env,c,system,data,check){
     if(r.status===429)await query(db,'INSERT INTO nvcooldown1923 VALUES(3,?) ON CONFLICT(k) DO UPDATE SET untilms=max(untilms,excluded.untilms)',Date.now()+wait).run();
     throw Object.assign(Error(label+' HTTP '+r.status+': '+detail),{status:r.status,wait,deferred1923:[429,400,422].includes(r.status)});
    }
-  }else r=await nvRequest049(nv,env,'production',{model,messages,temperature:check?.15:c.temperature,max_tokens:10000},c.thinking,providers.deepseek?45000:75000,undefined,send);
+  }else r=await nvRequest049(nv,env,'production',{model,messages,temperature:check?.15:c.temperature,max_tokens:10000},c.thinking,75000,undefined,send);
   const raw=await r.json(),choice=raw.choices?.[0];
   if(choice?.finish_reason==='length')throw Error(label+' Antwort abgeschnitten');
   const result=extract(choice?.message?.content);
